@@ -551,6 +551,20 @@ class MessageReaction {
           'custom_emoji_id': customEmojiId.toString(),
         }
       : {'@type': 'reactionTypeEmoji', 'emoji': emoji};
+
+  MessageReaction copyWith({
+    String? emoji,
+    int? customEmojiId,
+    int? count,
+    bool? chosen,
+    List<MessageReactor>? reactors,
+  }) => MessageReaction(
+    emoji: emoji ?? this.emoji,
+    customEmojiId: customEmojiId ?? this.customEmojiId,
+    count: count ?? this.count,
+    chosen: chosen ?? this.chosen,
+    reactors: reactors ?? this.reactors,
+  );
 }
 
 /// One sender inside a reaction bucket (`messagePeerReaction`).
@@ -595,6 +609,7 @@ class ChatSummary {
     this.peerPhoneNumber,
     this.peerIsPremium = false,
     this.peerAccentColorId = -1,
+    this.peerProfileAccentColorId = -1,
     this.peerEmojiStatusId = 0,
     this.peerPresence = AvatarPresence.none,
     this.isForum = false,
@@ -640,7 +655,12 @@ class ChatSummary {
   bool peerIsContact;
   String? peerPhoneNumber;
   bool peerIsPremium;
-  int peerAccentColorId;
+  int peerAccentColorId; // the peer's name color id, -1 when unset
+
+  /// The peer's profile color (主页颜色) id, -1 when unset. Independent of
+  /// [peerAccentColorId]: the profile page draws its cover from this one, so
+  /// the chat-list name follows it whenever the peer chose one.
+  int peerProfileAccentColorId;
   int peerEmojiStatusId;
 
   /// Private-chat peer's avatar-dot presence. Groups and channels never have
@@ -791,6 +811,7 @@ class ChatMessage {
     this.senderIsPremium = false,
     this.senderIsDeleted = false,
     this.senderAccentColorId = -1,
+    this.senderBackgroundEmojiId = 0,
     this.senderEmojiStatusId = 0,
     this.senderPresence = AvatarPresence.none,
     this.mediaAlbumId = 0,
@@ -831,6 +852,7 @@ class ChatMessage {
     this.replyToImageWidth,
     this.replyToImageHeight,
     this.replyToSenderAccentColorId = -1,
+    this.replyToSenderBackgroundEmojiId = 0,
     this.replyToSenderEmojiStatusId = 0,
     this.replyToSenderIsPremium = false,
     this.serviceUserIds = const [],
@@ -922,6 +944,12 @@ class ChatMessage {
   bool senderIsPremium;
   bool senderIsDeleted;
   int senderAccentColorId;
+
+  /// `user.background_custom_emoji_id`: the custom emoji drawn on the peer
+  /// colour's reply header and link-preview background. It is NOT the
+  /// account's emoji status; 0 when the colour carries no emoji or the sender
+  /// is a chat (chats have no user record to read it from).
+  int senderBackgroundEmojiId;
   int senderEmojiStatusId;
 
   /// The sender's avatar-dot presence at resolve time; refreshed in place by
@@ -995,6 +1023,7 @@ class ChatMessage {
   /// ORIGINAL sender's colour and custom emoji instead of the current
   /// message's. -1 / 0 mean the quote has no resolved peer styling.
   int replyToSenderAccentColorId;
+  int replyToSenderBackgroundEmojiId;
   int replyToSenderEmojiStatusId;
   bool replyToSenderIsPremium;
 
@@ -1061,6 +1090,14 @@ class ChatMessage {
   /// "hide blocked user messages" feature is on.
   bool blockedByUser;
   List<MessageReaction> reactions = const [];
+
+  /// TDLib `messageReactions.can_get_added_reactions`: whether this account may
+  /// enumerate who reacted. Channels report `false` — reactions there are
+  /// anonymous, `getMessageAddedReactions` answers nothing, and the reactor
+  /// list must stay behind a hidden long press. Defaults to true so a message
+  /// that never carried the flag (Bot API rows, test fakes) keeps the list.
+  bool reactionsCanSeeList = true;
+
   String? forwardOrigin; // name of the original author when forwarded
   String? forwardAuthorSignature; // signed author within the origin channel
   int? forwardFromUserId; // origin user, resolved lazily to forwardOrigin

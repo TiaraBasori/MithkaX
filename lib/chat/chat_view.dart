@@ -69,7 +69,6 @@ import '../notifications/notification_controller.dart';
 import '../platform/app_haptics.dart';
 import '../platform/desktop_clipboard_images.dart';
 import '../profile/profile_detail_view.dart';
-import '../settings/ai_translation/ai_endpoint_style.dart';
 import '../settings/ai_translation/ai_settings_controller.dart';
 import '../settings/ai_translation/apple_pcc_api.dart';
 import '../settings/ai_translation/translation_api.dart';
@@ -771,6 +770,12 @@ class _KeyboardInsetProbe extends StatelessWidget {
 class _ChatViewState extends State<ChatView> {
   void _updateState(VoidCallback fn) => setState(fn);
 
+  /// How long a reply jump keeps the destination row washed, then how long
+  /// the wash takes to fade out: exteraless holds the unselect highlight for
+  /// 1000 ms and `ChatMessageCell.setHighlighted` fades it over 300 ms.
+  static const _linkedMessageHighlightHold = Duration(milliseconds: 1000);
+  static const _linkedMessageHighlightFade = Duration(milliseconds: 300);
+
   late final bool _openAtLatest;
   late final ({int accountSlot, int chatId, int? forumTopicId}) _sessionKey;
   late _ChatScrollSnapshot? _sessionScrollSnapshot;
@@ -825,6 +830,20 @@ class _ChatViewState extends State<ChatView> {
   int? _desktopStickerSetId;
 
   bool _unreadProgressUpdateScheduled = false;
+
+  /// Floating date pill: the reference client pins a date plate at the top of
+  /// the transcript while the list is scrolling and fades it out 500 ms after
+  /// the scroll stops. The date follows the topmost visible message.
+  int? _floatingDateUnix;
+  bool _floatingDateVisible = false;
+  bool _floatingDateScrolling = false;
+  bool _floatingDateUpdateScheduled = false;
+  Timer? _floatingDateHideTimer;
+
+  /// Whether the row's own date separator sits directly above its message, so
+  /// the floating plate can leave the real separator on screen instead of
+  /// painting a second copy over it.
+  final Map<int, bool> _entryHasDateSeparator = {};
 
   bool _viewTickerEnabled = true;
 
@@ -1852,6 +1871,7 @@ class _ChatViewState extends State<ChatView> {
     ActiveConversation.shared.unregister(this);
     _wallpaperController.removeListener(_onWallpaperChanged);
     _bannerTimer?.cancel();
+    _floatingDateHideTimer?.cancel();
     _readSyncTimer?.cancel();
     _handoffUpdateTimer?.cancel();
     _linkedMessageHighlightFadeTimer?.cancel();
@@ -2151,7 +2171,7 @@ class _ChatViewState extends State<ChatView> {
       messageColors: _effectiveMessageColors(),
       hasCustomChatTheme: _hasCustomChatTheme,
       onToggleReaction: (r) => unawaited(_toggleMessageReaction(message, r)),
-      onShowReactionUsers: _showReactionUsers,
+      onShowReactionUsers: _vm.isChannel ? null : _showReactionUsers,
       onRedial: _startCall,
       onOpenContact: _openSharedContact,
       onVotePoll: (message, optionIndex) =>
@@ -2780,6 +2800,29 @@ class _ChatViewState extends State<ChatView> {
                 : const SizedBox.shrink(),
           ),
         ),
+        // Reference client's floating date: the date of the topmost visible
+        // message hangs at the top of the transcript while it scrolls and
+        // fades out 500 ms after the scroll stops. It never takes a tap.
+        if (transcriptReady)
+          Positioned(
+            top: showPinnedTodo ? 64 : 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_floatingDateVisible,
+              child: AnimatedOpacity(
+                opacity: _floatingDateVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                curve: AppMotion.standard,
+                child: _floatingDateUnix == null
+                    ? const SizedBox.shrink()
+                    : TimeSeparator(
+                        key: const ValueKey('chat-floating-date'),
+                        unix: _floatingDateUnix!,
+                      ),
+              ),
+            ),
+          ),
         if (showPinnedTodo)
           Positioned(
             top: 12,
@@ -3190,7 +3233,7 @@ class _ChatViewState extends State<ChatView> {
             // the reference client clears reactions on the long press itself, without
             // the read-all menu it shows for mentions.
             onLongPress: (_) {
-              unawaited(AppHaptics.longPress());
+              unawaited(AppHaptics.tap());
               unawaited(_markAllReactionsRead());
             },
           ),
@@ -4094,7 +4137,7 @@ class _ChatViewState extends State<ChatView> {
       // bar (`pinnedMessageView` long-click → `openPinnedMessagesList`); the
       // tap stays "scroll to the pinned message".
       onLongPress: () {
-        unawaited(AppHaptics.longPress());
+        unawaited(AppHaptics.tap());
         unawaited(_openPinnedMessages());
       },
       child: Container(
@@ -4492,6 +4535,14 @@ class _ChatViewState extends State<ChatView> {
   ) {
     final message = entry.first;
     final messageIndex = entry.startIndex;
+    final needsDateSeparator = _needsSeparator(
+      messageIndex,
+      messages: messages,
+    );
+    // The floating date plate leaves a real separator on screen instead of
+    // painting a second copy over it; the boundary below is keyed by the
+    // entry's LAST message, so the flag is stored under the same id.
+    _entryHasDateSeparator[entry.last.id] = needsDateSeparator;
     final isTarget = entry.messages.any((m) => m.id == _scrollTargetId);
     final isPinned = entry.messages.any((m) => m.id == _vm.pinnedMessage?.id);
     final targetMessageId = isTarget
@@ -4568,7 +4619,7 @@ class _ChatViewState extends State<ChatView> {
               key: _unreadKey,
               child: ContentSizeScope(child: _unreadDivider()),
             ),
-          if (_needsSeparator(messageIndex, messages: messages))
+          if (needsDateSeparator)
             ContentSizeScope(child: TimeSeparator(unix: message.date)),
           if (_needsTopicSeparator(messageIndex, messages: messages))
             ContentSizeScope(
@@ -4621,7 +4672,9 @@ class _ChatViewState extends State<ChatView> {
 
   /// A full-width tint makes an album or document run read as one destination;
 
-  /// reply navigation holds the stronger tint for 650 ms, then fades it out.
+  /// reply navigation holds the stronger tint for 1000 ms on every platform,
+
+  /// then fades it out over 300 ms.
 
   Widget _messageNavigationHighlight(_TranscriptEntry entry, Widget content) {
     final searchHighlighted =
@@ -4637,7 +4690,10 @@ class _ChatViewState extends State<ChatView> {
         ? 0.12
         : 0.0;
     return AnimatedContainer(
-      duration: AppMotion.duration(context, AppMotion.deliberate),
+      key: ValueKey('messageNavigationHighlight-${entry.last.id}'),
+      duration: AppMotion.isReduced(context)
+          ? Duration.zero
+          : _linkedMessageHighlightFade,
       curve: AppMotion.standard,
       color: AppTheme.brand.withValues(alpha: alpha),
       child: content,
@@ -4865,7 +4921,7 @@ class _ChatViewState extends State<ChatView> {
         onLongPress: _showActionMenuForMessage,
         onToggleReaction: (message, reaction) =>
             unawaited(_toggleMessageReaction(message, reaction)),
-        onShowReactionUsers: _showReactionUsers,
+        onShowReactionUsers: _vm.isChannel ? null : _showReactionUsers,
         onDesktopQuoteChanged: _handleDesktopQuoteChanged,
         mobileTextSelectionAreaKey: mobileSelectionKey,
         onMobileTextSelectionChanged: _handleMobileTextSelectionChanged,

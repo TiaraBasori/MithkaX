@@ -56,6 +56,7 @@ import 'messages/message_reaction_availability.dart';
 import 'messages/message_text_quote.dart';
 import 'messages/pangu_spacing.dart';
 import 'messages/quick_reaction_choice.dart';
+import 'messages/reaction_toggle.dart';
 import 'protected_forward.dart';
 import 'secret_chat_service.dart';
 import 'sponsored_messages_cache.dart';
@@ -311,6 +312,14 @@ class ChatViewModel extends ChangeNotifier {
 
   TdFileRef? mePhoto;
 
+  /// The signed-in account's peer-colour accent id and its background custom
+  /// emoji, read from getMe. TDLib reports peer-colour identity on the USER,
+  /// never on the message, and own messages are not in the sender cache — so
+  /// these are what stamp our own bubbles (and a reply quoting us) with our
+  /// name colour and reply-header emoji. -1 / 0 mean getMe hasn't landed.
+  int meAccentColorId = -1;
+  int meBackgroundEmojiId = 0;
+
   String draft = '';
 
   String _draftFormattedText = '';
@@ -496,8 +505,21 @@ class ChatViewModel extends ChangeNotifier {
   bool isMessageBubbleRepository = false;
 
   /// Parses one TDLib message with this chat's group/channel label context.
-  ChatMessage? _parseMessage(Map<String, dynamic> raw) =>
-      TDParse.message(raw, isChannel: isChannel);
+  ChatMessage? _parseMessage(Map<String, dynamic> raw) {
+    final message = TDParse.message(raw, isChannel: isChannel);
+    if (message == null) return null;
+    // TDLib keeps peer-colour identity on the user, not on the message, and
+    // own messages never pass through the sender cache. Stamp our accent and
+    // reply-header emoji here so our own bubbles — and any reply quoting one —
+    // carry our colour. A chat-sent post belongs to the chat, whose accent
+    // this transcript cannot read, so it keeps -1 / 0 instead of borrowing
+    // our identity.
+    if (message.isOutgoing && !message.senderIsChat) {
+      message.senderAccentColorId = meAccentColorId;
+      message.senderBackgroundEmojiId = meBackgroundEmojiId;
+    }
+    return message;
+  }
 
   /// Re-labels service messages that were parsed before [isChannel] resolved.
   /// A channel opened from a cold cache can hydrate its first history page in
@@ -1408,6 +1430,8 @@ class ChatViewModel extends ChangeNotifier {
           editable!.trim().replaceFirst('@', '').toLowerCase(),
       });
       mePhoto = TDParse.smallPhoto(me.obj('profile_photo'));
+      meAccentColorId = me.integer('accent_color_id') ?? -1;
+      meBackgroundEmojiId = me.int64('background_custom_emoji_id') ?? 0;
       notifyListeners();
     } catch (_) {}
   }
@@ -3522,28 +3546,61 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   Future<void> toggleReaction(ChatMessage m, MessageReaction r) async {
-    if (r.chosen) {
-      // TDLib guarantees that a chosen reaction remains removable even when
-      // the user can no longer add reactions to the message.
-      await _client.queryTo({
-        '@type': 'removeMessageReaction',
-        'chat_id': chatId,
-        'message_id': m.id,
-        'reaction_type': r.type,
-      }, _accountClientId);
-    } else {
-      final reaction = r.customEmojiId != 0
-          ? QuickReactionChoice.custom(r.customEmojiId)
-          : QuickReactionChoice.emoji(r.emoji ?? '');
-      if (_usesBotApiBackend) {
-        // A Bot API message can expose a reaction bucket even though the API
-        // can't enumerate all reactions allowed for that individual message.
-        // Let the server accept or reject that exact existing bucket.
-        await _sendReactionChoice(m.id, reaction);
+    // The reference client answers the tap before the server does
+    // (MessageObject.selectReaction): the bucket moves, the reader joins its
+    // recent reactors so their own face paints at once. TDLib's interaction
+    // update confirms — or, on a failure, this restore undoes — the preview.
+    final previous = m.reactions;
+    _applyReactionPreview(m, previous, r);
+    try {
+      if (r.chosen) {
+        // TDLib guarantees that a chosen reaction remains removable even when
+        // the user can no longer add reactions to the message.
+        await _client.queryTo({
+          '@type': 'removeMessageReaction',
+          'chat_id': chatId,
+          'message_id': m.id,
+          'reaction_type': r.type,
+        }, _accountClientId);
       } else {
-        await _addReactionChoice(m.id, reaction);
+        final reaction = r.customEmojiId != 0
+            ? QuickReactionChoice.custom(r.customEmojiId)
+            : QuickReactionChoice.emoji(r.emoji ?? '');
+        if (_usesBotApiBackend) {
+          // A Bot API message can expose a reaction bucket even though the API
+          // can't enumerate all reactions allowed for that individual message.
+          // Let the server accept or reject that exact existing bucket.
+          await _sendReactionChoice(m.id, reaction);
+        } else {
+          await _addReactionChoice(m.id, reaction);
+        }
       }
+    } catch (_) {
+      m.reactions = previous;
+      _bumpMaterializedMessageRevisions([m.id]);
+      _scheduleCoalescedNotify();
+      rethrow;
     }
+  }
+
+  /// Paints the reader's own toggle immediately: the tapped bucket's count and
+  /// chosen flag move, the reader joins its reactors and the chip's avatar
+  /// stack shows them. Pure arithmetic lives in `previewReactionToggle`.
+  void _applyReactionPreview(
+    ChatMessage m,
+    List<MessageReaction> previous,
+    MessageReaction r,
+  ) {
+    // A channel's reactions are anonymous: the reference inserts the reader
+    // only where the reactor list exists (`can_see_list`) or in a private
+    // chat. Painting the reader's face under an anonymous channel bucket breaks
+    // that; the count and the chosen fill still move immediately.
+    final previewMeId = !isChannel && (m.reactionsCanSeeList || chatId > 0)
+        ? (meId ?? 0)
+        : 0;
+    m.reactions = previewReactionToggle(previous, r, previewMeId);
+    _bumpMaterializedMessageRevisions([m.id]);
+    _scheduleCoalescedNotify();
   }
 
   Future<List<MessageReactionUser>> reactionUsers(
@@ -3790,8 +3847,16 @@ class ChatViewModel extends ChangeNotifier {
     m.replyToDate = entry.date;
     if (entry.senderId != 0) {
       final info = _senderCache[entry.senderId];
-      m.replyToSender = info?.name ?? '';
-      m.replyToSenderAccentColorId = info?.accentColorId ?? -1;
+      // A kept copy of OUR own message carries our peer colour and
+      // reply-header emoji: our id is never in the sender cache.
+      final own = entry.senderId == accountUserId;
+      m.replyToSender = own ? meName : (info?.name ?? '');
+      m.replyToSenderAccentColorId = own
+          ? meAccentColorId
+          : (info?.accentColorId ?? -1);
+      m.replyToSenderBackgroundEmojiId = own
+          ? meBackgroundEmojiId
+          : (info?.backgroundEmojiId ?? 0);
       m.replyToSenderEmojiStatusId = info?.emojiStatusId ?? 0;
       m.replyToSenderIsPremium = info?.isPremium ?? false;
       if ((m.replyToSender ?? '').isEmpty && entry.senderId > 0) {
@@ -3925,7 +3990,17 @@ class ChatViewModel extends ChangeNotifier {
     m.replyToImageWidth = quoted.imageWidth;
     m.replyToImageHeight = quoted.imageHeight;
     // The marker shows the ORIGINAL author's identity, not this message's.
-    m.replyToSenderAccentColorId = quoted.senderAccentColorId;
+    // A quote of one of OUR messages carries our accent and reply-header
+    // emoji: TDLib puts them on the user, not the message, and our own
+    // messages never reach the sender cache. A chat-sent post keeps its own
+    // (empty) identity instead of borrowing ours.
+    final ownQuoted = quoted.isOutgoing && !quoted.senderIsChat;
+    m.replyToSenderAccentColorId = ownQuoted
+        ? meAccentColorId
+        : quoted.senderAccentColorId;
+    m.replyToSenderBackgroundEmojiId = ownQuoted
+        ? meBackgroundEmojiId
+        : quoted.senderBackgroundEmojiId;
     m.replyToSenderEmojiStatusId = quoted.senderEmojiStatusId;
     m.replyToSenderIsPremium = quoted.senderIsPremium;
     if (quoted.isOutgoing) {
@@ -3956,11 +4031,13 @@ class ChatViewModel extends ChangeNotifier {
     final existing = _senderCache[senderId];
     if (existing != null && existing.name.isNotEmpty) {
       m.replyToSender = existing.name;
+      _applyQuotedSenderIdentity(m, existing);
       _bumpMaterializedMessageRevisions([m.id]);
       _scheduleCoalescedNotify();
       return;
     }
     String? name;
+    _SenderInfo? info;
     try {
       if (senderId > 0) {
         final user = await _client.query({
@@ -3968,6 +4045,7 @@ class ChatViewModel extends ChangeNotifier {
           'user_id': senderId,
         });
         name = TDParse.userName(user);
+        info = _senderInfoFromUser(user, role: MemberRole.member, title: null);
       } else {
         final chat = await _client.query({
           '@type': 'getChat',
@@ -3978,9 +4056,22 @@ class ChatViewModel extends ChangeNotifier {
     } catch (_) {}
     if (name != null && name.isNotEmpty) {
       m.replyToSender = name;
+      if (info != null) _applyQuotedSenderIdentity(m, info);
       _bumpMaterializedMessageRevisions([m.id]);
       _scheduleCoalescedNotify();
     }
+  }
+
+  /// Copies the resolved quoted author's peer styling onto the reply anchor.
+  /// A quote fetched through getMessages is a throwaway parse whose sender
+  /// styling is empty; resolving its author has to bring the name colour and
+  /// the reply-header emoji along, or the marker keeps the theme line for a
+  /// sender we just learned about.
+  void _applyQuotedSenderIdentity(ChatMessage m, _SenderInfo info) {
+    m.replyToSenderAccentColorId = info.accentColorId;
+    m.replyToSenderBackgroundEmojiId = info.backgroundEmojiId;
+    m.replyToSenderEmojiStatusId = info.emojiStatusId;
+    m.replyToSenderIsPremium = info.isPremium;
   }
 
   String _replyPreview(ChatMessage q) {
@@ -4575,6 +4666,14 @@ class ChatViewModel extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
+  /// The live (or loaded) message with [id], for surfaces that only keep the
+  /// id — the floating date plate above all. Null when the message left the
+  /// transcript (deleted / trimmed by a new page).
+  ChatMessage? messageForId(int messageId) {
+    _ensureMessageIndexes();
+    return _messagesById[messageId] ?? _allMessagesById[messageId];
+  }
+
   List<ChatMessage> _messageRefs(int messageId) {
     _ensureMessageIndexes();
     final refs = <ChatMessage>[];
@@ -4649,6 +4748,7 @@ class ChatViewModel extends ChangeNotifier {
             m.senderIsPremium == info.isPremium &&
             m.senderIsDeleted == info.isDeleted &&
             m.senderAccentColorId == info.accentColorId &&
+            m.senderBackgroundEmojiId == info.backgroundEmojiId &&
             m.senderEmojiStatusId == info.emojiStatusId &&
             m.senderPresence == info.presence) {
           continue;
@@ -4660,6 +4760,7 @@ class ChatViewModel extends ChangeNotifier {
         m.senderIsPremium = info.isPremium;
         m.senderIsDeleted = info.isDeleted;
         m.senderAccentColorId = info.accentColorId;
+        m.senderBackgroundEmojiId = info.backgroundEmojiId;
         m.senderEmojiStatusId = info.emojiStatusId;
         m.senderPresence = info.presence;
         changed = true;
@@ -4682,6 +4783,7 @@ class ChatViewModel extends ChangeNotifier {
             m.senderIsPremium != info.isPremium ||
             m.senderIsDeleted != info.isDeleted ||
             m.senderAccentColorId != info.accentColorId ||
+            m.senderBackgroundEmojiId != info.backgroundEmojiId ||
             m.senderEmojiStatusId != info.emojiStatusId ||
             m.senderPresence != info.presence) {
           m.senderName = info.name;
@@ -4691,6 +4793,7 @@ class ChatViewModel extends ChangeNotifier {
           m.senderIsPremium = info.isPremium;
           m.senderIsDeleted = info.isDeleted;
           m.senderAccentColorId = info.accentColorId;
+          m.senderBackgroundEmojiId = info.backgroundEmojiId;
           m.senderEmojiStatusId = info.emojiStatusId;
           m.senderPresence = info.presence;
           changed = true;
@@ -4859,6 +4962,7 @@ class ChatViewModel extends ChangeNotifier {
       isPremium: user.boolean('is_premium') ?? false,
       isDeleted: TDParse.isDeletedUser(user),
       accentColorId: user.integer('accent_color_id') ?? -1,
+      backgroundEmojiId: user.int64('background_custom_emoji_id') ?? 0,
       emojiStatusId: TDParse.emojiStatusCustomEmojiId(user.obj('emoji_status')),
       presence: TDParse.userAvatarPresence(user),
       isBot: TDParse.isBotUser(user),
