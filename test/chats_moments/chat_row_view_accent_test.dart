@@ -51,26 +51,23 @@ Color? _nameColor(WidgetTester tester) =>
     tester.widget<Text>(find.text('Alice')).style?.color;
 
 void main() {
-  testWidgets('profile colour wins over the name colour', (tester) async {
-    // The peer set only 主页颜色 (2), leaving the name colour at 0: the list
-    // has to show the profile hue the profile page's cover uses.
+  testWidgets('the name colour wins over the profile colour', (tester) async {
+    // The peer set both: the name colour (0) is the hue they picked for their
+    // name, so the list keeps it instead of switching to the profile hue.
     await _pumpRow(tester, _peer(profile: 2));
-
-    expect(_nameColor(tester), kAccentColors[2]);
-  });
-
-  testWidgets('without a profile colour the name colour still paints', (
-    tester,
-  ) async {
-    await _pumpRow(tester, _peer());
 
     expect(_nameColor(tester), kAccentColors[0]);
   });
 
-  testWidgets('a premium profile id past the palette does not throw', (
-    tester,
-  ) async {
-    await _pumpRow(tester, _peer(profile: 9));
+  testWidgets('a profile-only colour still paints the name', (tester) async {
+    // No name colour, but a profile colour: the fallback keeps the row styled.
+    await _pumpRow(tester, _peer(accent: -1, profile: 2));
+
+    expect(_nameColor(tester), kAccentColors[2]);
+  });
+
+  testWidgets('a premium id past the palette does not throw', (tester) async {
+    await _pumpRow(tester, _peer(accent: 9));
 
     expect(tester.takeException(), isNull);
     // Those hues need updateProfileAccentColors, which the list does not

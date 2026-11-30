@@ -1,11 +1,10 @@
 //
 //  media_reply_marker_test.dart
 //
-//  A photo, video or GIF with no caption that answers another message draws
-//  the reply marker ABOVE the media, the way a sticker does. Wrapping the
-//  picture and the marker in a filled bubble read as a quote card glued to
-//  media that has no caption to group with. A caption or an attribution
-//  header still needs that bubble, and a sticker keeps its own treatment.
+//  A photo, video or GIF that answers another message keeps the filled media
+//  bubble, and the reply marker inside it spans the picture exactly: a reply
+//  panel narrower (or wider) than the media read as a separate card. A sticker
+//  keeps its own treatment (marker above the sticker, no bubble).
 //
 
 import 'dart:async';
@@ -109,23 +108,23 @@ void main() {
         ..replyToSender = 'Ada'
         ..replyToPreview = 'the message being answered';
 
-  testWidgets('a caption-less photo reply floats its marker above the photo', (
+  testWidgets('a caption-less photo reply keeps the marker inside the bubble', (
     tester,
   ) async {
     await pumpBubble(tester, photo(text: ''));
 
+    final bubble = find.byKey(const ValueKey('messageRepliedMedia-61'));
+    expect(bubble, findsOneWidget);
     final quote = find.byKey(const ValueKey('messageReplyQuote'));
     expect(quote, findsOneWidget);
-    // The bare marker replaces the filled media bubble: no messageRepliedMedia
-    // card, and no bubble surface between the marker and the page.
-    expect(find.byKey(const ValueKey('messageRepliedMedia-61')), findsNothing);
+    expect(find.descendant(of: bubble, matching: quote), findsOneWidget);
     expect(
       find.ancestor(
         of: quote,
         matching: find.byType(StretchableMessageBubbleBackground),
       ),
-      findsNothing,
-      reason: 'no bubble decoration is painted behind the reply marker',
+      findsOneWidget,
+      reason: 'the reply marker lives in the media bubble',
     );
 
     // The quoted line is really rendered inside the marker.
@@ -141,11 +140,13 @@ void main() {
       findsOneWidget,
     );
 
-    // The marker hangs above the picture, not beside it or inside a card.
+    // The marker spans the picture exactly and sits above it inside the card.
     final media = find.byKey(const ValueKey('messageMediaClip-61'));
     expect(media, findsOneWidget);
     final quoteRect = tester.getRect(quote);
     final mediaRect = tester.getRect(media);
+    expect(quoteRect.width, moreOrLessEquals(mediaRect.width));
+    expect(quoteRect.top, lessThan(mediaRect.top));
     expect(quoteRect.bottom, lessThanOrEqualTo(mediaRect.top));
 
     expect(tester.takeException(), isNull);
@@ -178,6 +179,11 @@ void main() {
             widget.text.toPlainText().contains('a caption'),
       ),
       findsOneWidget,
+    );
+    final media = find.byKey(const ValueKey('messageMediaClip-61'));
+    expect(
+      tester.getRect(quote).width,
+      moreOrLessEquals(tester.getRect(media).width),
     );
 
     expect(tester.takeException(), isNull);

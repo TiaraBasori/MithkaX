@@ -530,6 +530,14 @@ void main() {
           '@client_id': _clientA,
           'message': _message(1001, 1, text: 'keep me'),
         });
+        await emit({
+          '@type': 'updateDeleteMessages',
+          '@client_id': _clientA,
+          'chat_id': '1001',
+          'message_ids': [1],
+          'is_permanent': true,
+          'is_refill': false,
+        });
         final exported = await store.exportAccount();
         expect(exported['format'], MessageHistoryStore.exportFormat);
         expect((exported['entries'] as List).length, 1);
@@ -720,8 +728,8 @@ void main() {
             date: 1,
             text: '',
             kindKey: 'historyKindPhoto',
-            state: MessageHistoryState.active,
-            deletedAt: 0,
+            state: MessageHistoryState.deleted,
+            deletedAt: 2,
             events: const [],
             mediaPath: path!,
           ),

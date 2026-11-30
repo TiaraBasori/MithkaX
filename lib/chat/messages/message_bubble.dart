@@ -5585,17 +5585,8 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     final hasViaBotHeader = message.hasViaBotAttribution;
     final hasAttributionHeader = hasForwardHeader || hasViaBotHeader;
     final hasReplyQuote = message.replyPreviewText != null;
-    // A caption-less media message answers another message the way a sticker
-    // does: the reply marker floats above the picture instead of the picture
-    // sitting in a filled card that holds a quote block. A caption or an
-    // attribution header still needs that card, so only a bare media reply
-    // drops the bubble.
-    final floatsReplyMarker =
-        hasReplyQuote && !hasAttributionHeader && caption == null;
     if (!_groupsMediaCaption(caption)) {
-      final attributedMedia = floatsReplyMarker
-          ? _withReplyAboveContent(media, outgoing, mediaWidth)
-          : hasAttributionHeader || hasReplyQuote
+      final attributedMedia = hasAttributionHeader || hasReplyQuote
           ? _bubbleBackground(
               key: ValueKey(
                 hasAttributionHeader
@@ -5632,13 +5623,19 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                     ),
                   if (hasReplyQuote)
                     Padding(
+                      // The marker spans the picture exactly: a reply to a
+                      // photo reads as part of the photo, not as a short
+                      // content-sized card floating above it.
                       padding: EdgeInsets.fromLTRB(
-                        6,
+                        0,
                         hasAttributionHeader ? 0 : 6,
-                        6,
+                        0,
                         6,
                       ),
-                      child: _replyQuote(outgoing),
+                      child: SizedBox(
+                        width: mediaWidth,
+                        child: _replyQuote(outgoing),
+                      ),
                     ),
                   media,
                 ],

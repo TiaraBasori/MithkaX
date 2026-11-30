@@ -102,12 +102,13 @@ class ChatRowView extends StatelessWidget {
     final titleFontSize = AppTextSize.chatListTitle();
     final previewFontSize = AppTextSize.chatListPreview();
     final timestampFontSize = AppTextSize.chatListTimestamp();
-    // The profile page paints its cover from the peer's profile colour, so a
-    // peer who only set that one keeps the same hue in the list. Fall back to
-    // the name colour when no profile colour is set.
-    final accentColorId = chat.peerProfileAccentColorId >= 0
-        ? chat.peerProfileAccentColorId
-        : chat.peerAccentColorId;
+    // The NAME colour wins: it is the hue the peer picked for their name (and
+    // the one the chat list has always shown). The profile colour is only the
+    // fallback for peers who never set a name colour, so a profile-only colour
+    // still reaches the list instead of leaving the row unstyled.
+    final accentColorId = chat.peerAccentColorId >= 0
+        ? chat.peerAccentColorId
+        : chat.peerProfileAccentColorId;
     final nameColor =
         !showSavedMessagesIdentity &&
             theme.chatListNameColorAudience.shows(

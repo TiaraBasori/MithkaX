@@ -815,10 +815,24 @@ class MessageHistoryStore extends ChangeNotifier {
   /// for messages that come back (cache eviction refetch, album resend):
   /// those refresh the copy but keep the recorded history, and a message
   /// deleted earlier becomes active again because it exists again.
+  ///
+  /// [prefetchMedia] is false for backfilled history: those messages were
+  /// already on screen when they were fetched, so the mirror copies whatever
+  /// file is already on disk but must not start 40 downloads on chat open.
+  void recordMessageFor(
+    int accountUserId,
+    Map<String, dynamic>? message, {
+    bool prefetchMedia = true,
+  }) => _recordMessage(accountUserId, message, prefetchMedia: prefetchMedia);
+
   void recordIncomingMessage(Map<String, dynamic>? message) =>
       _recordMessage(_activeAccountUserId, message);
 
-  void _recordMessage(int? accountUserId, Map<String, dynamic>? message) {
+  void _recordMessage(
+    int? accountUserId,
+    Map<String, dynamic>? message, {
+    bool prefetchMedia = true,
+  }) {
     if (!allowTelegramTosViolations) return;
     if (accountUserId == null || message == null) return;
     final settings = MessageHistorySettings.shared;
@@ -877,7 +891,13 @@ class MessageHistoryStore extends ChangeNotifier {
       _byKey[key] = refreshed;
       notifyListeners();
       _schedulePersist();
-      _snapshotMediaOf(accountUserId, chatId, messageId, message);
+      _snapshotMediaOf(
+        accountUserId,
+        chatId,
+        messageId,
+        message,
+        prefetch: prefetchMedia,
+      );
       return;
     }
 
@@ -914,7 +934,13 @@ class MessageHistoryStore extends ChangeNotifier {
     _trim();
     notifyListeners();
     _schedulePersist();
-    _snapshotMediaOf(accountUserId, chatId, messageId, message);
+    _snapshotMediaOf(
+      accountUserId,
+      chatId,
+      messageId,
+      message,
+      prefetch: prefetchMedia,
+    );
   }
 
   /// Starts snapshotting a mirrored message's media. TDLib usually has not
@@ -926,8 +952,9 @@ class MessageHistoryStore extends ChangeNotifier {
     int accountUserId,
     int chatId,
     int messageId,
-    Map<String, dynamic> message,
-  ) {
+    Map<String, dynamic> message, {
+    bool prefetch = true,
+  }) {
     final candidates = _mediaCandidates(message.obj('content'));
     if (candidates.isEmpty) return;
     if (!_snapshotsEnabledFor(accountUserId, chatId, message)) return;
@@ -961,7 +988,7 @@ class MessageHistoryStore extends ChangeNotifier {
     // client avoids that by queueing the download from DownloadController the
     // moment the update arrives. The prefetch still obeys the auto-download
     // preset and runs below foreground priority.
-    if (!mainCopied) {
+    if (!mainCopied && prefetch) {
       unawaited(MediaPrefetch.shared.prefetchTdContent(message.obj('content')));
     }
   }
@@ -1939,9 +1966,16 @@ class MessageHistoryStore extends ChangeNotifier {
     if (accountUserId == null) {
       throw StateError('No active account');
     }
+    // Only history rows leave the device: a plain active copy exists solely
+    // as the base a later deletion/edit needs (TDLib's delete update carries
+    // no content, unlike the reference client's in-memory hook), and the
+    // viewer never lists it. Exporting it would surface those invisible bases.
     final entries =
         _byKey.values
-            .where((entry) => entry.accountUserId == accountUserId)
+            .where(
+              (entry) =>
+                  entry.accountUserId == accountUserId && entry.hasHistory,
+            )
             .toList()
           ..sort((a, b) {
             final byChat = a.chatId.compareTo(b.chatId);

@@ -552,11 +552,18 @@ extension ChatViewModelHistory on ChatViewModel {
         'only_local': onlyLocal,
       });
       if (cancelled()) return false;
-      batch.addAll(
-        (response.objects('messages') ?? const <Map<String, dynamic>>[])
-            .map(_parseMessage)
-            .whereType<ChatMessage>(),
-      );
+      final raws =
+          response.objects('messages') ?? const <Map<String, dynamic>>[];
+      if (!onlyLocal) {
+        final accountUserId = _accountUserId;
+        if (accountUserId != null) {
+          final store = historyStoreOverride ?? MessageHistoryStore.shared;
+          for (final raw in raws) {
+            store.recordMessageFor(accountUserId, raw, prefetchMedia: false);
+          }
+        }
+      }
+      batch.addAll(raws.map(_parseMessage).whereType<ChatMessage>());
     } catch (error) {
       if (cancelled()) return false;
       if (_markPeerRestricted(error)) notifyListeners();
@@ -953,6 +960,15 @@ extension ChatViewModelHistory on ChatViewModel {
 
     final rawMessages =
         response.objects('messages') ?? const <Map<String, dynamic>>[];
+    if (!onlyLocal) {
+      final accountUserId = _accountUserId;
+      if (accountUserId != null) {
+        final store = historyStoreOverride ?? MessageHistoryStore.shared;
+        for (final raw in rawMessages) {
+          store.recordMessageFor(accountUserId, raw, prefetchMedia: false);
+        }
+      }
+    }
     final parsed = rawMessages
         .map(_parseMessage)
         .whereType<ChatMessage>()
