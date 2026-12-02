@@ -292,6 +292,7 @@ extension _MessageBubbleRichBlocks on _MessageBubbleState {
                 outgoing,
                 false,
                 block.captionEntities,
+                false,
                 13,
               ),
             ),

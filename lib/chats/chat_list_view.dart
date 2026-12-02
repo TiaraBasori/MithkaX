@@ -1577,6 +1577,9 @@ class _ChatListViewState extends State<ChatListView>
 
   final ChatListViewModel _model = ChatListViewModel(
     selectFirstFilterOnLoad: true,
+    // Folder ids are account-scoped; the remembered folder must not leak
+    // across accounts.
+    accountSlot: TdClient.shared.activeSlot,
   );
   late final ScrollController _scrollController = _newScrollController();
 
@@ -2891,7 +2894,9 @@ class _ChatListViewState extends State<ChatListView>
     _pendingScrollShouldToggle = toggle;
     _pendingToggleMayHaveUnread = mayHaveUnread;
     _pendingScrollAttempts = 0;
-    _model.selectAllFilter();
+    // Jump inside the folder the reader is in. Forcing the All folder here
+    // would also forget the remembered one (selectAllFilter clears it), and
+    // the reference client toggles within the open folder too.
     _model.loadMore();
     _tryScrollToFirstUnread();
   }

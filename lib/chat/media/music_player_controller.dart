@@ -3390,6 +3390,10 @@ class _SheetIcon extends StatelessWidget {
 void _openOriginal(ChatMessage message) {
   final chatId = message.chatId;
   if (chatId == null || chatId == 0 || message.id == 0) return;
+  // Already looking at that conversation? Reveal the track in place — pushing
+  // it again stacked a second copy of the same transcript on the back stack.
+  final reveal = ChatDeepLinkController.shared.messageRevealHandler;
+  if (reveal != null && reveal(chatId, message.id)) return;
   ChatDeepLinkController.shared.openChat(
     chatId: chatId,
     title: message.senderName ?? '',

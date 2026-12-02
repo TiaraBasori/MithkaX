@@ -830,14 +830,26 @@ extension ChatViewModelUpdates on ChatViewModel {
     // messages never reach the sender cache. A chat-sent post keeps its own
     // (empty) identity instead of borrowing ours.
     final ownQuoted = quoted.isOutgoing && !quoted.senderIsChat;
-    m.replyToSenderAccentColorId = ownQuoted
-        ? meAccentColorId
-        : quoted.senderAccentColorId;
+    m.replyToIsOwnMessage = ownQuoted;
+    final quotedSenderId = quoted.senderId ?? 0;
+    m.replyToSenderId = quotedSenderId;
+    // exteraless's UserObject.getColorId falls back to `user.id % 7` when the
+    // peer has no custom accent. Without that fallback a quote of an account
+    // with no accent (the common case, including our own) lost its name
+    // colour entirely and painted the plain theme reply line.
+    final quotedColorId = ownQuoted
+        ? (meAccentColorId >= 0
+              ? meAccentColorId
+              : (quotedSenderId > 0 ? quotedSenderId % 7 : 0))
+        : (quoted.senderAccentColorId >= 0
+              ? quoted.senderAccentColorId
+              : (quotedSenderId > 0 ? quotedSenderId % 7 : 0));
+    m.replyToSenderAccentColorId = quotedColorId;
     m.replyToSenderBackgroundEmojiId = ownQuoted
         ? meBackgroundEmojiId
         : quoted.senderBackgroundEmojiId;
     m.replyToSenderEmojiStatusId = quoted.senderEmojiStatusId;
-    m.replyToSenderIsPremium = quoted.senderIsPremium;
+    m.replyToSenderIsPremium = ownQuoted ? meIsPremium : quoted.senderIsPremium;
     if (quoted.isOutgoing) {
       m.replyToSender = meName;
       return;
@@ -2209,10 +2221,12 @@ extension ChatViewModelUpdates on ChatViewModel {
     m.replyToPreview = body;
     m.replyToDate = entry.date;
     if (entry.senderId != 0) {
+      m.replyToSenderId = entry.senderId;
       final info = _senderCache[entry.senderId];
       // A kept copy of OUR own message carries our peer colour and
       // reply-header emoji: our id is never in the sender cache.
       final own = entry.senderId == accountUserId;
+      m.replyToIsOwnMessage = own;
       m.replyToSender = own ? meName : (info?.name ?? '');
       m.replyToSenderAccentColorId = own
           ? meAccentColorId

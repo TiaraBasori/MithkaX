@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/messages/message_bubble.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/tdlib/td_models.dart';
+import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -160,14 +161,21 @@ void main() {
           .firstWhere((text) => (text.data ?? '').isNotEmpty);
       expect(preview.style?.color?.computeLuminance(), lessThan(0.5));
 
-      // The 3dp rule and the 10% wash take the same page ink.
+      // A bubble-less sticker gets an OPAQUE plate (the reference client's
+      // action background) so the marker survives any sticker picture; the
+      // rule and copy use the sticker ink that contrasts with that plate.
       final panel = tester.widget<Container>(
         find.byKey(const ValueKey('messageReplyQuote')),
       );
       final decoration = panel.decoration! as BoxDecoration;
       final rule = (decoration.border! as Border).left.color;
       expect(rule.computeLuminance(), lessThan(0.5));
-      expect(decoration.color!.computeLuminance(), lessThan(0.5));
+      expect(
+        decoration.color!.a,
+        1.0,
+        reason: 'the plate is opaque, not a 10% wash',
+      );
+      expect(decoration.color, AppColors.light.bubbleIncoming);
 
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

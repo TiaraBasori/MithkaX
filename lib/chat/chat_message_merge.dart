@@ -128,6 +128,29 @@ List<ChatMessage> mergeChatMessages(
           message.replyToImage ??= existing.replyToImage;
           message.replyToImageWidth ??= existing.replyToImageWidth;
           message.replyToImageHeight ??= existing.replyToImageHeight;
+          // A refresh is parsed from raw TDLib and carries no resolved quote
+          // styling. Losing it here made a reply-to-me marker flip between my
+          // name colour and the theme fallback whenever history or an edit
+          // replaced the message object.
+          message.replyToIsOwnMessage =
+              message.replyToIsOwnMessage || existing.replyToIsOwnMessage;
+          if (message.replyToSenderId == 0) {
+            message.replyToSenderId = existing.replyToSenderId;
+          }
+          if (message.replyToSenderAccentColorId < 0) {
+            message.replyToSenderAccentColorId =
+                existing.replyToSenderAccentColorId;
+          }
+          if (message.replyToSenderBackgroundEmojiId == 0) {
+            message.replyToSenderBackgroundEmojiId =
+                existing.replyToSenderBackgroundEmojiId;
+          }
+          if (message.replyToSenderEmojiStatusId == 0) {
+            message.replyToSenderEmojiStatusId =
+                existing.replyToSenderEmojiStatusId;
+          }
+          message.replyToSenderIsPremium =
+              message.replyToSenderIsPremium || existing.replyToSenderIsPremium;
         }
       }
       message.forwardOrigin ??= existing.forwardOrigin;

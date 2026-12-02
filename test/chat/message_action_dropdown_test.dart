@@ -379,4 +379,25 @@ void main() {
       expect(placement.menuHeight, 300);
     });
   });
+
+  testWidgets('the grid shows the whole copy-link label without widening', (
+    tester,
+  ) async {
+    await pumpMenu(
+      tester,
+      platform: TargetPlatform.android,
+      layout: MessageActionMenuLayout.grid,
+    );
+
+    final label = tester.widget<Text>(find.text('Copy message link'));
+    expect(label.data, 'Copy message link');
+    expect(label.overflow, isNot(TextOverflow.ellipsis));
+    expect(label.maxLines, isNull);
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('message-action-copyMessageLink')))
+          .width,
+      58.0,
+    );
+  });
 }

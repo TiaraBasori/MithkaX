@@ -140,12 +140,18 @@ void main() {
       findsOneWidget,
     );
 
-    // The marker spans the picture exactly and sits above it inside the card.
+    // The marker shares the bubble's 6dp content inset.
     final media = find.byKey(const ValueKey('messageMediaClip-61'));
     expect(media, findsOneWidget);
     final quoteRect = tester.getRect(quote);
     final mediaRect = tester.getRect(media);
-    expect(quoteRect.width, moreOrLessEquals(mediaRect.width));
+    expect(
+      quoteRect.width,
+      moreOrLessEquals(mediaRect.width - 12),
+      reason: 'the marker keeps the bubble content inset on both sides',
+    );
+    expect(quoteRect.left, moreOrLessEquals(mediaRect.left + 6));
+    expect(quoteRect.right, moreOrLessEquals(mediaRect.right - 6));
     expect(quoteRect.top, lessThan(mediaRect.top));
     expect(quoteRect.bottom, lessThanOrEqualTo(mediaRect.top));
 
@@ -181,11 +187,40 @@ void main() {
       findsOneWidget,
     );
     final media = find.byKey(const ValueKey('messageMediaClip-61'));
+    final quoteRect = tester.getRect(quote);
+    final mediaRect = tester.getRect(media);
+    expect(quoteRect.width, moreOrLessEquals(mediaRect.width - 12));
+    expect(quoteRect.left, moreOrLessEquals(mediaRect.left + 6));
+    expect(quoteRect.right, moreOrLessEquals(mediaRect.right - 6));
+    final captionBubble = tester.getRect(
+      find.byKey(const ValueKey('messageTextBubble-61')),
+    );
     expect(
-      tester.getRect(quote).width,
-      moreOrLessEquals(tester.getRect(media).width),
+      captionBubble.width,
+      closeTo(mediaRect.width, 1.5),
+      reason: 'the caption shares the media bubble width',
     );
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a grouped captioned photo reply spans the picture too', (
+    tester,
+  ) async {
+    // The default grouped branch (the caption lives in the media card) used to
+    // give the quote its intrinsic width, so the marker read as a small second
+    // card instead of the reply line across the photo.
+    await pumpBubble(tester, photo(text: 'a caption'));
+
+    final quote = find.byKey(const ValueKey('messageReplyQuote'));
+    expect(quote, findsOneWidget);
+    final media = find.byKey(const ValueKey('messageMediaClip-61'));
+    expect(media, findsOneWidget);
+    final quoteRect = tester.getRect(quote);
+    final mediaRect = tester.getRect(media);
+    expect(quoteRect.width, moreOrLessEquals(mediaRect.width - 12, epsilon: 1));
+    expect(quoteRect.left, moreOrLessEquals(mediaRect.left + 6, epsilon: 1));
+    expect(quoteRect.right, moreOrLessEquals(mediaRect.right - 6, epsilon: 1));
     expect(tester.takeException(), isNull);
   });
 

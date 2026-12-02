@@ -145,6 +145,8 @@
     <string name="aiAddModel">Add Model</string>
     <string name="aiAddProvider">Add Provider</string>
     <string name="aiAddProviderFirst">Add a provider first</string>
+    <string name="aiBypassProxyForLocalNetworks">No proxy on local networks</string>
+    <string name="aiBypassProxyForLocalNetworksDescription">Connect directly to loopback and local network AI servers instead of using a system proxy.</string>
     <string name="aiContextDetected">Detected from provider</string>
     <string name="aiContextManual">Not reported by provider; verify manually</string>
     <string name="aiContextWindow">Context Tokens</string>
@@ -3696,6 +3698,15 @@
     <string name="tdMessageChannelVideoChatEnded">Live stream ended</string>
     <string name="tdMessageChannelVideoChatStarted">Live stream started</string>
     <string name="tdMessageChecklist">[Checklist]</string>
+    <string name="tdMessageWidget">[Widget]</string>
+    <string name="messageWidgetTitle">Widget</string>
+    <string name="messageWidgetTapToLoad">Tap to load the widget</string>
+    <string name="messageWidgetLoading">Loading widget…</string>
+    <string name="messageWidgetUnsupported">This device can't show widgets yet</string>
+    <string name="messageWidgetStopped">Widget stopped. Tap to reload.</string>
+    <string name="messageWidgetOpenLinkTitle">Open this link?</string>
+    <string name="messageWidgetOpenLinkConfirm">Open</string>
+    <string name="messageWidgetCopied">Copied: {value1}</string>
     <string name="tdMessageContactCard">[Contact Card]</string>
     <string name="tdMessageDaysDuration">{value1} days</string>
     <string name="tdMessageDice">[Dice]</string>

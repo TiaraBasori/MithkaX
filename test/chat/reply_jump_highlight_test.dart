@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
 import 'package:mithka/chat/chat_view.dart';
+import 'package:mithka/chat/message_navigation_glow.dart';
 import 'package:mithka/chat/messages/message_bubble.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -285,20 +286,41 @@ void main() {
       isTrue,
       reason: 'the jump scrolled the quoted message into view',
     );
-    expect(_targetWash(tester, _targetId), brand.withValues(alpha: 0.18));
-    expect(_paintedWash(tester, _targetId), brand.withValues(alpha: 0.18));
+    expect(_targetWash(tester, _targetId), brand.withValues(alpha: 0.06));
+    expect(_paintedWash(tester, _targetId), brand.withValues(alpha: 0.06));
     expect(
       tester.widget<AnimatedContainer>(_highlightOf(_targetId)).duration,
       const Duration(milliseconds: 300),
       reason: 'the wash fades over 300 ms',
     );
 
+    // The landing mark is a theme-coloured light, not just a static tint: it
+    // starts off the left edge and travels right while the row is held.
+    final glow = find.byType(MessageNavigationGlow);
+    expect(glow, findsOneWidget);
+    MessageNavigationGlowPainter glowPainter() {
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(of: glow, matching: find.byType(CustomPaint)),
+      );
+      return paint.painter! as MessageNavigationGlowPainter;
+    }
+
+    final firstProgress = glowPainter().progress;
+    final firstX = glowPainter().beamCenterX(390);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(glowPainter().progress, greaterThan(firstProgress));
+    expect(
+      glowPainter().beamCenterX(390),
+      greaterThan(firstX),
+      reason: 'the light travels from the left edge to the right',
+    );
+
     // Still washed past the old 650 ms desktop hold. The row is gone from the
     // tree entirely if the highlight never starts, so this also pins the hold.
-    await tester.pump(const Duration(milliseconds: 850));
+    await tester.pump(const Duration(milliseconds: 650));
     expect(
       _paintedWash(tester, _targetId),
-      brand.withValues(alpha: 0.18),
+      brand.withValues(alpha: 0.06),
       reason: 'the wash holds for the full 1000 ms',
     );
 
@@ -317,7 +339,7 @@ void main() {
       greaterThan(0),
       reason: 'the wash is still visible while it fades',
     );
-    expect(fading.a, lessThan(0.18));
+    expect(fading.a, lessThan(0.06));
 
     // After the fade the id clears and the wrapper leaves the row.
     await tester.pump(const Duration(milliseconds: 150));
@@ -342,7 +364,7 @@ void main() {
     // target: both jumps wash the same row, so only the timers distinguish
     // the second tap.
     await tester.pump(const Duration(milliseconds: 700));
-    expect(_paintedWash(tester, _targetId), brand.withValues(alpha: 0.18));
+    expect(_paintedWash(tester, _targetId), brand.withValues(alpha: 0.06));
 
     await tapReplyMarker(tester, _aboveId);
     await tester.pump();
@@ -352,10 +374,10 @@ void main() {
     // restarted hold keeps the row fully washed.
     expect(
       _targetWash(tester, _targetId),
-      brand.withValues(alpha: 0.18),
+      brand.withValues(alpha: 0.06),
       reason: 'a second tap restarts the hold instead of inheriting the first',
     );
-    expect(_paintedWash(tester, _targetId), brand.withValues(alpha: 0.18));
+    expect(_paintedWash(tester, _targetId), brand.withValues(alpha: 0.06));
 
     // Let the restarted wash run its course so no timer outlives the test.
     await tester.pump(const Duration(milliseconds: 700));

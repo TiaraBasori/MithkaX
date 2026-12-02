@@ -101,6 +101,15 @@ List<GlobalKey<NavigatorState>> createTabNavigatorKeys() =>
 typedef TabNavigatorKeysHost =
     void Function(List<GlobalKey<NavigatorState>> keys);
 
+/// Whether tapping the tab at [tabIndex] should toggle the chat list's jump
+/// target (first unread, then top).
+///
+/// Only a second tap on the Messages tab counts: switching to it from another
+/// tab must leave the list exactly as the reader left it, folder included.
+@visibleForTesting
+bool toggleMessagesListOnTabSelect(int tabIndex, int previousSelection) =>
+    tabIndex == 0 && tabIndex == previousSelection;
+
 class MainTabView extends StatefulWidget {
   const MainTabView({super.key, this.keysHost});
 
@@ -526,7 +535,13 @@ abstract class _MainRootViewState<T extends StatefulWidget> extends State<T>
     );
     if (i < 0 || i >= tabs.length) return;
     final tabIndex = tabs[i].index;
-    final shouldToggleMessages = tabIndex == 0;
+    // Only a second tap on the open Messages tab toggles its jump target.
+    // Switching to it from Contacts (or anywhere else) must leave the list
+    // exactly as the reader left it — same folder, same scroll.
+    final shouldToggleMessages = toggleMessagesListOnTabSelect(
+      tabIndex,
+      _selection,
+    );
     if (tabIndex == _selection) {
       // Tapping the active tab pops to its root.
       if (_usesSplitSelection(context) &&
@@ -544,7 +559,6 @@ abstract class _MainRootViewState<T extends StatefulWidget> extends State<T>
       _messageChatExitController.prepareExit();
     }
     setState(() => _selection = tabIndex);
-    if (shouldToggleMessages) _toggleMessagesListTarget(theme);
   }
 
   void _toggleMessagesListTarget(ThemeController theme) {

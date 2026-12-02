@@ -150,7 +150,9 @@ class _FileDetailViewState extends State<FileDetailView> {
     await openDownloadedFile(
       context,
       p,
-      mimeType: mimeForExtension(widget.doc.ext),
+      // What the sender declared beats our guess from the extension: only the
+      // declared type reaches the app the file was meant for.
+      mimeType: widget.doc.mimeType ?? mimeForExtension(widget.doc.ext),
     );
   }
 

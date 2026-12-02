@@ -145,6 +145,8 @@
     <string name="aiAddModel">モデルを追加</string>
     <string name="aiAddProvider">プロバイダーを追加</string>
     <string name="aiAddProviderFirst">先にプロバイダーを追加してください</string>
+    <string name="aiBypassProxyForLocalNetworks">ローカルネットワークでプロキシを使用しない</string>
+    <string name="aiBypassProxyForLocalNetworksDescription">ループバックやローカルネットワーク上のAIサーバーには、システムプロキシを経由せず直接接続します。</string>
     <string name="aiContextDetected">プロバイダーから検出済み</string>
     <string name="aiContextManual">未提供のため手動で確認してください</string>
     <string name="aiContextWindow">コンテキストトークン</string>
@@ -3684,6 +3686,15 @@
     <string name="tdMessageChannelVideoChatEnded">ライブ配信が終了しました</string>
     <string name="tdMessageChannelVideoChatStarted">ライブ配信が開始されました</string>
     <string name="tdMessageChecklist">[チェックリスト]</string>
+    <string name="tdMessageWidget">[ウィジェット]</string>
+    <string name="messageWidgetTitle">ウィジェット</string>
+    <string name="messageWidgetTapToLoad">タップしてウィジェットを読み込む</string>
+    <string name="messageWidgetLoading">ウィジェットを読み込み中…</string>
+    <string name="messageWidgetUnsupported">このデバイスはまだウィジェットを表示できません</string>
+    <string name="messageWidgetStopped">ウィジェットが停止しました。タップして再読み込み。</string>
+    <string name="messageWidgetOpenLinkTitle">このリンクを開きますか？</string>
+    <string name="messageWidgetOpenLinkConfirm">開く</string>
+    <string name="messageWidgetCopied">コピーしました：{value1}</string>
     <string name="tdMessageContactCard">[連絡先カード]</string>
     <string name="tdMessageDaysDuration">{value1}日</string>
     <string name="tdMessageDice">[サイコロ]</string>

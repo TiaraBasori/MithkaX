@@ -834,6 +834,7 @@ class ChatMessage {
     this.contact,
     this.poll,
     this.checklist,
+    this.widget,
     this.story,
     this.gift,
     this.gramTransfer,
@@ -855,6 +856,8 @@ class ChatMessage {
     this.replyToSenderBackgroundEmojiId = 0,
     this.replyToSenderEmojiStatusId = 0,
     this.replyToSenderIsPremium = false,
+    this.replyToSenderId = 0,
+    this.replyToIsOwnMessage = false,
     this.serviceUserIds = const [],
     this.appearancePreview,
     this.communityPreview,
@@ -979,6 +982,7 @@ class ChatMessage {
   MessageContactCard? contact;
   MessagePoll? poll;
   MessageChecklist? checklist;
+  MessageWidget? widget;
   MessageStoryReference? story;
 
   /// Every gift content type (regular, upgraded, refunded, purchase offer,
@@ -1026,6 +1030,15 @@ class ChatMessage {
   int replyToSenderBackgroundEmojiId;
   int replyToSenderEmojiStatusId;
   bool replyToSenderIsPremium;
+
+  /// The quoted message's sender id (0 when unknown). Own messages are never
+  /// in the sender cache, so this is what lets a late getMe recognise an own
+  /// quote that arrived through getMessages without its outgoing flag.
+  int replyToSenderId;
+
+  /// The quoted message is one of ours. Kept so a late getMe can patch the
+  /// marker's accent/emoji without guessing from the sender name.
+  bool replyToIsOwnMessage;
 
   // Service messages such as member joins may carry affected user ids, resolved
   // by the chat view model once TDLib can provide display names.
@@ -1172,6 +1185,7 @@ class ChatMessage {
         contact != null ||
         poll != null ||
         checklist != null ||
+        widget != null ||
         story != null ||
         gift != null ||
         gramTransfer != null ||
@@ -1431,11 +1445,18 @@ class MessageDocument {
     required this.size,
     required this.ext,
     required this.file,
+    this.mimeType,
   });
   final String fileName;
   final int size;
   final String ext;
   final TdFileRef? file;
+
+  /// The MIME the sender declared. Opening a file with the handler for the
+  /// extension alone can pick the wrong app (an `.xml` is `text/xml` by
+  /// extension but `application/xml` or `application/octet-stream` in
+  /// practice), so the opener prefers this and falls back to the extension.
+  final String? mimeType;
 }
 
 class MessageMusic {
@@ -1601,6 +1622,40 @@ class MessageChecklist {
   final bool canAddTasks;
   final bool othersCanMarkTasksAsDone;
   final bool canMarkTasksAsDone;
+}
+
+/// A bot's HTML widget message (TDLib `messageWidget`).
+class MessageWidget {
+  const MessageWidget({
+    required this.html,
+    this.width = 0,
+    this.height = 0,
+    this.publicData = '',
+    this.chatData = '',
+    this.widgetId = 0,
+    this.showCaptionAboveMedia = false,
+    this.isCopy = false,
+    this.canSendQueries = false,
+    this.canSendBackgroundQueries = false,
+  });
+
+  /// Size anchors in logical pixels; 0 means automatic for that axis.
+  final int width;
+  final int height;
+  final String html;
+  final String publicData;
+  final String chatData;
+
+  /// Identifier of a shared widget; 0 for a static widget.
+  final int widgetId;
+  final bool showCaptionAboveMedia;
+
+  /// True for a forwarded copy.
+  final bool isCopy;
+  final bool canSendQueries;
+  final bool canSendBackgroundQueries;
+
+  bool get isShared => widgetId != 0;
 }
 
 class MessageStoryReference {

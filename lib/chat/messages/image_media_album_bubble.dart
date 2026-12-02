@@ -16,6 +16,7 @@ import '../../theme/message_name_colors.dart';
 import '../../theme/telegram_cloud_theme.dart';
 import '../../theme/theme_controller.dart';
 import '../appearance/chat_appearance_preview.dart';
+import 'bubble_band_layout.dart';
 import 'desktop_message_quote_source.dart';
 import 'desktop_message_text_selection.dart';
 import 'media_album_layout.dart';
@@ -27,6 +28,7 @@ import 'message_direction.dart';
 import 'message_reaction_chips.dart';
 import 'message_reply_count_badge.dart';
 import 'mobile_message_text_selection.dart';
+import 'reply_quote_bar.dart';
 import 'telegram_rich_text.dart';
 
 typedef MediaAlbumImageBuilder =
@@ -74,6 +76,8 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     required this.messages,
     required this.peerTitle,
     required this.isGroup,
+    this.showSenderName = true,
+    this.showAvatar = true,
     this.peerPhoto,
     this.meName = AppStringKeys.chatMeLabel,
     this.mePhoto,
@@ -98,6 +102,8 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     this.onOpenImage,
     this.onPlayVideo,
     this.onEditCaption,
+    this.onOpenReply,
+    this.onOpenReplyInChat,
     this.onOpenComments,
     this.onLongPress,
     this.onToggleReaction,
@@ -119,6 +125,14 @@ class ImageMediaAlbumBubble extends StatelessWidget {
   final String peerTitle;
   final TdFileRef? peerPhoto;
   final bool isGroup;
+
+  /// False when this album continues a run from the same sender; the run's
+  /// first bubble already carries the name.
+  final bool showSenderName;
+
+  /// False while the sender's run is open; only its first album keeps the
+  /// avatar.
+  final bool showAvatar;
   final String meName;
   final TdFileRef? mePhoto;
   final int? meId;
@@ -145,6 +159,11 @@ class ImageMediaAlbumBubble extends StatelessWidget {
   final ValueChanged<ChatMessage>? onOpenImage;
   final ValueChanged<ChatMessage>? onPlayVideo;
   final ValueChanged<ChatMessage>? onEditCaption;
+  final ValueChanged<int>? onOpenReply;
+
+  /// Opens a quoted message that lives in another chat (see MessageBubble).
+  final void Function(int chatId, int messageId, String? title)?
+  onOpenReplyInChat;
   final ValueChanged<ChatMessage>? onOpenComments;
   final void Function(
     ChatMessage message,
@@ -214,8 +233,13 @@ class ImageMediaAlbumBubble extends StatelessWidget {
         final chatWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
+        // The clock joins the outside band (with the reply/forward/views
+        // chips) instead of hanging on a line of its own.
+        final albumTheme = context.watch<ThemeController>();
+        final showsAlbumTime = albumTheme.alwaysShowMessageTime || hovering;
         final gallery = _gallery(
           context,
+          showsTime: showsAlbumTime,
           outgoing: outgoing,
           captionMessage: captionMessage,
           // An album is chat media like any other: a wide transcript must not
@@ -257,24 +281,13 @@ class ImageMediaAlbumBubble extends StatelessWidget {
         // line when there is one, and otherwise hangs under the card at its
         // own edge. It is armed by the always-show setting or by hover —
         // exactly what arms a bubble's floating label.
-        final hasSenderRow = !outgoing && isGroup && first.senderName != null;
-        final theme = context.watch<ThemeController>();
-        final showsTime = theme.alwaysShowMessageTime || hovering;
-        final timedMedia = hasSenderRow || !showsTime
-            ? media
-            : _withAlbumTime(
-                media,
-                outgoing: outgoing,
-                label: _albumMetaRow(context, first),
-              );
+        final hasSenderRow =
+            showSenderName && !outgoing && isGroup && first.senderName != null;
         final body = outgoing
-            ? timedMedia
+            ? media
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (hasSenderRow) _senderHeader(context, showTime: showsTime),
-                  timedMedia,
-                ],
+                children: [if (hasSenderRow) _senderHeader(context), media],
               );
 
         return Padding(
@@ -292,38 +305,29 @@ class ImageMediaAlbumBubble extends StatelessWidget {
                         child: body,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    avatar(),
+                    if (showAvatar) ...[const SizedBox(width: 8), avatar()],
+                    if (!showAvatar)
+                      // Keep the avatar lane so a run without a face still
+                      // lines up with the album above/below it.
+                      SizedBox(
+                        width: 38 * ContentSizeScope.of(context).appScale + 8,
+                      ),
                   ]
-                : [avatar(), const SizedBox(width: 8), Flexible(child: body)],
+                : [
+                    if (showAvatar) ...[avatar(), const SizedBox(width: 8)],
+                    if (!showAvatar)
+                      SizedBox(
+                        width: 38 * ContentSizeScope.of(context).appScale + 8,
+                      ),
+                    Flexible(child: body),
+                  ],
           ),
         );
       },
     );
   }
 
-  /// The clock under the card: a 12dp strip the body reserves, so it never
-  /// lands on the photos, on the reaction chips, or on the album below.
-  Widget _withAlbumTime(
-    Widget body, {
-    required bool outgoing,
-    required Widget label,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Padding(padding: const EdgeInsets.only(bottom: 12), child: body),
-        Positioned(
-          left: outgoing ? null : 0,
-          right: outgoing ? 0 : null,
-          bottom: 0,
-          child: IgnorePointer(child: label),
-        ),
-      ],
-    );
-  }
-
-  Widget _senderHeader(BuildContext context, {required bool showTime}) {
+  Widget _senderHeader(BuildContext context) {
     final first = _first;
     final colors = context.colors;
     final theme = context.watch<ThemeController>();
@@ -344,6 +348,7 @@ class ImageMediaAlbumBubble extends StatelessWidget {
       ),
       nameColorsDisabledFallback:
           cloudTheme?.senderNameColor ?? colors.linkBlue,
+      brightness: Theme.of(context).brightness,
     );
     final bubbleBackground = theme.effectiveMessageBubbleBackgroundSpecFor(
       outgoing: false,
@@ -380,25 +385,35 @@ class ImageMediaAlbumBubble extends StatelessWidget {
               roleAfterName: isDesktopTargetPlatform(),
             ),
           ),
-          if (showTime) ...[
-            const SizedBox(width: 5),
-            SizedBox(
-              width: 96,
-              height: 14,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _albumMetaRow(context, first),
-              ),
-            ),
-          ],
         ],
       ),
+    );
+  }
+
+  Color _albumReplyLine(
+    BuildContext context, {
+    required bool outgoing,
+    required Color fallback,
+  }) {
+    final accent = _first.replyToSenderAccentColorId;
+    if (accent < 0) return fallback;
+    final theme = context.watch<ThemeController>();
+    final cloud = theme.cloudThemeFor(Theme.of(context).brightness);
+    return messageNameColorForSender(
+      theme: cloud,
+      accentColorId: accent,
+      showNameColors: theme.chatNameColorAudience.shows(
+        isPremium: _first.replyToSenderIsPremium,
+      ),
+      nameColorsDisabledFallback: cloud?.senderNameColor ?? fallback,
+      brightness: Theme.of(context).brightness,
     );
   }
 
   Widget _gallery(
     BuildContext context, {
     required bool outgoing,
+    required bool showsTime,
     required ChatMessage? captionMessage,
     required double maxWidth,
   }) {
@@ -509,6 +524,41 @@ class ImageMediaAlbumBubble extends StatelessWidget {
                 2,
               ),
               child: _viaBotHeader(context, _first),
+            ),
+          if (_first.replyPreviewText != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(padding, padding, padding, 0),
+              child: ReplyQuoteBar(
+                key: ValueKey('messageAlbumReplyQuote-${_first.id}'),
+                message: _first,
+                line: _albumReplyLine(
+                  context,
+                  outgoing: outgoing,
+                  fallback: outgoing ? outgoingText : incomingText,
+                ),
+                faded: baseTextColor.withValues(alpha: 0.72),
+                width: layout.width,
+                onTap:
+                    _first.replyToMessageId == null ||
+                        (onOpenReply == null && onOpenReplyInChat == null)
+                    ? null
+                    : () {
+                        final originChatId = _first.replyToChatId;
+                        final currentChatId = _first.chatId;
+                        if (originChatId != null &&
+                            currentChatId != null &&
+                            originChatId != currentChatId &&
+                            onOpenReplyInChat != null) {
+                          onOpenReplyInChat!(
+                            originChatId,
+                            _first.replyToMessageId!,
+                            _first.replyToSender,
+                          );
+                          return;
+                        }
+                        onOpenReply?.call(_first.replyToMessageId!);
+                      },
+              ),
             ),
           Padding(
             padding: const EdgeInsets.all(padding),
@@ -676,6 +726,7 @@ class ImageMediaAlbumBubble extends StatelessWidget {
         !interactionOwner.isService &&
         !interactionOwner.isContentRestricted;
     final bandChips = <Widget>[
+      if (showsTime) _albumMetaRow(context, interactionOwner),
       if (stats && interactionOwner.viewCount > 0)
         MessageChannelStatChip(
           key: ValueKey('messageViews-${interactionOwner.id}'),
@@ -710,13 +761,17 @@ class ImageMediaAlbumBubble extends StatelessWidget {
         ),
     ];
     if (bandChips.isEmpty) return card;
-    return Stack(
-      clipBehavior: Clip.none,
+    // The band flows under the card with the same 4dp of air a sticker's
+    // outside clock gets — no reserved strip, the message spacing owns the rest
+    // of the gap — and the clock and counters close on the picture's right edge.
+    return BubbleBandLayout(
+      air: 4,
+      alignEnd: outgoing,
       children: [
-        Padding(padding: const EdgeInsets.only(bottom: 19), child: card),
-        Positioned(
-          right: 0,
-          bottom: 0,
+        card,
+        Align(
+          // The clock closes the band on the picture's right edge.
+          alignment: Alignment.centerRight,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(

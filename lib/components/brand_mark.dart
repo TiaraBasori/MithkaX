@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
@@ -84,14 +86,24 @@ final Path brandMarkGlyph = Path()
 class BrandMark extends StatelessWidget {
   /// A square [size] box whose ink fills [_inkShare] of it — the spacing the
   /// 1024 px rasters were drawn with, so existing layouts keep their weight.
-  BrandMark({super.key, required double size, this.opacity = 1, this.colors})
-    : box = size,
-      ink = null;
+  BrandMark({
+    super.key,
+    required double size,
+    this.opacity = 1,
+    this.colors,
+    this.ring = true,
+  }) : box = size,
+       ink = null;
 
   /// The ink exactly [ink] tall, with the box hugging it. For layouts that
   /// space the mark by its geometry rather than by a square slot.
-  BrandMark.ink({super.key, required this.ink, this.opacity = 1, this.colors})
-    : box = null;
+  BrandMark.ink({
+    super.key,
+    required this.ink,
+    this.opacity = 1,
+    this.colors,
+    this.ring = false,
+  }) : box = null;
 
   /// Square slot; the ink fills [_inkShare] of it. Null on [BrandMark.ink].
   final double? box;
@@ -105,19 +117,38 @@ class BrandMark extends StatelessWidget {
   /// Overrides the theme-derived gradient (the splash keeps the pale one).
   final List<Color>? colors;
 
+  /// Draws a hairline stroke along the glyph's own edge. On by default for
+  /// the square mark so every logo placement carries the same rim;
+  /// [BrandMark.ink] defaults to off because its box hugs the glyph and the
+  /// stroke would fall outside the box.
+  final bool ring;
+
   @override
   Widget build(BuildContext context) {
-    final height = ink ?? box! * _inkShare;
+    final inkHeight = ink ?? box! * _inkShare;
     final fill = colors ?? brandMarkColors();
     return SizedBox(
-      width: box ?? height * _aspect,
-      height: box ?? height,
-      child: Center(
-        child: SizedBox(
-          width: height * _aspect,
-          height: height,
-          child: CustomPaint(painter: _BrandMarkPainter(fill, opacity)),
-        ),
+      width: box ?? inkHeight * _aspect,
+      height: box ?? inkHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (ring)
+            Positioned.fill(
+              child: CustomPaint(
+                key: const ValueKey('brandMarkRing'),
+                painter: _BrandMarkRingPainter(fill, opacity, inkHeight),
+              ),
+            ),
+          SizedBox(
+            width: inkHeight * _aspect,
+            height: inkHeight,
+            child: CustomPaint(
+              key: const ValueKey('brandMarkInk'),
+              painter: _BrandMarkPainter(fill, opacity),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -151,4 +182,67 @@ class _BrandMarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BrandMarkPainter old) =>
       old.opacity != opacity || !listEquals(old.colors, colors);
+}
+
+/// The mark's hairline rim: a stroke tracing the glyph's own contour, not a
+/// circle floating around it. The outline hugs the ink, so it reads as an edge
+/// on the logo at every size (the splash used to paint a separate 176pt circle
+/// with a visible gap around a 138pt glyph).
+class _BrandMarkRingPainter extends CustomPainter {
+  _BrandMarkRingPainter(this.colors, this.opacity, this.inkHeight);
+
+  final List<Color> colors;
+  final double opacity;
+  final double inkHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final inkWidth = inkHeight * _aspect;
+    final scale = inkHeight / 24;
+    final origin = Offset(
+      (size.width - inkWidth) / 2,
+      (size.height - inkHeight) / 2,
+    );
+    canvas.save();
+    canvas.translate(origin.dx, origin.dy);
+    canvas.scale(scale);
+    // Widths are device-independent: a 2.4px halo at the splash's 138px ink,
+    // shrinking with the mark so a 40px logo does not grow a fat border.
+    final outer = math.max(1.1, inkHeight * 0.018) / scale;
+    final inner = math.max(0.55, inkHeight * 0.0085) / scale;
+    // White reads on the brand splash and on dark pages; the thin azure core
+    // keeps the rim visible on white cards and sheets.
+    canvas.drawPath(
+      brandMarkGlyph,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = outer
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true
+        ..color = Colors.white.withValues(alpha: 0.92 * opacity),
+    );
+    canvas.drawPath(
+      brandMarkGlyph,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = inner
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true
+        ..color = Color.lerp(
+          colors.first,
+          Colors.white,
+          0.18,
+        )!.withValues(alpha: 0.8 * opacity),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BrandMarkRingPainter old) =>
+      old.opacity != opacity ||
+      old.inkHeight != inkHeight ||
+      !listEquals(old.colors, colors);
 }

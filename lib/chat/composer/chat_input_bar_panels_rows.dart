@@ -295,34 +295,7 @@ extension _ChatInputBarPanels on _ChatInputBarState {
     unawaited(_deleteTempFile(attachment.path));
   }
 
-  String _replyPreview(ChatMessage m) {
-    if (m.document != null) {
-      return AppStrings.t(AppStringKeys.composerFilePreview, {
-        'value1': m.document!.fileName,
-      });
-    }
-    if (m.voice != null) {
-      return AppStrings.t(AppStringKeys.composerVoicePreview);
-    }
-    if (m.location != null) {
-      return AppStrings.t(AppStringKeys.composerLocationPreview);
-    }
-    if (m.isDice) {
-      return m.diceEmoji ?? m.text;
-    }
-    if (m.isAnimatedEmoji) {
-      return m.text;
-    }
-    if (m.animatedSticker != null) {
-      return AppStrings.t(AppStringKeys.composerAnimatedEmojiPreview);
-    }
-    if (m.image != null) {
-      return m.text.isEmpty
-          ? AppStrings.t(AppStringKeys.composerImagePreview)
-          : m.text;
-    }
-    return m.text;
-  }
+  String _replyPreview(ChatMessage m) => messagePreviewText(m);
 
   void _hideDesktopPopovers({bool rebuild = true}) {
     _desktopSendOptionsMenu?.dismiss();

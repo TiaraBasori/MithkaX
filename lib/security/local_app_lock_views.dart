@@ -1648,7 +1648,7 @@ class _LockFooter extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        BrandMark.ink(ink: 15),
+        BrandMark(size: 15 / 0.72),
         const SizedBox(width: 7),
         Text('Mithka X', style: AppTextStyle.caption(palette.footer)),
       ],

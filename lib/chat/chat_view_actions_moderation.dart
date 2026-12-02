@@ -229,6 +229,25 @@ extension _ChatViewActions on _ChatViewState {
     if (mounted) _updateState(() {});
   }
 
+  MessageWidgetHost _messageWidgetHost() => MessageWidgetHost(
+    accountSlot: _vm.accountSlot,
+    chatId: _vm.chatId,
+    chatType: messageWidgetChatType(
+      chatId: _vm.chatId,
+      isGroup: _vm.isGroup,
+      isChannel: _vm.isChannel,
+    ),
+    isPrivateChatWithBot: _vm.peerIsBot && !_vm.isGroup && !_vm.isChannel,
+    query: _vm.widgetQuery,
+    viewer: _vm.widgetViewer,
+    openExternalLink: (uri) async {
+      if (mounted) await openLink(context, uri.toString());
+    },
+    openTelegramLink: (uri) async {
+      if (mounted) await openLink(context, uri.toString());
+    },
+  );
+
   Future<void> _votePoll(ChatMessage message, int optionIndex) async {
     try {
       await _vm.votePoll(message, optionIndex);
@@ -821,6 +840,27 @@ extension _ChatViewActions on _ChatViewState {
       context,
       chatId: chatId,
       title: message.forwardDisplayName,
+      initialMessageId: messageId,
+    );
+  }
+
+  /// Opens a quoted message that lives in another chat. A reply header can
+  /// name a message number that ALSO exists in the open chat; scrolling there
+  /// showed an unrelated row, so the origin chat wins whenever TDLib names it.
+  Future<void> _openReplyInOtherChat(
+    int chatId,
+    int messageId,
+    String? title,
+  ) async {
+    if (chatId == widget.chatId) {
+      await _openReplyMessage(messageId);
+      return;
+    }
+    if (!mounted) return;
+    await openChatFromCurrentWindow(
+      context,
+      chatId: chatId,
+      title: title?.trim().isNotEmpty == true ? title! : _vm.peerTitle,
       initialMessageId: messageId,
     );
   }

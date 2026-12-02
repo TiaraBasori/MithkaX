@@ -145,6 +145,8 @@
     <string name="aiAddModel">모델 추가</string>
     <string name="aiAddProvider">제공자 추가</string>
     <string name="aiAddProviderFirst">먼저 제공자를 추가하세요</string>
+    <string name="aiBypassProxyForLocalNetworks">로컬 네트워크에서 프록시 사용 안 함</string>
+    <string name="aiBypassProxyForLocalNetworksDescription">루프백 및 로컬 네트워크 AI 서버에 시스템 프록시를 거치지 않고 직접 연결합니다.</string>
     <string name="aiContextDetected">제공자에서 감지됨</string>
     <string name="aiContextManual">제공자가 보고하지 않음; 직접 확인하세요</string>
     <string name="aiContextWindow">컨텍스트 토큰</string>
@@ -3684,6 +3686,15 @@
     <string name="tdMessageChannelVideoChatEnded">라이브 스트림이 종료됨</string>
     <string name="tdMessageChannelVideoChatStarted">라이브 스트림이 시작됨</string>
     <string name="tdMessageChecklist">[체크리스트]</string>
+    <string name="tdMessageWidget">[위젯]</string>
+    <string name="messageWidgetTitle">위젯</string>
+    <string name="messageWidgetTapToLoad">탭하여 위젯 불러오기</string>
+    <string name="messageWidgetLoading">위젯 불러오는 중…</string>
+    <string name="messageWidgetUnsupported">이 기기에서는 아직 위젯을 표시할 수 없습니다</string>
+    <string name="messageWidgetStopped">위젯이 중지되었습니다. 탭하여 다시 불러오세요.</string>
+    <string name="messageWidgetOpenLinkTitle">이 링크를 열까요?</string>
+    <string name="messageWidgetOpenLinkConfirm">열기</string>
+    <string name="messageWidgetCopied">복사됨: {value1}</string>
     <string name="tdMessageContactCard">[연락처 카드]</string>
     <string name="tdMessageDaysDuration">{value1}일</string>
     <string name="tdMessageDice">[주사위]</string>

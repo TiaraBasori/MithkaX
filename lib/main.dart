@@ -42,6 +42,7 @@ import 'app/desktop/desktop_window_controls.dart';
 import 'app/global_video_split_host.dart';
 import 'app/handoff_service.dart';
 import 'app/horizontal_safe_viewport.dart';
+import 'app/render_failure_card.dart';
 import 'app/scaled_app_view.dart';
 import 'app/telemetry_config.dart';
 import 'app/video_window_telemetry.dart';
@@ -461,6 +462,9 @@ bool _isGoogleFontLoadFailure(SentryEvent event) {
 }
 
 void _runAppWithNonFatalGoogleFonts(Widget app) {
+  // A widget that throws during build paints an unlabelled grey box in
+  // release; name the failure instead so a report carries the exception.
+  installRenderFailureCard();
   final previousFlutterOnError = FlutterError.onError;
   FlutterError.onError = (details) {
     if (_isGoogleFontLoadFailureText(details.exceptionAsString())) return;

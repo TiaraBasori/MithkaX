@@ -1252,13 +1252,17 @@ class _ActionRow extends StatelessWidget {
                           : palette.foreground,
                     ),
                   const SizedBox(height: 5),
+                  // Labels wrap inside the 58dp cell instead of being
+                  // ellipsized: a long action (复制消息链接) keeps its whole
+                  // text, and the row grows only when it actually wraps.
                   Text(
-                    MessageActionMenu.gridLabel(AppStrings.t(action.label)),
+                    AppStrings.t(action.label),
                     semanticsLabel: AppStrings.t(action.label),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    softWrap: true,
                     style: TextStyle(
                       fontSize: 12,
+                      height: 1.15,
                       color: action.isDestructive
                           ? palette.destructive
                           : palette.foreground,

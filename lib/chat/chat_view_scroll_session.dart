@@ -150,8 +150,11 @@ extension _ChatViewScrollSession on _ChatViewState {
     _floatingDateHideTimer?.cancel();
     _floatingDateHideTimer = Timer(const Duration(milliseconds: 500), () {
       if (!mounted || _floatingDateScrolling) return;
-      if (!_floatingDateVisible) return;
-      _updateState(() => _floatingDateVisible = false);
+      if (!_floatingDateVisible && !_floatingTopicVisible) return;
+      _updateState(() {
+        _floatingDateVisible = false;
+        _floatingTopicVisible = false;
+      });
     });
   }
 
@@ -204,10 +207,26 @@ extension _ChatViewScrollSession on _ChatViewState {
         messageTop < 40;
     final unix = message.date;
     final visible = !separatorOnScreen;
-    if (_floatingDateUnix == unix && _floatingDateVisible == visible) return;
+    // In an all-topics forum transcript the topmost message also names its
+    // topic. Hide the plate while that topic's own inline section header is
+    // still at the top; otherwise it would duplicate the header on screen.
+    final topicId = _showsForumTopicSections ? _topicSectionId(message) : null;
+    var topicVisible = topicId != null;
+    if (topicId != null && messageTop > -2 && messageTop < 40) {
+      final index = _vm.messages.indexWhere((m) => m.id == topMessageId);
+      if (index >= 0 && _needsTopicSeparator(index)) topicVisible = false;
+    }
+    if (_floatingDateUnix == unix &&
+        _floatingDateVisible == visible &&
+        _floatingTopicId == topicId &&
+        _floatingTopicVisible == topicVisible) {
+      return;
+    }
     _updateState(() {
       _floatingDateUnix = unix;
       _floatingDateVisible = visible;
+      _floatingTopicId = topicId;
+      _floatingTopicVisible = topicVisible;
     });
   }
 
@@ -777,7 +796,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     final target = _loadedBottomOffset;
     final delta = (target - _scroll.position.pixels).abs();
     if (delta <= 0.5) return;
-    if (!animated || delta < 48) {
+    if (!animated || delta < 12) {
       _scroll.jumpTo(target);
       return;
     }
@@ -1590,7 +1609,10 @@ extension _ChatViewScrollSession on _ChatViewState {
           );
       if (shouldAutoScroll) {
         _unreadProgress.clearLiveMessages();
-        _scheduleScrollToBottom(animated: newest.isOutgoing);
+        // Both directions slide the follow in: jumping one whole row height in
+        // a single frame read as the transcript flickering when a message
+        // arrived while the reader was at the bottom.
+        _scheduleScrollToBottom();
       } else if (_didInitialScroll &&
           appendedNewest &&
           appendedIncomingIds.isNotEmpty &&
@@ -1664,14 +1686,10 @@ extension _ChatViewScrollSession on _ChatViewState {
     } else if (_vm.initialLoaded && _vm.messages.isNotEmpty) {
       _scheduleShortTranscriptFill();
     }
-    // Keep the entry unread banner visible; only live-new-message banners
-    // auto-hide after a short delay. (Each new live message cancels the
-    // timer, so the countdown restarts from the latest arrival.)
-    if (_liveNewMessageCount > 0 && _bannerTimer == null && !_bannerDismissed) {
-      _bannerTimer = Timer(const Duration(seconds: 6), () {
-        if (mounted) _updateState(() => _bannerDismissed = true);
-      });
-    }
+    // The new-messages pill stays until the reader reaches the bottom or taps
+    // it. It used to auto-hide after six seconds, which read as the count
+    // suddenly vanishing into the plain scroll-to-bottom arrow while the
+    // unread messages were still above; exteraless keeps it up.
     if ((wasPinnedToLoadedBottom || rebasedParkedShortArm) &&
         !_transcriptViewportClaimedByUser &&
         !_bottomScrollScheduled) {

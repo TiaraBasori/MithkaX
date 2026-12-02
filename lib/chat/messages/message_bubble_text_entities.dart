@@ -152,7 +152,12 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
   }
 
   /// Trailing inline meta: delivery progress, replaced by edit status.
+  ///
+  /// With the always-on clock the trailing span is instead an invisible
+  /// reservation exactly the clock's size, so the bubble grows just enough to
+  /// hold `text + 12:34` on one line and the painted clock lands on it.
   InlineSpan _metaSpan(bool outgoing) {
+    if (_showsClockInside) return _clockReservationSpan(outgoing);
     final faint = _messageTimeColor(outgoing);
     // At most one glyph, so it needs no flex row to hold it.
     final Widget glyph;
@@ -197,6 +202,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
     bool outgoing,
     bool appendMeta, [
     List<MessageTextEntity>? entities,
+    bool clockInline = false,
     double fontSize = 15,
     bool bodyLeading = true,
     int? maxLines,
@@ -227,6 +233,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
           fontSize: resolvedFontSize,
           bodyLeading: bodyLeading,
           maxLines: maxLines,
+          clockInline: clockInline,
         ),
       ];
     }
@@ -309,19 +316,37 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
           fontSize: resolvedFontSize,
           bodyLeading: bodyLeading,
           maxLines: maxLines,
+          clockInline: clockInline,
         ),
       );
-      metaAdded = appendMeta;
+      metaAdded = appendMeta || clockInline;
     }
     if (appendMeta && !metaAdded) {
       widgets.add(
-        Align(
-          alignment: Alignment.centerRight,
-          child: RichText(
-            textScaler: MediaQuery.textScalerOf(context),
-            text: TextSpan(children: [_metaSpan(outgoing)]),
-          ),
-        ),
+        clockInline
+            // A block ended the text: the clock follows it as its own line,
+            // flush with the block, where the words end.
+            ? Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: 2,
+                    left: _MessageBubbleState._insideClockGap,
+                  ),
+                  child: _insideClockRow(outgoing),
+                ),
+              )
+            : _showsClockInside
+            // A block ended the text: no line to share. The strip under the
+            // content is where the corner clock goes.
+            ? const SizedBox(height: _MessageBubbleState._insideClockHeight)
+            : Align(
+                alignment: Alignment.centerRight,
+                child: RichText(
+                  textScaler: MediaQuery.textScalerOf(context),
+                  text: TextSpan(children: [_metaSpan(outgoing)]),
+                ),
+              ),
       );
     }
     return widgets;
@@ -344,8 +369,9 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
     Color link,
     List<MessageTextEntity> sourceEntities,
     double fontSize,
-    bool outgoing,
-  ) {
+    bool outgoing, {
+    bool textOnly = false,
+  }) {
     final entities =
         sourceEntities
             .where((e) => !e.isBlockQuote && e.offset < end && e.end > start)
@@ -372,21 +398,37 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
         continue;
       }
       spans.addAll(
-        _textSegmentSpans(segment, active, base, link, fontSize, outgoing),
+        _textSegmentSpans(
+          segment,
+          active,
+          base,
+          link,
+          fontSize,
+          outgoing,
+          textOnly: textOnly,
+        ),
       );
       cursor = next;
     }
     return spans;
   }
 
+  /// [textOnly] builds plain text where a rendered run would be an inline
+  /// widget — an inline-code pill, a formula, a custom emoji, an inline button.
+  /// A TextPainter that only measures (the clock's fit check, for one) has no
+  /// placeholder dimensions to give those widgets, and asking it to lay one out
+  /// throws: an assertion in a debug build, a null check on the missing
+  /// dimensions in a release one — which is how a message carrying monospace
+  /// became a grey box.
   List<InlineSpan> _textSegmentSpans(
     String segment,
     List<MessageTextEntity> active,
     Color base,
     Color link,
     double fontSize,
-    bool outgoing,
-  ) {
+    bool outgoing, {
+    bool textOnly = false,
+  }) {
     final spoilerKey = active.spoilerKey;
     final spoilerHidden =
         spoilerKey != null && !_revealedSpoilers.contains(spoilerKey);
@@ -413,6 +455,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
               .toList(growable: false);
     final style = _entityStyle(effectiveActive, base, link);
     final inlineButton = _inlineButton(effectiveActive);
+    if (textOnly) return [TextSpan(text: segment, style: style)];
     if (inlineButton != null) {
       return [
         WidgetSpan(

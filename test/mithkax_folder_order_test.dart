@@ -365,4 +365,39 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('the chosen folder survives a rebuilt chat list', (tester) async {
+    // The Messages tab's shell swaps between a compact stack and the split
+    // one when a conversation is open, which rebuilds ChatListView (and its
+    // model). The folder the reader picked must come back with it.
+    SharedPreferences.setMockInitialValues(const {});
+    final prefs = await SharedPreferences.getInstance();
+    LocalPremium.shared.initialize(prefs);
+    LocalFolderOrderStore.shared.initialize(prefs);
+
+    final update = {
+      '@type': 'updateChatFolders',
+      'chat_folders': [
+        {'id': 7, 'title': 'A'},
+        {'id': 8, 'title': 'B'},
+      ],
+      'main_chat_list_position': 0,
+    };
+
+    final first = ChatListViewModel(selectFirstFilterOnLoad: true);
+    first.applyUpdateForTesting(update);
+    expect(first.selectedFilter.isAll, isTrue);
+    first.selectFilter(first.filters.firstWhere((f) => f.folderId == 8));
+    // Let the preference write land.
+    await tester.pump();
+
+    final rebuilt = ChatListViewModel(selectFirstFilterOnLoad: true);
+    await rebuilt.restoreRememberedFolderForTesting();
+    await tester.pump();
+    rebuilt.applyUpdateForTesting(update);
+    await tester.pump(const Duration(seconds: 1));
+    expect(rebuilt.selectedFilter.folderId, 8);
+    rebuilt.dispose();
+    first.dispose();
+  });
 }

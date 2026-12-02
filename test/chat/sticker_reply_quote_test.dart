@@ -19,6 +19,7 @@ import 'package:mithka/chat/stickers/custom_emoji.dart';
 import 'package:mithka/components/photo_avatar.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/tdlib/td_models.dart';
+import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -155,6 +156,22 @@ void main() {
       find.byKey(const ValueKey('messageReplyNavigateUpIcon')),
       findsNothing,
     );
+
+    // Over an arbitrary sticker a translucent accent wash is not enough. The
+    // marker must carry its own OPAQUE plate (the service plate) and the
+    // reference client's sticker ink, so white-on-sticker and bright-photo
+    // cases stay readable.
+    final panel = tester.widget<Container>(quote);
+    final decoration = panel.decoration! as BoxDecoration;
+    expect(decoration.color!.a, 1.0, reason: 'the plate is opaque');
+    expect(decoration.color, AppColors.light.bubbleIncoming);
+    final author = tester.widget<RichText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('messageReplyStickerAuthor')),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(author.text.style?.color, AppColors.light.linkBlue);
   });
 
   testWidgets('a sticker without a reply reserves no quote', (tester) async {

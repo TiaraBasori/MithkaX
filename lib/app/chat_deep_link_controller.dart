@@ -166,6 +166,11 @@ class ChatDeepLinkController extends ChangeNotifier {
 
   ChatDeepLinkRequest? _pending;
 
+  /// A transcript that is already open can reveal a message in place instead
+  /// of the app pushing the same conversation again — the music player's
+  /// track row asks for exactly that. Returns true when it consumed the jump.
+  bool Function(int chatId, int messageId)? messageRevealHandler;
+
   void openChat({
     required int chatId,
     required String title,

@@ -177,16 +177,17 @@ void main() {
     ];
     expect(bubbles, isNotEmpty);
     for (final stamp in stamps) {
-      // Either under the bubble (the floating label or the band) or on the
-      // sender's line above it; never painted on the bubble itself.
+      // The always-on clock lives in its bubble's bottom-right corner. That is
+      // what makes the clearance structural: the section badge sits outside
+      // the bubble, so a following row can never reach the stamp.
       expect(
-        bubbles.every(
+        bubbles.any(
           (bubble) =>
-              !(bubble.contains(stamp.topLeft) &&
-                  bubble.contains(stamp.bottomRight)),
+              bubble.contains(stamp.topLeft) &&
+              bubble.contains(stamp.bottomRight),
         ),
         isTrue,
-        reason: 'stamp $stamp must not sit on one of $bubbles',
+        reason: 'stamp $stamp must sit inside its own bubble of $bubbles',
       );
     }
 

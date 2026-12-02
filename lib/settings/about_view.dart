@@ -130,7 +130,7 @@ class _AboutViewState extends State<AboutView> {
                 // on its own instead of framed in a rounded box. The painter
                 // hugs the glyph, so the name sits a token's gap below the ink
                 // rather than below an empty canvas margin.
-                BrandMark.ink(ink: 84),
+                BrandMark(size: 84 / 0.72),
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   'Mithka X',

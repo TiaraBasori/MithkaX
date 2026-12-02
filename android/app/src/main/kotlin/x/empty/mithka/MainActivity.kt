@@ -1,6 +1,7 @@
 package x.empty.mithka
 
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -368,6 +369,55 @@ class MainActivity : FlutterFragmentActivity() {
         // App info for the GitHub-release update checker: the device's supported
         // ABIs (preference-ordered, so we can match the right per-ABI APK asset)
         // and the installed version name (the semver compared to the latest tag).
+        // Opening a downloaded file must always end in something the user can
+        // see. ACTION_VIEW alone leaves a tap dead when no installed app
+        // claims the MIME (an .xml, say): the fallback hands the file to the
+        // system's "open with" sheet, which is what other clients show.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mithka/open_file")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "open") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                val type = call.argument<String>("type") ?: "*/*"
+                if (path == null) {
+                    result.success("missing")
+                    return@setMethodCallHandler
+                }
+                val file = File(path)
+                if (!file.exists()) {
+                    result.success("missing")
+                    return@setMethodCallHandler
+                }
+                try {
+                    val uri = FileProvider.getUriForFile(
+                        this,
+                        "$packageName.fileProvider.com.crazecoder.openfile",
+                        file,
+                    )
+                    val view = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, type)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    try {
+                        startActivity(view)
+                        result.success("opened")
+                    } catch (notFound: ActivityNotFoundException) {
+                        val chooser = Intent.createChooser(
+                            Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "*/*")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                            null,
+                        )
+                        startActivity(chooser)
+                        result.success("chooser")
+                    }
+                } catch (error: Exception) {
+                    result.success("failed")
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mithka/app_info")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

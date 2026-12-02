@@ -52,6 +52,7 @@ import 'forward_handoff.dart';
 import 'links_search/link_preview_fixer.dart';
 import 'messages/forward_markdown.dart';
 import 'messages/forward_options.dart';
+import 'messages/message_preview_text.dart';
 import 'messages/message_reaction_availability.dart';
 import 'messages/message_text_quote.dart';
 import 'messages/pangu_spacing.dart';
@@ -62,6 +63,7 @@ import 'secret_chat_service.dart';
 import 'sponsored_messages_cache.dart';
 import 'stickers/gif_item.dart';
 import 'stickers/sticker_item.dart';
+import 'widgets/message_widget_policy.dart';
 
 part 'chat_view_model_actions.dart';
 part 'chat_header_state_cache.dart';
@@ -319,6 +321,7 @@ class ChatViewModel extends ChangeNotifier {
   /// name colour and reply-header emoji. -1 / 0 mean getMe hasn't landed.
   int meAccentColorId = -1;
   int meBackgroundEmojiId = 0;
+  bool meIsPremium = false;
 
   String draft = '';
 
@@ -517,6 +520,7 @@ class ChatViewModel extends ChangeNotifier {
     if (message.isOutgoing && !message.senderIsChat) {
       message.senderAccentColorId = meAccentColorId;
       message.senderBackgroundEmojiId = meBackgroundEmojiId;
+      message.senderIsPremium = meIsPremium;
     }
     return message;
   }
@@ -1412,6 +1416,34 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
+  /// A topic switch restores a transcript from its session snapshot and
+  /// resolves reply anchors before getMe answers. Our own messages then hold
+  /// -1 / 0, and a reply quoting one falls back to the theme line even after
+  /// the account's colour is known. Re-stamp every own bubble and every quote
+  /// that points at one when identity lands.
+  void _patchMeIdentity() {
+    if (meId == null) return;
+    _ensureMessageIndexes();
+    final myColorId = meAccentColorId >= 0 ? meAccentColorId : meId! % 7;
+    for (final message in _allMessagesById.values) {
+      if (message.isOutgoing && !message.senderIsChat) {
+        message.senderAccentColorId = myColorId;
+        message.senderBackgroundEmojiId = meBackgroundEmojiId;
+        message.senderIsPremium = meIsPremium;
+      }
+      final ownQuote =
+          message.replyToIsOwnMessage ||
+          (meId != null && message.replyToSenderId == meId);
+      if (ownQuote) {
+        message.replyToIsOwnMessage = true;
+        message.replyToSenderAccentColorId = myColorId;
+        message.replyToSenderBackgroundEmojiId = meBackgroundEmojiId;
+        message.replyToSenderIsPremium = meIsPremium;
+        if (meName.isNotEmpty) message.replyToSender = meName;
+      }
+    }
+  }
+
   Future<void> _loadMe() async {
     try {
       final me = await _client.query({'@type': 'getMe'});
@@ -1432,8 +1464,29 @@ class ChatViewModel extends ChangeNotifier {
       mePhoto = TDParse.smallPhoto(me.obj('profile_photo'));
       meAccentColorId = me.integer('accent_color_id') ?? -1;
       meBackgroundEmojiId = me.int64('background_custom_emoji_id') ?? 0;
+      meIsPremium = me.boolean('is_premium') ?? false;
+      _patchMeIdentity();
       notifyListeners();
     } catch (_) {}
+  }
+
+  Future<Map<String, Object?>?>? _widgetViewer;
+
+  /// A bot widget's TDLib request, always sent to the account that owns this
+  /// chat, even if the active account changes meanwhile.
+  Future<Map<String, dynamic>> widgetQuery(Map<String, dynamic> request) =>
+      _client.queryForSlot(request, _accountSlot);
+
+  /// The current user in the WebAppUser shape a widget sees as `viewer`.
+  Future<Map<String, Object?>?> widgetViewer() =>
+      _widgetViewer ??= _loadWidgetViewer().catchError((Object _) {
+        _widgetViewer = null;
+        return null;
+      });
+
+  Future<Map<String, Object?>?> _loadWidgetViewer() async {
+    final me = await widgetQuery({'@type': 'getMe'});
+    return messageWidgetViewer(me);
   }
 
   Future<void> _loadBotApiAccessInfo() async {
@@ -3850,6 +3903,7 @@ class ChatViewModel extends ChangeNotifier {
       // A kept copy of OUR own message carries our peer colour and
       // reply-header emoji: our id is never in the sender cache.
       final own = entry.senderId == accountUserId;
+      m.replyToIsOwnMessage = own;
       m.replyToSender = own ? meName : (info?.name ?? '');
       m.replyToSenderAccentColorId = own
           ? meAccentColorId
@@ -3995,14 +4049,26 @@ class ChatViewModel extends ChangeNotifier {
     // messages never reach the sender cache. A chat-sent post keeps its own
     // (empty) identity instead of borrowing ours.
     final ownQuoted = quoted.isOutgoing && !quoted.senderIsChat;
-    m.replyToSenderAccentColorId = ownQuoted
-        ? meAccentColorId
-        : quoted.senderAccentColorId;
+    m.replyToIsOwnMessage = ownQuoted;
+    final quotedSenderId = quoted.senderId ?? 0;
+    m.replyToSenderId = quotedSenderId;
+    // exteraless's UserObject.getColorId falls back to `user.id % 7` when the
+    // peer has no custom accent. Without that fallback a quote of an account
+    // with no accent (the common case, including our own) lost its name
+    // colour entirely and painted the plain theme reply line.
+    final quotedColorId = ownQuoted
+        ? (meAccentColorId >= 0
+              ? meAccentColorId
+              : (quotedSenderId > 0 ? quotedSenderId % 7 : 0))
+        : (quoted.senderAccentColorId >= 0
+              ? quoted.senderAccentColorId
+              : (quotedSenderId > 0 ? quotedSenderId % 7 : 0));
+    m.replyToSenderAccentColorId = quotedColorId;
     m.replyToSenderBackgroundEmojiId = ownQuoted
         ? meBackgroundEmojiId
         : quoted.senderBackgroundEmojiId;
     m.replyToSenderEmojiStatusId = quoted.senderEmojiStatusId;
-    m.replyToSenderIsPremium = quoted.senderIsPremium;
+    m.replyToSenderIsPremium = ownQuoted ? meIsPremium : quoted.senderIsPremium;
     if (quoted.isOutgoing) {
       m.replyToSender = meName;
       return;
@@ -4028,6 +4094,18 @@ class ChatViewModel extends ChangeNotifier {
   /// Resolves a quoted message's author name (user or chat sender) and patches
   /// the reply in place. Reuses the sender cache populated for the transcript.
   Future<void> _resolveQuotedSender(ChatMessage m, int senderId) async {
+    final ownId = meId ?? _accountUserId;
+    if (ownId != null && senderId == ownId) {
+      m.replyToSenderId = senderId;
+      m.replyToIsOwnMessage = true;
+      m.replyToSender = meName;
+      m.replyToSenderAccentColorId = meAccentColorId;
+      m.replyToSenderBackgroundEmojiId = meBackgroundEmojiId;
+      m.replyToSenderIsPremium = meIsPremium;
+      _bumpMaterializedMessageRevisions([m.id]);
+      _scheduleCoalescedNotify();
+      return;
+    }
     final existing = _senderCache[senderId];
     if (existing != null && existing.name.isNotEmpty) {
       m.replyToSender = existing.name;
@@ -4074,38 +4152,7 @@ class ChatViewModel extends ChangeNotifier {
     m.replyToSenderIsPremium = info.isPremium;
   }
 
-  String _replyPreview(ChatMessage q) {
-    if (q.document != null) {
-      return AppStrings.t(AppStringKeys.composerFilePreview, {
-        'value1': q.document!.fileName,
-      });
-    }
-    if (q.voice != null) {
-      return AppStrings.t(AppStringKeys.composerVoicePreview);
-    }
-    if (q.location != null) {
-      return AppStrings.t(AppStringKeys.composerLocationPreview);
-    }
-    if (q.isDice) {
-      return q.diceEmoji ?? q.text;
-    }
-    if (q.isAnimatedEmoji) {
-      return q.text;
-    }
-    if (q.animatedSticker != null) {
-      return AppStrings.t(AppStringKeys.composerAnimatedEmojiPreview);
-    }
-    if (q.image != null) {
-      final placeholder = switch (q.contentType) {
-        'messagePhoto' => AppStrings.t(AppStringKeys.composerImagePreview),
-        'messageVideo' => AppStrings.t(AppStringKeys.chatVideoPlaceholder),
-        'messageAnimation' => AppStrings.t(AppStringKeys.tdMessageGif),
-        _ => null,
-      };
-      return q.text == placeholder ? '' : q.text;
-    }
-    return q.text;
-  }
+  String _replyPreview(ChatMessage q) => messagePreviewText(q);
 
   // MARK: - Merge / mutate
 

@@ -535,6 +535,9 @@ abstract final class AppStringKeys {
   static const aiAddModel = 'aiAddModel';
   static const aiAddProvider = 'aiAddProvider';
   static const aiAddProviderFirst = 'aiAddProviderFirst';
+  static const aiBypassProxyForLocalNetworks = 'aiBypassProxyForLocalNetworks';
+  static const aiBypassProxyForLocalNetworksDescription =
+      'aiBypassProxyForLocalNetworksDescription';
   static const aiContextWindow = 'aiContextWindow';
   static const aiContextDetected = 'aiContextDetected';
   static const aiContextManual = 'aiContextManual';
@@ -3403,6 +3406,15 @@ abstract final class AppStringKeys {
       'tdMessageAutoDeleteTimerDisabled';
   static const tdMessageBoostedGroup = 'tdMessageBoostedGroup';
   static const tdMessageChecklist = 'tdMessageChecklist';
+  static const tdMessageWidget = 'tdMessageWidget';
+  static const messageWidgetTitle = 'messageWidgetTitle';
+  static const messageWidgetTapToLoad = 'messageWidgetTapToLoad';
+  static const messageWidgetLoading = 'messageWidgetLoading';
+  static const messageWidgetUnsupported = 'messageWidgetUnsupported';
+  static const messageWidgetStopped = 'messageWidgetStopped';
+  static const messageWidgetOpenLinkTitle = 'messageWidgetOpenLinkTitle';
+  static const messageWidgetOpenLinkConfirm = 'messageWidgetOpenLinkConfirm';
+  static const messageWidgetCopied = 'messageWidgetCopied';
   static const tdMessageContactCard = 'tdMessageContactCard';
   static const tdMessageDaysDuration = 'tdMessageDaysDuration';
   static const tdMessageDice = 'tdMessageDice';

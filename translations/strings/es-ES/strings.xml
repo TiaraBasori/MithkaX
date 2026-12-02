@@ -145,6 +145,8 @@
     <string name="aiAddModel">Añadir modelo</string>
     <string name="aiAddProvider">Añadir proveedor</string>
     <string name="aiAddProviderFirst">Añade primero un proveedor</string>
+    <string name="aiBypassProxyForLocalNetworks">Sin proxy en redes locales</string>
+    <string name="aiBypassProxyForLocalNetworksDescription">Conecta directamente con servidores de IA locales o loopback en lugar de usar un proxy del sistema.</string>
     <string name="aiContextDetected">Detectado por el proveedor</string>
     <string name="aiContextManual">No indicado; compruébalo manualmente</string>
     <string name="aiContextWindow">Tokens de contexto</string>
@@ -3696,6 +3698,15 @@
     <string name="tdMessageChannelVideoChatEnded">Transmisión en directo finalizada</string>
     <string name="tdMessageChannelVideoChatStarted">Transmisión en directo iniciada</string>
     <string name="tdMessageChecklist">[Lista]</string>
+    <string name="tdMessageWidget">[Widget]</string>
+    <string name="messageWidgetTitle">Widget</string>
+    <string name="messageWidgetTapToLoad">Toca para cargar el widget</string>
+    <string name="messageWidgetLoading">Cargando widget…</string>
+    <string name="messageWidgetUnsupported">Este dispositivo aún no puede mostrar widgets</string>
+    <string name="messageWidgetStopped">Widget detenido. Toca para recargarlo.</string>
+    <string name="messageWidgetOpenLinkTitle">¿Abrir este enlace?</string>
+    <string name="messageWidgetOpenLinkConfirm">Abrir</string>
+    <string name="messageWidgetCopied">Copiado: {value1}</string>
     <string name="tdMessageContactCard">[Tarjeta de contacto]</string>
     <string name="tdMessageDaysDuration">{value1} días</string>
     <string name="tdMessageDice">[Dado]</string>

@@ -102,4 +102,34 @@ void main() {
     expect(message?.music?.file?.id, 41);
     expect(message?.music?.cover?.id, 42);
   });
+
+  test('a document keeps the MIME its sender declared', () {
+    // The opener must reach the app the file was meant for: an .xml is
+    // text/xml by extension, but senders often declare application/xml or
+    // application/octet-stream, and only the declared type picks the right
+    // handler.
+    final attachment = TDParse.mediaAttachment({
+      '@type': 'messageDocument',
+      'document': {
+        '@type': 'document',
+        'file_name': 'report.xml',
+        'mime_type': 'application/xml',
+        'document': _file(7001),
+      },
+    });
+    expect(attachment.document?.mimeType, 'application/xml');
+    expect(attachment.document?.ext, 'XML');
+  });
+
+  test('a document without a declared MIME stays null for the fallback', () {
+    final attachment = TDParse.mediaAttachment({
+      '@type': 'messageDocument',
+      'document': {
+        '@type': 'document',
+        'file_name': 'notes.txt',
+        'document': _file(7002),
+      },
+    });
+    expect(attachment.document?.mimeType, isNull);
+  });
 }

@@ -91,6 +91,7 @@ import '../media/media_library_saver.dart';
 import '../media_tile_action_sheet.dart';
 import '../messages/bot_button_presentation.dart';
 import '../messages/forward_options.dart' show isForwardProtectedError;
+import '../messages/message_preview_text.dart';
 import '../mini_apps/bot_platform_service.dart';
 import '../mini_apps/telegram_mini_app_view.dart';
 import '../stickers/custom_emoji.dart';

@@ -102,7 +102,7 @@ void main() {
     final name = find.text('Mithka X');
     final gap = tester.getTopLeft(name).dy - tester.getBottomLeft(mark).dy;
     expect(gap, AppSpacing.md);
-    expect(tester.getSize(mark).height, 84);
+    expect(tester.getSize(mark).height, closeTo(84 / 0.72, 0.01));
   });
 
   testWidgets('the mark is painted, not bundled as an asset', (tester) async {

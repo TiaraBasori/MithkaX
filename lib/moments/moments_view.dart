@@ -31,6 +31,7 @@ import '../chat/media/video_player_view.dart';
 import '../chat/messages/forward_markdown.dart';
 import '../chat/messages/media_album_layout.dart';
 import '../chat/messages/media_spoiler.dart';
+import '../chat/messages/message_preview_text.dart';
 import '../chat/messages/message_reaction_availability.dart';
 import '../chat/messages/pangu_spacing.dart';
 import '../chat/messages/quick_reaction_choice.dart';
@@ -2069,27 +2070,7 @@ class _ChannelMomentsViewState extends State<ChannelMomentsView> {
   }
 
   String _replyPreview(ChatMessage message) {
-    if (message.document != null) {
-      return AppStrings.t(AppStringKeys.composerFilePreview, {
-        'value1': message.document!.fileName,
-      });
-    }
-    if (message.voice != null) {
-      return AppStrings.t(AppStringKeys.composerVoicePreview);
-    }
-    if (message.location != null) {
-      return AppStrings.t(AppStringKeys.composerLocationPreview);
-    }
-    if (message.animatedSticker != null) {
-      return AppStrings.t(AppStringKeys.composerAnimatedEmojiPreview);
-    }
-    if (message.video != null) {
-      return message.text;
-    }
-    if (message.image != null) {
-      return message.text;
-    }
-    final text = message.text.trim();
+    final text = messagePreviewText(message).trim();
     return text.isEmpty
         ? AppStrings.t(AppStringKeys.chatSearchMessageResultLabel)
         : text;

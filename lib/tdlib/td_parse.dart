@@ -305,6 +305,7 @@ abstract final class TDParse {
         contact: contactAttachment(content),
         poll: pollAttachment(content),
         checklist: checklistAttachment(content),
+        widget: widgetAttachment(content),
         story: storyAttachment(content),
         gift: gift,
         gramTransfer: gramTransfer,
@@ -2155,6 +2156,28 @@ abstract final class TDParse {
     );
   }
 
+  /// A bot's HTML widget. The code and state are untrusted bot data: they are
+  /// only ever rendered inside the network-less widget sandbox.
+  static MessageWidget? widgetAttachment(Map<String, dynamic>? content) {
+    if (content?.type != 'messageWidget') return null;
+    final html = content?.str('html') ?? '';
+    if (html.isEmpty) return null;
+    return MessageWidget(
+      width: content?.integer('width') ?? 0,
+      height: content?.integer('height') ?? 0,
+      html: html,
+      publicData: content?.str('public_data') ?? '',
+      chatData: content?.str('chat_data') ?? '',
+      widgetId: content?.int64('widget_id') ?? 0,
+      showCaptionAboveMedia:
+          content?.boolean('show_caption_above_media') ?? false,
+      isCopy: content?.boolean('is_copy') ?? false,
+      canSendQueries: content?.boolean('can_send_queries') ?? false,
+      canSendBackgroundQueries:
+          content?.boolean('can_send_background_queries') ?? false,
+    );
+  }
+
   static MessageStoryReference? storyAttachment(Map<String, dynamic>? content) {
     if (content?.type != 'messageStory') return null;
     final posterChatId = content?.int64('story_poster_chat_id');
@@ -2754,6 +2777,7 @@ abstract final class TDParse {
               size: f?.int64('size') ?? 0,
               ext: ext,
               file: fileRef(f),
+              mimeType: doc.str('mime_type'),
             ),
           );
         }
@@ -2855,6 +2879,11 @@ abstract final class TDParse {
         return title.isEmpty
             ? AppStrings.t(AppStringKeys.tdMessageChecklist)
             : title;
+      case 'messageWidget':
+        final caption = content.obj('caption')?.str('text') ?? '';
+        return caption.isEmpty
+            ? AppStrings.t(AppStringKeys.tdMessageWidget)
+            : caption;
       case 'messageCall':
         return (content.boolean('is_video') ?? false)
             ? AppStrings.t(AppStringKeys.tdMessageVideoCall)

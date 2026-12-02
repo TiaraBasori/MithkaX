@@ -450,12 +450,29 @@ extension _ChatViewChrome on _ChatViewState {
     _flashLinkedMessageHighlight(messageId);
   }
 
+  /// Waits (a bounded handful of frames) for the message a link named to be
+  /// mounted, then paints the same landing glow a reply jump paints.
+  void _scheduleInitialTargetHighlight(int messageId, [int frame = 0]) {
+    if (!mounted || _linkedMessageHighlightId == messageId) return;
+    if (_mountedTranscriptEntries.containsKey(messageId)) {
+      _flashLinkedMessageHighlight(messageId);
+      return;
+    }
+    // The reveal may need a page load; 90 frames is well past the anchor
+    // settling, and a target that never arrives simply gets no glow.
+    if (frame >= 90) return;
+    scheduleChatPostFrame(
+      () => _scheduleInitialTargetHighlight(messageId, frame + 1),
+    );
+  }
+
   void _flashLinkedMessageHighlight(int messageId) {
     _linkedMessageHighlightFadeTimer?.cancel();
     _linkedMessageHighlightClearTimer?.cancel();
     _updateState(() {
       _linkedMessageHighlightId = messageId;
       _linkedMessageHighlightActive = true;
+      _linkedMessageHighlightEpoch++;
     });
     _linkedMessageHighlightFadeTimer = Timer(
       _ChatViewState._linkedMessageHighlightHold,

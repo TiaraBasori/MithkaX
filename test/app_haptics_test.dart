@@ -161,7 +161,11 @@ void main() {
           .readAsLinesSync()
           .where((line) => !line.trimLeft().startsWith('//'))
           .join('\n');
-      if (code.contains('HapticFeedback')) offenders.add(entity.path);
+      // A WebApp bridge may expose the JS name `HapticFeedback` as a map
+      // key; only a real framework CALL bypasses the wrapper.
+      if (RegExp(r'\bHapticFeedback\.').hasMatch(code)) {
+        offenders.add(entity.path);
+      }
     }
     expect(
       offenders,

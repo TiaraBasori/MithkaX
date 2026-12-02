@@ -134,6 +134,16 @@ class ChatListViewModel extends ChangeNotifier {
   /// moments and topic-channel models must keep showing the whole account
   /// until their own surface asks for a folder.
   bool _userChosenFilter = false;
+
+  /// The folder this device last chose for this account. The chat list is
+  /// rebuilt whenever the main tab's shell changes (a conversation open in the
+  /// Messages tab swaps the compact stack for the split one), and landing back
+  /// on "All chats" after a tab round-trip was wrong: the reader picked a
+  /// folder, and it should survive the rebuild — and an app restart.
+  int? _rememberedFolderId;
+  bool _rememberedFolderLoaded = false;
+  static const String _folderPrefsPrefix = 'mithka.chatListFolder.v1.slot';
+
   final bool selectFirstFilterOnLoad;
   String? notice;
   bool _initialLoading = true;
@@ -386,6 +396,7 @@ class ChatListViewModel extends ChangeNotifier {
   void onAppear() {
     if (_disposed || _listening) return;
     _listening = true;
+    unawaited(_loadRememberedFolder());
     _subscribe();
     // The device-only pin switch is live: turning it on re-derives the rows,
     // turning it off releases every row it was holding at the top.
@@ -642,8 +653,14 @@ class ChatListViewModel extends ChangeNotifier {
     } else if (selectFirstFilterOnLoad) {
       // Opening the app lands on the first tab. "All chats" is only that tab
       // when `main_chat_list_position` puts it first; a reordered strip must
-      // open on the folder the user placed at the front, not on All.
-      final initial = filters.first;
+      // open on the folder the user placed at the front, not on All. A folder
+      // this device already chose wins over both once it is known.
+      final remembered = _rememberedFolderLoaded
+          ? _filters
+                .where((filter) => filter.folderId == _rememberedFolderId)
+                .firstOrNull
+          : null;
+      final initial = remembered ?? filters.first;
       if (initial.folderId != _selectedFilter.folderId) {
         _selectedFilter = initial;
         _loadChats(_pageSize);
@@ -715,8 +732,58 @@ class ChatListViewModel extends ChangeNotifier {
         });
   }
 
+  String get _folderPrefsKey => '$_folderPrefsPrefix${accountSlot ?? 0}';
+
+  /// Loads the device-preferred folder without booting the rest of the model.
+  @visibleForTesting
+  Future<void> restoreRememberedFolderForTesting() => _loadRememberedFolder();
+
+  Future<void> _loadRememberedFolder() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      // No preference store on this platform (or none registered in a test):
+      // the list simply keeps its default folder.
+      return;
+    }
+    if (_disposed) return;
+    _rememberedFolderLoaded = true;
+    _rememberedFolderId = prefs.getInt(_folderPrefsKey);
+    final remembered = _rememberedFolderId;
+    if (remembered == null || _userChosenFilter || !selectFirstFilterOnLoad) {
+      return;
+    }
+    // Filters may have arrived before this read finished; apply the remembered
+    // folder now if it is one this account still has.
+    final match = _filters
+        .where((filter) => filter.folderId == remembered)
+        .firstOrNull;
+    if (match == null || match.folderId == _selectedFilter.folderId) return;
+    _selectedFilter = match;
+    _loadChats(_pageSize);
+    _resort();
+    _notifyIfAlive();
+  }
+
+  Future<void> _rememberFolder(int? folderId) async {
+    _rememberedFolderId = folderId;
+    _rememberedFolderLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (folderId == null) {
+        await prefs.remove(_folderPrefsKey);
+      } else {
+        await prefs.setInt(_folderPrefsKey, folderId);
+      }
+    } catch (_) {
+      // Without a store the choice still lives for this session only.
+    }
+  }
+
   void selectFilter(ChatFilterOption filter) {
     _userChosenFilter = true;
+    unawaited(_rememberFolder(filter.folderId));
     if (filter.folderId == _selectedFilter.folderId) return;
     _selectedFilter = filter;
     _loadChats(_pageSize);
@@ -728,6 +795,7 @@ class ChatListViewModel extends ChangeNotifier {
 
   void selectAllFilter() {
     _userChosenFilter = true;
+    unawaited(_rememberFolder(null));
     if (_selectedFilter.isAll) return;
     _selectedFilter = _allFilter;
     _loadChats(_pageSize);

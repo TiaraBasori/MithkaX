@@ -1,11 +1,12 @@
 //
 //  reply_sender_style_test.dart
 //
-//  exteraless paints a reply line in the QUOTED author's peer colour — in both
-//  directions — and scatters their reply-header emoji across the panel. That
-//  emoji is the name colour's background custom emoji, NOT the account's
-//  emoji status. The appearance switch can turn the styling off and leave a
-//  plain theme-coloured marker.
+//  A reply marker paints the QUOTED author's peer colour on an incoming
+//  bubble, and the bubble's own reply ink on our outgoing one (a peer accent
+//  can vanish into our fill), scattering their reply-header emoji across the
+//  panel. That emoji is the name colour's background custom emoji, NOT the
+//  account's emoji status. The appearance switch turns the styling off and
+//  leaves a plain theme-coloured marker.
 //
 
 import 'dart:async';
@@ -247,12 +248,13 @@ void main() {
     expect(withEmoji, withoutEmoji);
   });
 
-  testWidgets('an outgoing reply takes the quoted author colour too', (
+  testWidgets('an outgoing reply keeps the bubble ink, not the author colour', (
     tester,
   ) async {
-    // exteraless does NOT override a reply colour once the message is ours:
-    // Ada's accent paints our marker as well, and her reply-header emoji
-    // stays. This used to fall back to the bubble ink.
+    // Our own bubble has a fill of its own; a quoted peer's accent (orange,
+    // green, red) can sink into it. The marker therefore takes the bubble's
+    // own reply ink — the same call a sticker's marker makes — while the
+    // quoted author's emoji scatter stays as texture.
     final message =
         ChatMessage(
             id: 6,
@@ -271,9 +273,10 @@ void main() {
     await pumpReply(tester, message: message);
 
     final senderColor = accentColorFor(message);
-    expect(quoteDecoration(tester).color, senderColor.withValues(alpha: 0.10));
-    expect(quoteRule(tester), senderColor);
-    expect(authorText(tester, 'Ada').text.style?.color, senderColor);
+    final rule = quoteRule(tester);
+    expect(rule, isNot(senderColor));
+    expect(authorText(tester, 'Ada').text.style?.color, rule);
+    expect(quoteDecoration(tester).color, rule.withValues(alpha: 0.10));
     expect(
       find.byKey(const ValueKey('messageReplySenderEmojiStatus')),
       findsOneWidget,
@@ -365,4 +368,32 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'a quote with no custom accent keeps the id-derived name colour',
+    (tester) async {
+      final message =
+          ChatMessage(
+              id: 9,
+              isOutgoing: false,
+              text: 'reply',
+              date: 10,
+              contentType: 'messageText',
+              replyToMessageId: 1,
+              replyToDate: 8,
+              replyToSenderId: 9,
+            )
+            ..replyToSender = 'Ada'
+            ..replyToPreview = 'the quoted line';
+      await pumpReply(tester, message: message);
+      final expected = messageNameColorForSender(
+        theme: null,
+        accentColorId: 9 % 7,
+        showNameColors: true,
+        nameColorsDisabledFallback: Colors.black,
+      );
+      expect(quoteRule(tester), expected);
+      expect(authorText(tester, 'Ada').text.style?.color, expected);
+    },
+  );
 }
