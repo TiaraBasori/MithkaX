@@ -115,6 +115,25 @@ extension AppLocalizationsContext on BuildContext {
 }
 
 abstract final class AppStringKeys {
+  static const archiveSettingsTitle = 'archiveSettingsTitle';
+  static const archiveSettingsOpen = 'archiveSettingsOpen';
+  static const archiveSettingsUnmutedChats = 'archiveSettingsUnmutedChats';
+  static const archiveSettingsUnmutedChatsAlways =
+      'archiveSettingsUnmutedChatsAlways';
+  static const archiveSettingsUnmutedChatsInfo =
+      'archiveSettingsUnmutedChatsInfo';
+  static const archiveSettingsFolderChats = 'archiveSettingsFolderChats';
+  static const archiveSettingsFolderChatsAlways =
+      'archiveSettingsFolderChatsAlways';
+  static const archiveSettingsFolderChatsInfo =
+      'archiveSettingsFolderChatsInfo';
+  static const archiveSettingsUnknownChats = 'archiveSettingsUnknownChats';
+  static const archiveSettingsUnknownChatsAlways =
+      'archiveSettingsUnknownChatsAlways';
+  static const archiveSettingsUnknownChatsInfo =
+      'archiveSettingsUnknownChatsInfo';
+  static const archiveSettingsSaveFailed = 'archiveSettingsSaveFailed';
+  static const archiveSettingsLoadFailed = 'archiveSettingsLoadFailed';
   static const autoDownloadChatTypesTitle = 'autoDownloadChatTypesTitle';
   static const autoDownloadChatTypesDetail = 'autoDownloadChatTypesDetail';
   static const autoDownloadChatContacts = 'autoDownloadChatContacts';

@@ -22,11 +22,13 @@ import '../platform/adaptive_platform.dart';
 import '../platform/system_ui.dart';
 import '../tdlib/td_models.dart';
 import '../theme/app_theme.dart';
+import 'archive_settings_view.dart';
 import 'chat_list_view.dart' show ChatListSelectionHighlight;
 import 'chat_list_view_model.dart';
 import 'chat_row_view.dart';
 import 'chat_selection_actions.dart';
 import 'chat_selection_header.dart';
+import 'search_view.dart';
 
 /// The archive/assistant avatar's amber. Also the tone of the pull-down
 /// reveal's inner glow, so the bloom reads as light coming off that avatar.
@@ -289,6 +291,61 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
     );
   }
 
+  /// The archive's own search.
+  ///
+  /// The main list's search cannot see archived chats — exteraless scopes both
+  /// its local dialog query and its server search to the folder the screen was
+  /// opened from — so the archive carries its own field to find them.
+  void _openSearch() {
+    unawaited(AppHaptics.tap());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SearchView(scope: ChatSearchScope.archive),
+      ),
+    );
+  }
+
+  /// exteraless's ArchiveSettingsActivity, reached from the archive's action bar.
+  void _openArchiveSettings() {
+    unawaited(AppHaptics.tap());
+    final hasFolders = widget.model.filters.any(
+      (filter) => !filter.isAll && filter.folderId != null,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ArchiveSettingsView(showFolderChats: hasFolders),
+      ),
+    );
+  }
+
+  /// One header action: the same hit target and ink as the back chevron.
+  Widget _headerAction({
+    required Key key,
+    required AppIconData icon,
+    required String semanticLabel,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    final pointerDense = isDesktopTargetPlatform();
+    return AppInteractiveSurface(
+      key: key,
+      semanticLabel: semanticLabel.l10n(context),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: SizedBox(
+        width: AppMetric.chatHeaderHitTarget(),
+        height: AppMetric.chatHeaderHitTarget(),
+        child: Center(
+          child: AppIcon(
+            icon,
+            size: pointerDense ? AppIconSize.lg : AppIconSize.nav,
+            color: c.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The archive's own header, pinned to the chat list's height.
   ///
   /// The archive is a chat list, not a settings subpage: exteraless draws the
@@ -345,6 +402,19 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
                           )
                         : AppTextStyle.title(c.textPrimary),
                   ),
+                ),
+                _headerAction(
+                  key: const ValueKey('archived-chats-search'),
+                  icon: HeroAppIcons.magnifyingGlass,
+                  semanticLabel: AppStringKeys.topicChatSearch,
+                  onTap: _openSearch,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                _headerAction(
+                  key: const ValueKey('archived-chats-settings'),
+                  icon: HeroAppIcons.gear,
+                  semanticLabel: AppStringKeys.archiveSettingsOpen,
+                  onTap: _openArchiveSettings,
                 ),
               ],
             ),

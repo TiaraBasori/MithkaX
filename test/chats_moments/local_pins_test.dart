@@ -335,6 +335,64 @@ void main() {
     },
   );
 
+  test('a folder pin is sent to its own account, never the front one', () async {
+    // Two accounts are signed in and the first one is in front. The list below
+    // belongs to the second: a folder is account-scoped, so its pin has to
+    // reach that account's client even though another account owns the app's
+    // foreground. A private client instance keeps the routing independent of
+    // every other test's slots in this file.
+    final prefs = await SharedPreferences.getInstance();
+    final client = TdClient.forTesting();
+    client.prepareForTesting(
+      prefs: prefs,
+      supportDir: supportDir.path,
+      bindings: _FakeBindings(),
+      queryOverride: (request, clientId) async => {'@type': 'ok'},
+    );
+    final listSlot = client.addSlot();
+    final listClient = client.clientId(listSlot) ?? 0;
+    final frontSlot = client.addSlot();
+    final frontClient = client.clientId(frontSlot) ?? 0;
+    expect(listClient, isNot(0));
+    expect(listClient, isNot(frontClient));
+    client.debugSetActiveAccountForTesting(frontSlot, frontClient);
+
+    final served = <(String, int)>[];
+    client.debugSetQueryRecorder(
+      (request, clientId) =>
+          served.add((request['@type'] as String? ?? '', clientId)),
+    );
+
+    final model = ChatListViewModel(
+      clientForTesting: client,
+      accountSlot: listSlot,
+    );
+    addTearDown(model.dispose);
+    model.meId = _accountUserId;
+    // Rows land through the same ingestion the update stream uses; the pin
+    // request itself must go out over this list's account.
+    await model.ingestRawChatForTesting(_chat(1));
+    await model.ingestRawChatForTesting(_chat(2));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    final target = model.chats.first;
+    model.debugSelectFolderForTest(7);
+    model.togglePin(target);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    final pins = served.where((r) => r.$1 == 'toggleChatIsPinned').toList();
+    expect(pins, hasLength(1));
+    expect(
+      pins.single.$2,
+      listClient,
+      reason: 'the folder pin belongs to the list\'s own account',
+    );
+    expect(
+      served.where((r) => r.$2 == frontClient && r.$1 == 'toggleChatIsPinned'),
+      isEmpty,
+      reason: 'the foreground account must not receive it',
+    );
+  });
+
   test('disposal stops the pin pass before its next write', () async {
     final prefs = await _openStorePrefs();
     final store = LocalPinStore.shared;

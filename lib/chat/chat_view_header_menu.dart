@@ -282,7 +282,13 @@ extension _ChatViewHeaderMenu on _ChatViewState {
           icon: HeroAppIcons.arrowRight,
           onSelected: () => unawaited(_goToMessageFromMenu()),
         ),
-      if (inChat && allowTelegramTosViolations)
+      // The viewer is an entry point to shipped data, so it follows the
+      // master switch: with recording off there is nothing to browse and the
+      // row is not shown at all (a build without the compile-time gate never
+      // reaches it either — [enableAll] folds that in).
+      if (inChat &&
+          allowTelegramTosViolations &&
+          MessageHistorySettings.shared.enableAll)
         AppMenuAction(
           key: 'kept-messages',
           label: AppStrings.t(AppStringKeys.historyTitle),

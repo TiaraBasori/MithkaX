@@ -23,7 +23,17 @@ import org.json.JSONObject
 object PushFallbackNotifier {
     private const val CHANNEL_ID = "mithka_push_messages"
     private const val NOTIFICATION_ID_BASE = 0x4D590000
-    private val postedIds = mutableSetOf<Int>()
+    private const val PREFS = "mithka_push_notifications"
+    private const val KEY_POSTED = "posted_ids"
+
+    /// Ids live in prefs, not in a field: the fallback notification is posted
+    /// by a process the system may recycle before the app is opened, and a
+    /// fresh in-memory set would leave the old entries on the shade forever.
+    private fun rememberPosted(context: Context, id: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stored = prefs.getStringSet(KEY_POSTED, emptySet()) ?: emptySet()
+        prefs.edit().putStringSet(KEY_POSTED, stored + id.toString()).apply()
+    }
 
     fun post(context: Context, payload: String?) {
         val app = context.applicationContext
@@ -53,9 +63,18 @@ object PushFallbackNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // Dart redacts the chat name and marks the notification SECRET when the
+        // user turns names off on the lock screen. This path runs with no Dart
+        // side, so it has to read the same preference itself — otherwise a cold
+        // push reveals exactly what the user asked to hide.
+        val namesAllowed = lockScreenNamesAllowed(app)
         val notification = NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_push)
-            .setContentTitle(parsed.title)
+            .setContentTitle(if (namesAllowed) parsed.title else app.getString(R.string.app_name))
+            .setVisibility(
+                if (namesAllowed) NotificationCompat.VISIBILITY_PRIVATE
+                else NotificationCompat.VISIBILITY_SECRET,
+            )
             .setContentText(parsed.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(parsed.body))
             .setAutoCancel(true)
@@ -63,25 +82,44 @@ object PushFallbackNotifier {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
             .build()
+        // The whole chat id, not its low 16 bits: two conversations 65536
+        // apart would otherwise share a notification and the newer message
+        // would open the wrong chat.
         val id = NOTIFICATION_ID_BASE +
-            ((parsed.chatId ?: System.currentTimeMillis()) and 0xFFFFL).toInt()
+            ((parsed.chatId ?: System.currentTimeMillis()).hashCode() and 0xFFFF)
         try {
             NotificationManagerCompat.from(app).notify(id, notification)
-            postedIds.add(id)
+            rememberPosted(app, id)
         } catch (_: SecurityException) {
         }
     }
 
     /** Removes fallback notifications once Dart is up and owns the inbox. */
     fun clear(context: Context) {
-        val manager = NotificationManagerCompat.from(context.applicationContext)
-        for (id in postedIds.toList()) {
+        val app = context.applicationContext
+        val manager = NotificationManagerCompat.from(app)
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stored = prefs.getStringSet(KEY_POSTED, emptySet()) ?: emptySet()
+        for (value in stored) {
+            val id = value.toIntOrNull() ?: continue
             try {
                 manager.cancel(id)
             } catch (_: Throwable) {
             }
         }
-        postedIds.clear()
+        prefs.edit().remove(KEY_POSTED).apply()
+    }
+
+    /**
+     * The same switch `NotificationPreferences.namesOnLockScreen` reads in
+     * Dart. Flutter's legacy shared preferences live in `FlutterSharedPreferences`
+     * with a `flutter.` key prefix; the default matches Dart's (names shown).
+     */
+    private fun lockScreenNamesAllowed(context: Context): Boolean = try {
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getBoolean("flutter.mithka.notifications.namesOnLockScreen.v1", true)
+    } catch (_: Throwable) {
+        true
     }
 
     private fun ensureChannel(context: Context) {

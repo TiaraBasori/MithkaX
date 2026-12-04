@@ -202,7 +202,6 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
     bool outgoing,
     bool appendMeta, [
     List<MessageTextEntity>? entities,
-    bool clockInline = false,
     double fontSize = 15,
     bool bodyLeading = true,
     int? maxLines,
@@ -233,7 +232,6 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
           fontSize: resolvedFontSize,
           bodyLeading: bodyLeading,
           maxLines: maxLines,
-          clockInline: clockInline,
         ),
       ];
     }
@@ -316,27 +314,13 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
           fontSize: resolvedFontSize,
           bodyLeading: bodyLeading,
           maxLines: maxLines,
-          clockInline: clockInline,
         ),
       );
-      metaAdded = appendMeta || clockInline;
+      metaAdded = appendMeta;
     }
     if (appendMeta && !metaAdded) {
       widgets.add(
-        clockInline
-            // A block ended the text: the clock follows it as its own line,
-            // flush with the block, where the words end.
-            ? Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: 2,
-                    left: _MessageBubbleState._insideClockGap,
-                  ),
-                  child: _insideClockRow(outgoing),
-                ),
-              )
-            : _showsClockInside
+        _showsClockInside
             // A block ended the text: no line to share. The strip under the
             // content is where the corner clock goes.
             ? const SizedBox(height: _MessageBubbleState._insideClockHeight)

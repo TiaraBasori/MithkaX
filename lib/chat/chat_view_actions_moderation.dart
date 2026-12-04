@@ -716,6 +716,9 @@ extension _ChatViewActions on _ChatViewState {
 
   Future<void> _jumpToMessage(int messageId, {bool reply = false}) async {
     if (!mounted) return;
+    // The media viewer names a destination, not a row the reader was reading,
+    // so there is no return target — exteraless passes `fromMessageId = 0`
+    // there, and 0 clears the arrow's target.
     _captureJumpOrigin();
     _updateState(() => _setScrollTarget(messageId, forceNavigation: true));
     if (!reply) return;
@@ -869,7 +872,7 @@ extension _ChatViewActions on _ChatViewState {
     MessageRepliesViewTarget target,
   ) async {
     if (target.chatId == widget.chatId) {
-      _captureJumpOrigin();
+      _captureJumpOrigin(sourceMessageId: target.sourceMessageId);
       await _scrollToMessage(target.messageId);
       return;
     }

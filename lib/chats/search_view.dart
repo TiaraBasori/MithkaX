@@ -1485,6 +1485,14 @@ class _DesktopCompactSearchThumb extends StatelessWidget {
   );
 }
 
+/// Which chat list this search belongs to.
+///
+/// exteraless searches the folder it was opened from: the main list searches
+/// `folder_id = 0`, the archive searches `folder_id = 1`, and the local dialog
+/// query is filtered by that id — so a chat archived behind the archive row is
+/// invisible to the main list's search, while the archive's own search finds it.
+enum ChatSearchScope { main, archive }
+
 class SearchView extends StatefulWidget {
   const SearchView({
     super.key,
@@ -1492,6 +1500,7 @@ class SearchView extends StatefulWidget {
     this.initialTab,
     this.showBackButton = true,
     this.historyStore,
+    this.scope = ChatSearchScope.main,
   });
 
   final String initialQuery;
@@ -1503,6 +1512,9 @@ class SearchView extends StatefulWidget {
 
   /// Injectable for tests; defaults to the shared store.
   final SearchHistoryStore? historyStore;
+
+  /// The chat list this screen was opened from.
+  final ChatSearchScope scope;
 
   @override
   State<SearchView> createState() => _SearchViewState();
@@ -1536,6 +1548,7 @@ class _SearchViewState extends State<SearchView> {
     _query = widget.initialQuery.trim();
     _controller = TextEditingController(text: _query);
     _vm.addListener(() => setState(() {}));
+    _vm.scope = widget.scope;
     _vm.search(_query, _tab);
     _history.addListener(_handleHistoryChanged);
     unawaited(_loadHistory());
@@ -1600,13 +1613,20 @@ class _SearchViewState extends State<SearchView> {
     final chats = <ChatSummary>[];
     for (final id in ids) {
       final chat = _recentChatCache[id];
-      if (chat != null) chats.add(chat);
+      // The history list follows the same folder as the results: a chat
+      // archived since the last search must not resurface as a "recent" hit on
+      // the main list, and vice versa.
+      if (chat != null && (chat.archiveOrder > 0) == _archiveScope) {
+        chats.add(chat);
+      }
     }
     setState(() {
       _recentChats = chats;
       _historyLoaded = true;
     });
   }
+
+  bool get _archiveScope => widget.scope == ChatSearchScope.archive;
 
   Future<ChatSummary?> _fetchRecentChat(int id) async {
     try {
@@ -2237,6 +2257,19 @@ enum SearchTab {
 }
 
 class _SearchViewModel extends ChangeNotifier {
+  /// The chat list this search belongs to; see [ChatSearchScope].
+  ChatSearchScope scope = ChatSearchScope.main;
+
+  bool get _searchesArchive => scope == ChatSearchScope.archive;
+
+  /// Whether a chat may appear in this search's results.
+  ///
+  /// `archiveOrder` is TDLib's own chat-list position: a chat is either in the
+  /// archive list or it is not, which is exactly the split exteraless's
+  /// `folder_id` gives its local dialog query.
+  bool _inScope(ChatSummary summary) =>
+      (summary.archiveOrder > 0) == _searchesArchive;
+
   /// When set, message categories query this chat's history instead of every
   /// chat list — the `in: <chat>` scope of the desktop inline search.
   int? scopeChatId;
@@ -2352,7 +2385,7 @@ class _SearchViewModel extends ChangeNotifier {
             'chat_id': id,
           });
           final s = TDParse.chat(chat);
-          if (s == null) return;
+          if (s == null || !_inScope(s)) return;
           out.add(_SearchHit.chat(s, subtitle: subtitle));
           final uid = s.peerUserId;
           if (uid != null) seenUsers.add(uid);
@@ -2380,9 +2413,19 @@ class _SearchViewModel extends ChangeNotifier {
       if (!_isCurrent(tab, runId, trimmed)) return;
       for (final s in localChats) {
         if (s == null || out.length >= resultLimit) continue;
+        // exteraless's local search filters by folder_id: the archive searches
+        // only archived chats, the main list only the rest.
+        if (!_inScope(s)) continue;
         out.add(_SearchHit.chat(s));
         final uid = s.peerUserId;
         if (uid != null) seenUsers.add(uid);
+      }
+
+      // Contacts and public chats are not part of the archive: exteraless's
+      // folder-scoped search lists archived chats, not people.
+      if (_searchesArchive) {
+        _finish(tab, runId, trimmed, out.take(resultLimit).toList());
+        return;
       }
 
       try {

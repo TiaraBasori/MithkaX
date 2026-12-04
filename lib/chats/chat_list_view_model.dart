@@ -346,6 +346,7 @@ class ChatListViewModel extends ChangeNotifier {
   bool _listening = false;
   bool _disposed = false;
   int? _meId;
+  bool _serverPremium = false;
   bool _prefetchingMain = false;
   final Set<String> _loadingChatLists = {};
   final Map<String, Future<bool>> _chatListLoadOperations = {};
@@ -479,6 +480,18 @@ class ChatListViewModel extends ChangeNotifier {
     community.collapsed = collapsed;
     _scheduleResort();
     unawaited(_saveCommunityCollapsed(communityId, collapsed));
+  }
+
+  /// Whether Telegram itself considers this account Premium. Only a server
+  /// Premium account can save `main_chat_list_position`; every other account
+  /// keeps its "All chats" position in [LocalFolderOrderStore]. The local
+  /// premium overlay deliberately does not answer this — it never makes the
+  /// server field writable.
+  set serverPremium(bool value) {
+    if (_disposed || _serverPremium == value) return;
+    _serverPremium = value;
+    // The tab strip may swap between the device's position and the server's.
+    _loadFilters();
   }
 
   /// Called when the current user's id becomes known so we can flag the
@@ -627,12 +640,14 @@ class ChatListViewModel extends ChangeNotifier {
     // Prepending "All" here ignored it, so moving it in the order sheet
     // snapped back to the first tab on the update that followed the save.
     //
-    // A local-premium position never reaches TDLib — it clamps the field to 0
-    // for a non-Premium account — so the device's own store wins when it has
-    // one. With the switch off [positionFor] answers null and the server's
-    // value is used untouched.
+    // A non-Premium position never reaches TDLib — it clamps the field to 0
+    // for an account it does not consider Premium — so the device's own store
+    // wins there. A server-Premium account uses Telegram's copy, which keeps a
+    // move made on another device from being shadowed by a local one.
     final serverPosition = object.integer('main_chat_list_position') ?? 0;
-    final localPosition = LocalFolderOrderStore.shared.positionFor(_meId);
+    final localPosition = _serverPremium
+        ? null
+        : LocalFolderOrderStore.shared.positionFor(_meId);
     folders.insert(
       (localPosition ?? serverPosition).clamp(0, folders.length),
       const ChatFilterOption(title: AppStringKeys.topicChatAllFilter),
@@ -1282,30 +1297,29 @@ class ChatListViewModel extends ChangeNotifier {
     target.apply(target.chatList, id, newValue);
     _resort();
 
-    _client
-        .query({
-          '@type': 'toggleChatIsPinned',
-          // Pin in the list the user is looking at — pinning from a folder
-          // filter used to silently mutate the Main list instead.
-          'chat_list': target.chatList,
-          'chat_id': id,
-          'is_pinned': newValue,
-        })
-        .catchError((Object error) async {
-          // Failure: revert and restore the chat's true position from TDLib.
-          target.apply(target.chatList, id, !newValue);
-          try {
-            final raw = await _client.query({
-              '@type': 'getChat',
-              'chat_id': id,
-            });
-            final fresh = TDParse.chat(raw);
-            if (fresh != null) _map[id] = fresh;
-          } catch (_) {}
-          notice = _pinErrorNotice(error);
-          _resort();
-          return <String, dynamic>{};
-        });
+    // The request goes to THIS list's account, not to whichever account is in
+    // the foreground: a folder is account-scoped, and a secondary account's
+    // folder pin sent to the active client pinned nothing (or the wrong chat)
+    // in that account, so the second account's folders never kept a pin.
+    _chatListQuery({
+      '@type': 'toggleChatIsPinned',
+      // Pin in the list the user is looking at — pinning from a folder
+      // filter used to silently mutate the Main list instead.
+      'chat_list': target.chatList,
+      'chat_id': id,
+      'is_pinned': newValue,
+    }).catchError((Object error) async {
+      // Failure: revert and restore the chat's true position from TDLib.
+      target.apply(target.chatList, id, !newValue);
+      try {
+        final raw = await _chatListQuery({'@type': 'getChat', 'chat_id': id});
+        final fresh = TDParse.chat(raw);
+        if (fresh != null) _map[id] = fresh;
+      } catch (_) {}
+      notice = _pinErrorNotice(error);
+      _resort();
+      return <String, dynamic>{};
+    });
     // A server pin is pinned on every device; in a build with device-only
     // pins it also has to release a local entry for this chat, which the next
     // sync does from the position TDLib is about to send.

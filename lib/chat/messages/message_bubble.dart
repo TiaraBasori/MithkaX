@@ -41,7 +41,6 @@ import '../../settings/ai_translation/translation_controller.dart';
 import '../../settings/privacy_security/sensitive_content_controller.dart';
 import '../../tdlib/json_helpers.dart';
 import '../../tdlib/td_client.dart';
-import '../../tdlib/td_image_loader.dart';
 import '../../tdlib/td_models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/content_size.dart';
@@ -72,6 +71,7 @@ import 'location_detail_view.dart';
 import 'media_preview_geometry.dart';
 import 'media_spoiler.dart';
 import 'message_action_menu.dart';
+import 'message_band_flow.dart';
 import 'message_channel_stats.dart';
 import 'message_direction.dart';
 import 'message_gift_card.dart';
@@ -79,6 +79,7 @@ import 'message_gram_envelope.dart';
 import 'message_link_menu.dart';
 import 'message_reaction_chips.dart';
 import 'message_reply_count_badge.dart';
+import 'message_reply_jump.dart';
 import 'message_special_content.dart';
 import 'message_swipe_reply.dart';
 import 'message_text_entity_runs.dart';
@@ -281,7 +282,7 @@ class MessageBubble extends StatelessWidget {
   final ValueChanged<ChatMessage>? onReply;
   final ValueChanged<ChatMessage>? onAvatarTap;
   final ValueChanged<ChatMessage>? onAvatarLongPress;
-  final ValueChanged<int>? onOpenReply;
+  final MessageReplyJump? onOpenReply;
 
   /// Opens a quoted message that lives in ANOTHER chat. TDLib's reply header
   /// carries `chat_id`; a channel post can quote a post elsewhere (or a
@@ -1356,23 +1357,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     ),
   );
 
-  /// The clock as a REAL inline run, for text that opens a fixed-width card.
-  ///
-  /// A caption under a picture sits in a card as wide as the media, so a clock
-  /// pinned to the card's corner drifts far away from a short caption and
-  /// leaves a dead strip under it. Flowing the clock after the last caption
-  /// character keeps it beside the words — bottom-left for a short caption —
-  /// and lets it wrap onto the next line's start when that line is full, the
-  /// reference client's inline time.
-  InlineSpan _clockFlowSpan(bool outgoing) => WidgetSpan(
-    alignment: PlaceholderAlignment.baseline,
-    baseline: TextBaseline.alphabetic,
-    child: Padding(
-      padding: const EdgeInsets.only(left: _insideClockGap),
-      child: SelectionContainer.disabled(child: _insideClockRow(outgoing)),
-    ),
-  );
-
   bool get _showsAttachedComments =>
       !message.isContentRestricted &&
       widget.bubble.showCommentAttachment &&
@@ -1485,6 +1469,49 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           ),
         ),
       ],
+    );
+  }
+
+  /// The clock of a captioned media card, in the card's bottom-right corner.
+  ///
+  /// A picture bubble is as wide as its media, so a clock that follows the
+  /// last caption word sat at the card's bottom-LEFT and read as a different
+  /// position from every text message's. This pins it where a text bubble's
+  /// clock lands — 7dp in from the card's edge, 5dp up from its bottom — and,
+  /// when the caption could not reserve room for it ([reserved] false), keeps
+  /// its own 12dp line under the words.
+  Widget _withMediaInsideClock(
+    Widget child,
+    bool outgoing, {
+    bool reserved = false,
+  }) {
+    if (!_showsClockInside) return child;
+    // `double.infinity`: the caption sits in a start-aligned column, so without
+    // it the stack would hug the text and the clock would land beside the last
+    // word instead of on the card's corner.
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (reserved)
+            child
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: _insideClockHeight + 4),
+              child: child,
+            ),
+          Positioned(
+            right: 1.5,
+            bottom: 2.5,
+            child: IgnorePointer(
+              child: SelectionContainer.disabled(
+                child: _insideClockRow(outgoing),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1687,11 +1714,30 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       constraints: BoxConstraints(maxWidth: _bubbleMaxWidth()),
       child: body,
     );
-    final content = contentWidget;
     // The label is laid out in flow when it is shown for good, so the row keeps
-    // no bottom padding for it: the flow below owns the 4dp of air.
+    // no bottom padding for it: the label owns its own air.
     final detailTimeInFlow =
         showDetailTime && !_bandTimestampShown && !clockInside;
+    // The outside clock is part of the message, not of the row: it hangs under
+    // the bubble and ALWAYS closes on the bubble's own right edge — for an
+    // incoming sticker too, where the old label sat at the artwork's left.
+    // When the bubble is narrower than the label, the label starts at the
+    // bubble's left edge instead of shrinking (BubbleBandLayout's own rule).
+    final content = detailTimeInFlow
+        ? BubbleBandLayout(
+            air: _outsideBandAir,
+            alignEnd: outgoing,
+            bandWidth: _canvasBandWidth,
+            children: [
+              contentWidget,
+              // The flow keeps the label at its own 10pt size and closes it on
+              // the bubble's right edge instead of stretching it to that width.
+              MessageBandFlow(
+                marks: IgnorePointer(child: _messageDetailTimestamp()),
+              ),
+            ],
+          )
+        : contentWidget;
     final messageRow = Padding(
       padding: EdgeInsets.fromLTRB(
         12,
@@ -1828,7 +1874,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               // Inside the reserved strip for a bare sticker, so the label is
               // centred in the gap; otherwise it hangs just past the row, low
               // enough that its top clears the artwork instead of grazing it.
-              bottom: -(_detailTimeHeight - 5 + _bandAir),
+              bottom: -(_detailTimeHeight - 5 + _outsideBandAir),
               child: ValueListenableBuilder<bool>(
                 valueListenable: _hoveringTimestamp,
                 builder: (context, hovering, _) => hovering
@@ -1839,29 +1885,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         ],
       ),
     );
-    if (!detailTimeInFlow) return _maybeGhost(row, outgoing);
-    // The clock is always on: it flows under the row with the band's own 4dp of
-    // air, so it can never be drawn on top of a picture's bottom edge.
-    return _maybeGhost(
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: outgoing
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [
-          row,
-          const SizedBox(height: _bandAir),
-          Padding(
-            padding: EdgeInsets.only(
-              left: outgoing ? 0 : 58,
-              right: outgoing ? 58 : 0,
-            ),
-            child: IgnorePointer(child: _messageDetailTimestamp()),
-          ),
-        ],
-      ),
-      outgoing,
-    );
+    return _maybeGhost(row, outgoing);
   }
 
   /// Ghost styling for a deleted message's kept copy (Telegram §1.4
@@ -2449,31 +2473,28 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   /// A channel post's comment row is part of the bubble, so the band wraps
   /// the composed bubble - comment row included - and therefore always hangs
   /// BELOW that row, never between the post body and it.
+  ///
+  /// The inline keyboard is NOT part of the bubble: it hangs under it (and
+  /// outside the combined comment card) with the highest priority — it keeps
+  /// its own full width, so nothing below it squeezes it — and the reaction
+  /// band hangs under it.
   Widget _withFloatingMeta(Widget body, bool outgoing, {bool meta = true}) {
     final withTick = _withDeliveryTick(body, outgoing, meta: meta);
-    // Order under the bubble: the inline keyboard hugs it, then reactions,
-    // then the counter band. The band is built last, so views/forwards and
-    // the edited pen always sit at the very bottom of a post.
-    final withButtons = message.buttonRows.isEmpty
-        ? withTick
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: outgoing
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.start,
-            children: [
-              withTick,
-              const SizedBox(height: 6),
-              _buttonRows(outgoing),
-            ],
-          );
-    // Reactions ride the outside band now, with the counters and the edited
+    // Order under the bubble: the comment row (attached to the bubble), the
+    // inline keyboard, then reactions and the counter band.
+    var composed = _withCommentsOnly(withTick, outgoing);
+    if (message.buttonRows.isNotEmpty) {
+      composed = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: outgoing
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [composed, const SizedBox(height: 6), _buttonRows(outgoing)],
+      );
+    }
+    // Reactions ride the outside band, with the counters and the edited
     // pen: the bubble carries content, the band carries state.
-    return _withFloatingBand(
-      _withCommentsOnly(withButtons, outgoing),
-      outgoing,
-      meta: meta,
-    );
+    return _withFloatingBand(composed, outgoing, meta: meta);
   }
 
   /// The delivery tick of an own message, in the bubble's corner. The edited
@@ -2518,20 +2539,37 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     style: TextStyle(fontSize: 10, height: 1.2, color: _colors.textTertiary),
   );
 
-  /// The band under the bubble's outside edge: one chip language for the
-  /// whole band, and its right edge is the bubble's own right edge.
-  /// The label's own height plus the air above and below it: the strip a bare
-  /// sticker reserves to keep its time centred between two messages.
-  // A bare sticker keeps 5dp under its artwork for the delivery tick; the
-  // outside clock starts inside that strip, so its gap to the sticker is the
-  // 4dp asked for and nothing more. The gap below the label is the message
-  // spacing's business, not a second reserved hole.
-  /// The air between a bubble and its outside band, and between band chips.
+  /// The air between a surface bubble and its outside band, and between band
+  /// chips.
   static const double _bandAir = 4;
+
+  /// The air between a bare artwork and the time hanging under it.
+  ///
+  /// A sticker, an album or a caption-less picture is the message: its clock
+  /// is the only thing under the artwork, so it hangs 2px below it instead of
+  /// the band's 4dp.
+  static const double _artworkBandAir = 2;
 
   /// The height of the floating clock label: 10pt of ink at 1.2 line height.
   static const double _detailTimeHeight = 12;
   static const double _bandChipGap = 4;
+
+  /// The air this message's outside band keeps from the message itself: a
+  /// surface bubble gets [_bandAir], a bare artwork [_artworkBandAir].
+  double get _outsideBandAir => _drawsOnCanvas ? _artworkBandAir : _bandAir;
+
+  /// A background-less message's band closes on the ARTWORK, not on the reply
+  /// marker stacked above it: the marker keeps a readable floor width, so for a
+  /// narrow sticker the block is wider than the picture and the outside clock
+  /// would otherwise hang under the marker's edge.
+  double? get _canvasBandWidth {
+    if (message.replyPreviewText == null) return null;
+    final isSticker =
+        message.animatedSticker != null ||
+        message.videoSticker != null ||
+        (message.stickerFileId != null && message.image != null);
+    return isSticker ? _stickerSize().width : null;
+  }
 
   Widget _withFloatingBand(Widget child, bool outgoing, {bool meta = true}) {
     final showReplies = _showsCompactReplyCount;
@@ -2603,22 +2641,24 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             ),
           )
         : null;
-    final reactions = message.reactions.isEmpty
-        ? null
-        : MessageReactionChips(
-            message: message,
-            outgoing: outgoing,
-            onToggle: widget.bubble.onToggleReaction,
-            onShowUsers: widget.bubble.onShowReactionUsers,
-            canSeeReactorList: message.reactionsCanSeeList,
-            meId: widget.bubble.meId,
-            meName: widget.bubble.meName.l10n(context),
-            mePhoto: widget.bubble.mePhoto,
-            peerTitle: widget.bubble.peerTitle,
-            peerPhoto: widget.bubble.peerPhoto,
-          );
+    final hasReactions = message.reactions.isNotEmpty;
+    Widget buildReactions({
+      Widget Function(BuildContext context, List<Widget> chips)? chipsBuilder,
+    }) => MessageReactionChips(
+      message: message,
+      outgoing: outgoing,
+      onToggle: widget.bubble.onToggleReaction,
+      onShowUsers: widget.bubble.onShowReactionUsers,
+      canSeeReactorList: message.reactionsCanSeeList,
+      meId: widget.bubble.meId,
+      meName: widget.bubble.meName.l10n(context),
+      mePhoto: widget.bubble.mePhoto,
+      peerTitle: widget.bubble.peerTitle,
+      peerPhoto: widget.bubble.peerPhoto,
+      chipsBuilder: chipsBuilder,
+    );
     final hasChips =
-        reactions != null ||
+        hasReactions ||
         showReplies ||
         ghostMarker != null ||
         editedChip != null ||
@@ -2626,23 +2666,8 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         forwardsChip != null;
     _bandChipsShown = hasChips;
     if (!hasChips) {
-      // A bare sticker has no surface to hold the clock and no chip band to
-      // make room for it: without a sliver of padding the outside clock's top
-      // cut into the artwork. Reserve just its own height minus the overhang,
-      // so the label clears the sticker by a hair.
-      final bareArtwork =
-          message.animatedSticker != null ||
-          message.videoSticker != null ||
-          message.isDice ||
-          (message.stickerFileId != null && message.image != null);
-      if (!bareArtwork || _showsClockInside) return child;
-      // A sticker's time is drawn UNDER the row. When it is armed, reserve its
-      // own line so the label lands halfway between the artwork and the next
-      // message instead of hugging either of them; a hover-only label keeps
-      // the row tight.
-      // The label is laid out in flow when it is always on and brings its own
-      // 4dp of air, so the artwork reserves nothing extra; the hover-only
-      // overlay is positioned from the row's own edge instead.
+      // No band to carry anything. A bare artwork's outside clock is laid out
+      // by [_row] under the bubble itself, so nothing is reserved here.
       return child;
     }
     // The armed timestamp leads the band, the pre-1.14 order: `09:59:00` and
@@ -2667,57 +2692,41 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       ?editedChip,
       ?ghostMarker,
     ];
-    // The band flows under the bubble with 4dp of air — the gap a sticker's
-    // outside clock and an album's band get. It used to sit in a reserved strip
-    // 18dp deep, which on a short message read as a hollow hole.
-    //
-    // The band is laid out exactly as wide as the bubble, so its marks land on
-    // the bubble's own edges: the reactions open from the message's left edge and
-    // the clock and the counters close on its right edge, with or without
-    // reactions in front of them. When the reactions run out of room they take
-    // the next line — and the one after that — at their natural size, never
-    // shrunk to fit.
-    final chipsBox = bandChips.isEmpty
+    // The band is exactly as wide as the bubble and lays its two families out
+    // itself (MessageBandFlow): the marks keep their natural size and close on
+    // the message's right edge, while the reactions flow from its left edge,
+    // taking the next line — and the one after that — whenever they run out of
+    // room. Nothing is ever scaled down to fit: a squeezed clock is unreadable,
+    // and a bubble narrower than the marks starts them at its LEFT edge instead
+    // of hanging them off its trailing side.
+    final marksRow = bandChips.isEmpty
         ? null
-        : FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < bandChips.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
-                  bandChips[i],
-                ],
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < bandChips.length; i++) ...[
+                if (i > 0) const SizedBox(width: _bandChipGap),
+                bandChips[i],
               ],
-            ),
+            ],
           );
-    final Widget? reactionsBox = reactions == null
-        ? null
-        : Flexible(
-            child: Align(alignment: Alignment.centerLeft, child: reactions),
-          );
-    final band = Row(
-      // The marks share the band's top edge: a reaction pill is 26dp tall and
-      // would otherwise hang the clock and the counters down by 10dp.
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (reactionsBox != null) ...[
-          reactionsBox,
-          const SizedBox(width: _bandChipGap),
-        ],
-        if (chipsBox != null)
-          Flexible(
-            child: Align(
-              // The marks always close the band on the message's right edge.
-              alignment: Alignment.centerRight,
-              child: chipsBox,
-            ),
-          ),
-      ],
-    );
+    final Widget band;
+    if (marksRow == null) {
+      // Reactions alone keep the direction's own alignment: nothing shares
+      // their line, so there is no marks edge to flow around.
+      band = buildReactions();
+    } else if (!hasReactions) {
+      band = MessageBandFlow(marks: marksRow);
+    } else {
+      band = buildReactions(
+        chipsBuilder: (context, chips) =>
+            MessageBandFlow(marks: marksRow, chips: chips),
+      );
+    }
     return BubbleBandLayout(
-      air: _bandAir,
+      air: _outsideBandAir,
       alignEnd: outgoing,
+      bandWidth: _canvasBandWidth,
       children: [child, band],
     );
   }
@@ -3239,7 +3248,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               outgoing,
               inlineClock,
               displayEntities,
-              false,
               textFontSize,
             ),
           ),
@@ -3258,7 +3266,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               outgoing,
               inlineClock,
               displayEntities,
-              false,
               textFontSize,
             ),
           ),
@@ -3686,7 +3693,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         outgoing,
         false,
         entities,
-        false,
         fontSize,
       ),
     );
@@ -3853,7 +3859,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               outgoing,
               false,
               block.captionEntities,
-              false,
               13,
             ),
           ],
@@ -4330,7 +4335,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           outgoing,
           false,
           block.captionEntities,
-          false,
           13,
         ),
       ],
@@ -4442,7 +4446,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                     outgoing,
                     false,
                     block.captionEntities,
-                    false,
                     13.5,
                   ),
                 ),
@@ -4582,7 +4585,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                   false,
                   false,
                   cell?.entities ?? const [],
-                  false,
                   isHeader ? 13.5 : 13,
                 ),
               ),
@@ -4828,7 +4830,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           outgoing,
           false,
           preview.descriptionEntities,
-          false,
           15,
           true,
           messageLinkPreviewDescriptionMaxLines,
@@ -5369,6 +5370,10 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     );
   }
 
+  /// The floor width of a background-less message's reply marker. The marker is
+  /// a thin rule + author + one-line preview; below this it stops being legible.
+  static const double _stickerReplyMinWidth = 150;
+
   /// A background-less message (sticker, round video) that answers another
   /// message carries its reply marker ABOVE the content, where exteraless
   /// draws the sticker reply over the empty bubble. A sticker is not a card,
@@ -5382,7 +5387,15 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     double contentWidth,
   ) {
     if (message.replyPreviewText == null) return content;
-    final width = math.min(_bubbleMaxWidth(), math.max(contentWidth, 150.0));
+    // A 120dp sticker would make a 120dp quote unreadable, so the marker keeps
+    // a readable floor instead of hugging the artwork. The band under the
+    // sticker is therefore told the artwork's own width (see
+    // [_canvasBandWidth]): the outside clock still closes on the PICTURE's
+    // right edge, not on the marker's.
+    final width = math.min(
+      _bubbleMaxWidth(),
+      math.max(contentWidth, _stickerReplyMinWidth),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: outgoing
@@ -5435,7 +5448,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               );
               return;
             }
-            bubble.onOpenReply?.call(targetId);
+            bubble.onOpenReply?.call(targetId, message.id);
           };
     final preview = (message.replyPreviewText ?? '').trim();
     final emojiId = _replySenderBackgroundEmojiId;
@@ -5573,7 +5586,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               );
               return;
             }
-            bubble.onOpenReply?.call(targetId);
+            bubble.onOpenReply?.call(targetId, message.id);
           };
     final emojiId = _replySenderBackgroundEmojiId;
     final hasThumb = message.replyToImage != null;
@@ -5762,7 +5775,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     double fontSize = 15,
     bool bodyLeading = true,
     TextOverflow? overflow,
-    bool clockInline = false,
   }) {
     final effectiveFontSize = _chatFontSize(fontSize);
     final children = _entitySpans(
@@ -5775,9 +5787,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       effectiveFontSize,
       outgoing,
     );
-    if (clockInline) {
-      children.add(_clockFlowSpan(outgoing));
-    } else if (appendMeta) {
+    if (appendMeta) {
       children.add(_metaSpan(outgoing));
     }
     final hasCustomEmoji = (entities ?? message.textEntities).any(
@@ -6221,15 +6231,29 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     final captionEntities = replacesOriginal
         ? message.translationEntities
         : _activeTextEntities;
-    // The caption is the bubble's last content, so the clock flows after its
-    // last word: bottom-left beside a short caption instead of pinned to a
-    // corner an entire photo away. A translation block under it (or an RTL
-    // caption) keeps the corner clock on a strip instead.
-    final captionClockFlows =
+    // The caption's last line carries the clock whenever it can hold it, the
+    // way a text bubble's does: the paragraph reserves the clock's box at its
+    // end, so the card does not grow. A line that cannot hold the box wraps one
+    // under it — the strip a long caption has always had. A translation block
+    // below the caption and an RTL paragraph (the box would land at the wrong
+    // end of the line) keep the plain strip.
+    final translationBelowCaption =
+        _showsTranslationBlockFor(message) && !replacesOriginal;
+    final inlineCaptionClock =
         _showsClockInside &&
         displayCaption.trim().isNotEmpty &&
         Directionality.of(context) == TextDirection.ltr &&
-        !_showsTranslationBlockFor(message);
+        !translationBelowCaption &&
+        _clockFitsLastLine(
+          displayCaption,
+          captionEntities,
+          baseColor,
+          linkColor,
+          15,
+          math.max(0, mediaWidth - 12),
+          _insideClockWidth(outgoing) + _insideClockGap,
+          outgoing,
+        );
     return Container(
       // The media owns the attached bubble's width. Letting the caption (or
       // its translation/attribution) size this column leaves an empty strip
@@ -6278,10 +6302,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           media,
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 7, 6, 3),
-            // The flowing clock is part of the paragraph; only a caption whose
-            // clock cannot flow (a translation block below, RTL) gets the
-            // corner strip.
-            child: _withInsideClock(
+            // Every captioned card keeps the clock in the same corner a text
+            // bubble uses; it never follows the caption's last word.
+            child: _withMediaInsideClock(
               _mobileSelectableText(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -6298,9 +6321,8 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                             baseColor,
                             linkColor,
                             outgoing,
-                            false,
+                            inlineCaptionClock,
                             captionEntities,
-                            captionClockFlows,
                           ),
                         ),
                       )
@@ -6316,9 +6338,8 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                             baseColor,
                             linkColor,
                             outgoing,
-                            false,
+                            inlineCaptionClock,
                             captionEntities,
-                            captionClockFlows,
                           ),
                         ),
                         entities: captionEntities,
@@ -6331,7 +6352,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                 ),
               ),
               outgoing,
-              showClock: !captionClockFlows,
+              reserved: inlineCaptionClock,
             ),
           ),
         ],
@@ -7148,11 +7169,14 @@ class _ReplyEmojiGlyph {
   final bool quoteOnly;
 }
 
-/// One reply-header glyph that stays invisible until its sticker asset is on
-/// disk. Custom emoji resolve in two stages — sticker metadata, then the file
-/// download — and the old direct [CustomEmojiView] painted a square placeholder
-/// between them over the reply's tinted panel.
-class _ReplyEmojiAssetGlyph extends StatefulWidget {
+/// One reply-header glyph.
+///
+/// Custom emoji resolve in two stages — sticker metadata, then the file
+/// download — and the old direct [CustomEmojiView] painted a square
+/// placeholder between them over the reply's tinted panel. The view now shows
+/// nothing until the asset is decoded (no placeholder), so the scatter simply
+/// fades in when it is ready.
+class _ReplyEmojiAssetGlyph extends StatelessWidget {
   const _ReplyEmojiAssetGlyph({
     required this.id,
     required this.size,
@@ -7164,78 +7188,8 @@ class _ReplyEmojiAssetGlyph extends StatefulWidget {
   final Color color;
 
   @override
-  State<_ReplyEmojiAssetGlyph> createState() => _ReplyEmojiAssetGlyphState();
-}
-
-class _ReplyEmojiAssetGlyphState extends State<_ReplyEmojiAssetGlyph> {
-  StreamSubscription<int>? _sub;
-  bool _fileReady = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _resolve();
-  }
-
-  @override
-  void didUpdateWidget(covariant _ReplyEmojiAssetGlyph oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.id != widget.id) {
-      _sub?.cancel();
-      _sub = null;
-      _fileReady = false;
-      _resolve();
-    }
-  }
-
-  void _resolve() {
-    final center = CustomEmojiCenter.shared;
-    final sticker = center.get(widget.id);
-    if (sticker == null) {
-      center.request(widget.id);
-      _sub ??= center.onResolved.listen((id) {
-        if (id == widget.id && mounted) _resolve();
-      });
-      return;
-    }
-    _sub?.cancel();
-    _sub = null;
-    final ref = sticker.thumb ?? sticker.file;
-    if (ref == null) return;
-    unawaited(_load(ref));
-  }
-
-  Future<void> _load(TdFileRef ref) async {
-    await TdFileCenter.shared.pathFor(ref);
-    if (!mounted) return;
-    setState(() => _fileReady = true);
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Keep the CustomEmojiView mounted (it owns the metadata request and the
-    // fade-in once the asset is decoded) but paint nothing until the file is
-    // on disk. A transparent color filter hides the square TDImage placeholder
-    // without removing the widget from layout or adding an Opacity layer the
-    // scatter's own dimming already owns.
-    final glyph = CustomEmojiView(
-      id: widget.id,
-      size: widget.size,
-      color: widget.color,
-      animate: false,
-    );
-    if (_fileReady) return glyph;
-    return ColorFiltered(
-      colorFilter: const ColorFilter.mode(Colors.transparent, BlendMode.dstIn),
-      child: glyph,
-    );
-  }
+  Widget build(BuildContext context) =>
+      CustomEmojiView(id: id, size: size, color: color, animate: false);
 }
 
 /// exteraless's reply-header emoji: the quoted author's peer-colour background

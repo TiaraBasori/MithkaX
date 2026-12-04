@@ -101,6 +101,7 @@ import 'settings/privacy_security/hidden_sender_store.dart';
 import 'settings/privacy_security/keyword_blocker.dart';
 import 'settings/privacy_security/safety_notice_controller.dart';
 import 'settings/privacy_security/sensitive_content_controller.dart';
+import 'tdlib/forum_topic_index.dart';
 import 'tdlib/td_client.dart';
 import 'theme/app_motion.dart';
 import 'theme/app_theme.dart';
@@ -311,13 +312,17 @@ Future<void> _bootstrapAndRunApp() async {
   unawaited(SensitiveContentController.shared.initialize());
   MusicPlayerController.shared.initialize(prefs);
   GiftTintCache.shared.initialize(prefs);
+  // The topic-tab cache and the "All chats" tab position are client-side
+  // surfaces, not Telegram §1.4 features: an offline launch needs its tabs and
+  // every account — build flag or not — can move All chats on its own device.
+  ForumTopicIndex.shared.initialize(prefs);
+  LocalFolderOrderStore.shared.initialize(prefs);
   // Telegram §1.4 exception: the deleted/edited message mirror exists only in
   // opted-in self-builds — with the flag off nothing is subscribed, read or
   // written, and old saved state stays inert.
   if (allowTelegramTosViolations) {
     MessageHistorySettings.shared.initialize(prefs);
     LocalPremium.shared.initialize(prefs);
-    LocalFolderOrderStore.shared.initialize(prefs);
     MessageHistoryStore.shared.initialize(prefs);
     unawaited(MessageHistoryStore.shared.ensureLoaded());
     MessageHistoryStore.shared.startObserving();

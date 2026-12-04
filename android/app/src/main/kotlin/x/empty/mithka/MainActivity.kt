@@ -229,6 +229,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onResume() {
         super.onResume()
         leftByUser = false
+        PushServiceStore.setForeground(this, true)
         mithkaPro?.onActivityResumed()
         FVideoPictureInPicturePlugin.onActivityResumed(this)
         if (fullscreenSystemUi) applyFullscreenSystemUi()
@@ -255,6 +256,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onPause() {
+        PushServiceStore.setForeground(this, false)
         mithkaPro?.onActivityPaused()
         FVideoPictureInPicturePlugin.onActivityPaused(this)
         super.onPause()

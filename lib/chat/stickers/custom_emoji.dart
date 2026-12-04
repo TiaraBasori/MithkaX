@@ -160,11 +160,17 @@ class CustomEmojiView extends StatefulWidget {
     this.size = 20,
     this.color,
     this.animate = true,
+    this.showPlaceholder = false,
   });
   final int id;
   final double size;
   final Color? color; // tint for monochrome (needs_repainting) emoji
   final bool animate;
+
+  /// Whether the glyph's slot paints a neutral block while its sticker file
+  /// is still downloading. Off by default: a custom emoji is either fully
+  /// loaded or absent, never a grey square.
+  final bool showPlaceholder;
 
   @override
   State<CustomEmojiView> createState() => _CustomEmojiViewState();
@@ -229,6 +235,7 @@ class _CustomEmojiViewState extends State<CustomEmojiView> {
           fit: BoxFit.contain,
           cacheWidth: cacheSize,
           cacheHeight: cacheSize,
+          showPlaceholder: widget.showPlaceholder,
         );
         break;
       case CustomEmojiPresentation.tgs:
@@ -241,7 +248,12 @@ class _CustomEmojiViewState extends State<CustomEmojiView> {
         );
         break;
       case CustomEmojiPresentation.webm:
-        child = VideoStickerView(file: s.file!, fallback: s.thumb);
+        child = VideoStickerView(
+          file: s.file!,
+          // A custom emoji appears whole or not at all: while the player
+          // initializes, skipping the still fallback avoids the grey block.
+          fallback: widget.showPlaceholder ? s.thumb : null,
+        );
         break;
       case CustomEmojiPresentation.image:
         final img = s.file ?? s.thumb;
@@ -254,6 +266,7 @@ class _CustomEmojiViewState extends State<CustomEmojiView> {
           fit: BoxFit.contain,
           cacheWidth: cacheSize,
           cacheHeight: cacheSize,
+          showPlaceholder: widget.showPlaceholder,
         );
         break;
     }

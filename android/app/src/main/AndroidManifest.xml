@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
     <!-- Local message notifications on Android 13+. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The keep-alive only survives Doze and the OEM battery savers when the
+         user exempts the app; the settings row asks for it explicitly. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Voice messages (flutter_sound / permission_handler) + in-call audio -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Keep media playback alive while the screen is off/backgrounded. -->
@@ -86,8 +89,19 @@
             android:name=".PushKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
+        <!-- Periodic restart for the keep-alive; an alarm cannot start a
+             foreground service from the background on Android 12+. -->
+        <service
+            android:name=".PushKeepAliveJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- UnifiedPush distributor callbacks. The connector starts this
              service by explicit intent, including from a cold process. -->
+        <!-- Not exported on purpose: the connector ships an exported
+             MessagingReceiverImpl that runs in this app's process and forwards
+             distributor events here, and its documentation requires the
+             PushService itself to be android:exported="false". Exporting it
+             would let any app on the device fake push events. -->
         <service
             android:name=".MithkaUnifiedPushService"
             android:exported="false">
@@ -95,11 +109,24 @@
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
         </service>
+        <!-- FCM delivery while no Flutter engine is attached. A receiver, not
+             a FirebaseMessagingService: MESSAGING_EVENT resolves to one
+             component and would compete with the plugin's, while the C2DM
+             broadcast reaches every matching receiver. -->
+        <receiver
+            android:name=".MithkaMessagingReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".PushBootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <meta-data

@@ -105,6 +105,16 @@ class ChatViewModel extends ChangeNotifier {
     if (indexed.isNotEmpty) {
       forumTopics = [for (final entry in indexed) _optionFromIndex(entry)];
     }
+    if (isForumTopicTranscript) {
+      // The header must name the topic on the first frame — and offline
+      // getForumTopic cannot answer, so the cached name is the only one.
+      final entry = ForumTopicIndex.shared.entryFor(
+        _accountSlot,
+        chatId,
+        forumTopicId!,
+      );
+      if (entry != null) forumTopicName = entry.name;
+    }
     // Same chat, different topic: inherit the header facts the previous
     // transcript resolved (presence, member count, bot identity) so the
     // header paints at full height immediately and the pinned topic strip
@@ -224,8 +234,69 @@ class ChatViewModel extends ChangeNotifier {
     try {
       return await _client.query(scoped);
     } catch (_) {
-      return _client.query(forumTopicThreadHistoryRequest(scoped));
+      // Both getForumTopicHistory and getMessageThreadHistory are server-side
+      // searches. Keep the thread form for builds that answer it, then fall
+      // back to the local database so an offline topic still shows its
+      // cached messages.
+      try {
+        final thread = await _client.query(
+          forumTopicThreadHistoryRequest(scoped),
+        );
+        if ((thread.objects('messages') ?? const <Map<String, dynamic>>[])
+            .isNotEmpty) {
+          return thread;
+        }
+      } catch (_) {}
+      return _localTopicHistory(scoped);
     }
+  }
+
+  /// A topic transcript's page built from TDLib's local chat history.
+  ///
+  /// `getChatHistory` with `only_local: true` never touches the network; the
+  /// rows are the whole chat's, so this walks backwards and keeps the ones
+  /// stamped with the topic until it has a page (or runs out of history).
+  Future<Map<String, dynamic>> _localTopicHistory(
+    Map<String, dynamic> request,
+  ) async {
+    final topicId = (request['forum_topic_id'] as num?)?.toInt() ?? 0;
+    final limit = ((request['limit'] as num?)?.toInt() ?? 40).clamp(1, 100);
+    var from = (request['from_message_id'] as num?)?.toInt() ?? 0;
+    final collected = <int, Map<String, dynamic>>{};
+    // Bounded: a quiet topic can sit behind thousands of other topics'
+    // messages, and a transcript page must not walk the whole database.
+    for (var page = 0; page < 12 && collected.length < limit; page++) {
+      final response = await _client.query({
+        '@type': 'getChatHistory',
+        'chat_id': request['chat_id'],
+        'from_message_id': from,
+        'offset': page == 0 ? 0 : -1,
+        'limit': 100,
+        'only_local': true,
+      });
+      final raws =
+          response.objects('messages') ?? const <Map<String, dynamic>>[];
+      if (raws.isEmpty) break;
+      for (final raw in topicMessagesInHistoryPage(
+        raws,
+        forumTopicId: topicId,
+        isForum: isForum,
+      )) {
+        final id = raw.int64('id') ?? raw.integer('id') ?? 0;
+        if (id != 0) collected.putIfAbsent(id, () => raw);
+        if (collected.length >= limit) break;
+      }
+      final oldest = raws.last;
+      final oldestId = oldest.int64('id') ?? oldest.integer('id') ?? 0;
+      if (oldestId == 0 || oldestId == from) break;
+      from = oldestId;
+    }
+    final messages = collected.values.toList();
+    return {
+      '@type': 'messages',
+      'total_count': messages.length,
+      'messages': messages,
+    };
   }
 
   Future<Map<String, dynamic>?> _loadForumTopic() async {
@@ -238,6 +309,14 @@ class ChatViewModel extends ChangeNotifier {
       forumTopicName = topic.obj('info')?.str('name') ?? forumTopicName;
       return topic;
     } catch (_) {
+      // Offline: keep the name the cached topic list already knows instead of
+      // letting the header fall back to the whole chat's title.
+      final entry = ForumTopicIndex.shared.entryFor(
+        _accountSlot,
+        chatId,
+        forumTopicId!,
+      );
+      if (entry != null) forumTopicName = entry.name;
       return null;
     }
   }

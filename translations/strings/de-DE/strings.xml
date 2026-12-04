@@ -2561,6 +2561,8 @@
     <string name="momentsCommentPlaceholder">Schreib etwas...</string>
     <string name="momentsCreatePostTitle">Beitrag erstellen</string>
     <string name="momentsDetails">Details</string>
+    <string name="momentsFeedLoadFailed">Feed konnte nicht geladen werden</string>
+    <string name="momentsForYou">Für dich</string>
     <string name="momentsLikeFailed">Gefällt mir fehlgeschlagen: {value1}</string>
     <string name="momentsLiked">Gefällt mir</string>
     <string name="momentsLikedByCount">{value1} Personen gefällt das</string>
@@ -4218,17 +4220,14 @@
     <string name="mithkaxScheduledDeleteOneMonth">1 Monat</string>
 
     <string name="channelBottomBar">Untere Kanalleiste</string>
-    <string name="channelBottomBarHidden">Vollständig ausblenden</string>
     <string name="channelBottomBarMute">Standard (stumm / laut)</string>
+    <string name="channelBottomBarActions">Diskussion und Direktnachrichten</string>
+    <string name="channelBottomBarHidden">Vollständig ausblenden</string>
     <string name="channelBottomBarNote">Gilt nur für abonnierte Kanäle, in denen du nicht schreiben kannst. Bei „Diskussion und Direktnachrichten“ wird die Leiste vollständig ausgeblendet, wenn der Kanal weder das eine noch das andere hat.</string>
-    <string name="channelDeleteTopic">Thema löschen</string>
-    <string name="channelMarkAllReadFailed">Als gelesen markieren fehlgeschlagen</string>
-    <string name="channelPanelDirect">Direktnachrichten</string>
     <string name="channelPanelDiscussion">Diskutieren</string>
-    <string name="channelPostForwards">{value1} Weiterleitungen</string>
+    <string name="channelPanelDirect">Direktnachrichten</string>
     <string name="channelPostStats">Aufrufe und Weiterleitungen bei Kanalbeiträgen anzeigen</string>
     <string name="channelPostViews">{value1} Aufrufe</string>
-    <string name="channelBottomBarActions">Diskussion und Direktnachrichten</string>
     <string name="mithkaxTopicTabsDone">Fertig</string>
     <string name="mithkaxTopicTabsReorder">Tabs neu anordnen</string>
     <string name="mithkaxTopicTabsMoveToBottom">Tableiste nach unten</string>
@@ -4260,4 +4259,24 @@
     <string name="autoDownloadChatChannels">Kanäle</string>
     <string name="settingsResetDatabaseDone">Datenbank zurückgesetzt</string>
     <string name="settingsResetDatabaseFailed">Einige Konten konnten nicht zurückgesetzt werden; ihre Datenbanken blieben unverändert.</string>
+    <string name="mithkaxPushServiceBatterySection">Akku-Optimierung</string>
+    <string name="mithkaxPushServiceBatteryNote">Ohne diese Ausnahme beenden Doze und die Energiesparfunktionen des Herstellers die Verbindung, sobald der Bildschirm aus ist.</string>
+    <string name="mithkaxPushServiceErrorDetail">Fehlerdetails</string>
+    <string name="mithkaxPushServiceErrorCopied">Kopiert</string>
+    <string name="mithkaxPushServiceBattery">Akku-Optimierung</string>
+    <string name="mithkaxPushServiceBatteryExempt">Uneingeschränkt</string>
+    <string name="mithkaxPushServiceBatteryRestricted">Eingeschränkt</string>
+    <string name="archiveSettingsTitle">Archiv-Einstellungen</string>
+    <string name="archiveSettingsOpen">Archiv-Einstellungen</string>
+    <string name="archiveSettingsUnmutedChats">Nicht stummgeschaltete Chats</string>
+    <string name="archiveSettingsUnmutedChatsAlways">Immer im Archiv behalten</string>
+    <string name="archiveSettingsUnmutedChatsInfo">Archivierte Chats im Archiv behalten, auch wenn sie nicht stummgeschaltet sind und eine neue Nachricht erhalten.</string>
+    <string name="archiveSettingsFolderChats">Chats aus Ordnern</string>
+    <string name="archiveSettingsFolderChatsAlways">Immer im Archiv behalten</string>
+    <string name="archiveSettingsFolderChatsInfo">Archivierte Chats aus Ordnern im Archiv behalten, auch wenn sie nicht stummgeschaltet sind und eine neue Nachricht erhalten.</string>
+    <string name="archiveSettingsUnknownChats">Neue Chats von unbekannten Nutzern</string>
+    <string name="archiveSettingsUnknownChatsAlways">Automatisch archivieren</string>
+    <string name="archiveSettingsUnknownChatsInfo">Neue Chats, Gruppen und Kanäle von Nicht-Kontakten automatisch archivieren und stummschalten.</string>
+    <string name="archiveSettingsSaveFailed">Einstellung konnte nicht gespeichert werden. Versuche es erneut.</string>
+    <string name="archiveSettingsLoadFailed">Archiv-Einstellungen konnten nicht geladen werden.</string>
 </resources>

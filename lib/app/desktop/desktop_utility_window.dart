@@ -67,6 +67,7 @@ import '../../settings/privacy_security/safety_notice_controller.dart';
 import '../../settings/privacy_security/sensitive_content_controller.dart';
 import '../../settings/profile_account/edit_profile_view.dart';
 import '../../settings/settings_view.dart';
+import '../../tdlib/forum_topic_index.dart';
 import '../../tdlib/json_helpers.dart';
 import '../../tdlib/td_client.dart';
 import '../../tdlib/td_models.dart';
@@ -246,6 +247,11 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
       widget.prefs,
       startScheduler: false,
     );
+    // The "All chats" tab position and the topic-tab cache are ordinary
+    // client state; settings hosted by this window must not read them as
+    // empty just because the build flag is off.
+    ForumTopicIndex.shared.initialize(widget.prefs);
+    LocalFolderOrderStore.shared.initialize(widget.prefs);
     // Telegram §1.4 surfaces reached from a utility window (chat info's kept
     // messages row and per-chat recording switch): these singletons are
     // process-wide and this window runs in its own process, so without the
@@ -260,7 +266,6 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
       // would read wrong and write nothing.
       GhostModeController.shared.initialize(widget.prefs);
       LocalPremium.shared.initialize(widget.prefs);
-      LocalFolderOrderStore.shared.initialize(widget.prefs);
     }
     _autoDownload.initialize(widget.prefs);
     _notificationPreferences.initialize(widget.prefs);

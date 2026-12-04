@@ -57,6 +57,7 @@ Future<void> pumpSheet(
   List<ChatFolderRecord> folders, {
   int mainListPosition = 0,
   bool canMoveMainList = true,
+  bool saveMainListOnServer = true,
   ValueChanged<int>? onMainListPositionSaved,
   ChatFolderService? service,
 }) => tester.pumpWidget(
@@ -66,6 +67,7 @@ Future<void> pumpSheet(
       mainListPosition: mainListPosition,
       service: service ?? recordingService(<Map<String, dynamic>>[]),
       canMoveMainList: canMoveMainList,
+      saveMainListOnServer: saveMainListOnServer,
       onMainListPositionSaved: onMainListPositionSaved,
     ),
   ),
@@ -176,12 +178,8 @@ void main() {
     expect(find.text('Folder 24'), findsOneWidget);
   });
 
-  testWidgets('without Premium the All row is locked and cannot start a drag', (
-    tester,
-  ) async {
-    await pumpSheet(tester, [
-      folderRecord(7, 'Business'),
-    ], canMoveMainList: false);
+  testWidgets('the All row is draggable for every account', (tester) async {
+    await pumpSheet(tester, [folderRecord(7, 'Business')]);
 
     final mainRow = find.byKey(const ValueKey('chat-folder-order-main'));
     expect(
@@ -189,7 +187,8 @@ void main() {
         of: mainRow,
         matching: find.byType(ReorderableDragStartListener),
       ),
-      findsNothing,
+      findsOneWidget,
+      reason: 'no Premium and no local switch: All chats still moves',
     );
     expect(
       find.descendant(
@@ -198,23 +197,26 @@ void main() {
           (widget) => widget is AppIcon && widget.icon == HeroAppIcons.lock,
         ),
       ),
-      findsOneWidget,
+      findsNothing,
     );
-    // Real folders keep their grip.
-    expect(find.byType(ReorderableDragStartListener), findsOneWidget);
+    // Real folders keep their grip too.
+    expect(find.byType(ReorderableDragStartListener), findsNWidgets(2));
   });
 
-  testWidgets('a locked main list is saved at position 0 even when a folder '
-      'is dropped above it', (tester) async {
+  testWidgets('a device-local main list saves position 0 to the server', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1170, 1600);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     final sent = <Map<String, dynamic>>[];
+    final positions = <int>[];
     await pumpSheet(
       tester,
       [folderRecord(7, 'Alpha'), folderRecord(8, 'Beta')],
-      canMoveMainList: false,
+      saveMainListOnServer: false,
+      onMainListPositionSaved: positions.add,
       service: recordingService(sent),
     );
 
@@ -232,7 +234,12 @@ void main() {
       (request) => request['@type'] == 'reorderChatFolders',
     );
     expect(reorder['chat_folder_ids'], [8, 7]);
+    // TDLib rejects/clamps a non-zero position for a non-Premium account, so
+    // the server call keeps All first...
     expect(reorder['main_chat_list_position'], 0);
+    // ...and the local position is what actually moved the tab.
+    expect(positions, isNotEmpty);
+    expect(positions.last, 1);
     expect(find.text('All chats'), findsOneWidget);
     expect(find.text('Beta'), findsOneWidget);
     expect(find.text('Alpha'), findsOneWidget);
@@ -278,18 +285,17 @@ void main() {
     expect(names, ['All', 'Cat', 'Home']);
   });
 
-  test('local premium keeps the moved All position on this device', () async {
-    if (!LocalPremium.isAvailable) return;
+  test('the moved All position stays on the device without Premium', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    LocalPremium.shared.initialize(prefs);
-    LocalPremium.shared.setEnabled(true);
     LocalFolderOrderStore.shared.initialize(prefs);
     LocalFolderOrderStore.shared.clearForTesting();
 
     final model = ChatListViewModel();
     addTearDown(model.dispose);
     model.meId = 42;
+    // A non-Premium account is the one whose position TDLib clamps to 0.
+    model.serverPremium = false;
     final update = {
       '@type': 'updateChatFolders',
       'chat_folders': [
@@ -304,10 +310,19 @@ void main() {
     await LocalFolderOrderStore.shared.setPosition(42, 2);
     model.applyUpdateForTesting(update);
     expect(model.filters.map((filter) => filter.folderId), [7, 8, null]);
+    // The first tab — now a folder, not All — is what a fresh list opens on.
+    expect(model.selectedFilter.folderId, isNull);
+    final fresh = ChatListViewModel(selectFirstFilterOnLoad: true);
+    addTearDown(fresh.dispose);
+    fresh.meId = 42;
+    fresh.serverPremium = false;
+    fresh.applyUpdateForTesting(update);
+    expect(fresh.filters.map((filter) => filter.folderId), [7, 8, null]);
+    expect(fresh.selectedFilter.folderId, 7);
 
-    // The store stops answering as soon as the switch is off, so the server
-    // position is back.
-    LocalPremium.shared.setEnabled(false);
+    // A server-Premium account keeps Telegram's own position instead of a
+    // stale device copy.
+    model.serverPremium = true;
     model.applyUpdateForTesting(update);
     expect(model.filters.map((filter) => filter.folderId), [null, 7, 8]);
   });
@@ -330,27 +345,26 @@ void main() {
         .toList();
     expect(names, ['Cat', 'Home']);
 
-    // Without Premium the main-list row is locked.
+    // Every account can drag the main-list row; no Premium gate remains.
     final mainRow = find.byKey(const ValueKey('folder-main-list'));
     expect(
       find.descendant(
         of: mainRow,
         matching: find.byType(ReorderableDragStartListener),
       ),
-      findsNothing,
+      findsOneWidget,
     );
   });
 
-  testWidgets('local premium unlocks the All row in settings', (tester) async {
-    if (!LocalPremium.isAvailable) return;
+  testWidgets('settings keeps the All row editable without local premium', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    LocalPremium.shared.initialize(prefs);
-    LocalPremium.shared.setEnabled(true);
     final theme = ThemeController(prefs);
     addTearDown(theme.dispose);
     final updates = await pumpSettings(tester, theme: theme);
@@ -363,6 +377,15 @@ void main() {
         matching: find.byType(ReorderableDragStartListener),
       ),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: mainRow,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is AppIcon && widget.icon == HeroAppIcons.lock,
+        ),
+      ),
+      findsNothing,
     );
   });
 

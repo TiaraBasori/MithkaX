@@ -551,6 +551,7 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
       ForumTopicIndex.shared.addListener(_onForumTopicIndexChanged);
       _forumTopicIndexListening = true;
     }
+    final previous = forumTopics;
     try {
       final response = await _client.query({
         '@type': 'getForumTopics',
@@ -626,7 +627,6 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
           ),
         );
       }
-      final previous = forumTopics;
       forumTopics = orderForumTopics(
         topics,
         isPinned: (topic) => topic.isPinned,
@@ -650,7 +650,16 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
       }
       unawaited(_resolveTopicPreviewSenders(previewMessages));
     } catch (_) {
-      forumTopics = const [];
+      // getForumTopics is a network request. Offline, the last known page —
+      // seeded from the index on construction, or cached on disk across
+      // restarts — is still a valid topic list; clearing it made every topic
+      // tab vanish exactly when the reader could not reload.
+      final stored = ForumTopicIndex.shared.topicsFor(_accountSlot, chatId);
+      if (stored.isNotEmpty) {
+        forumTopics = [for (final entry in stored) _optionFromIndex(entry)];
+      } else if (previous.isNotEmpty) {
+        forumTopics = previous;
+      }
     } finally {
       forumTopicsLoading = false;
       _forumTopicsLoaded = true;

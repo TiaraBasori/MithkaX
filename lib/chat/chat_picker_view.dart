@@ -419,6 +419,7 @@ class _ChatPickerViewState extends State<ChatPickerView> {
       lines: const [AppTextSize.callout],
     );
     return Container(
+      width: double.infinity,
       height: tabHeight,
       decoration: BoxDecoration(
         color: c.listHeaderTint,

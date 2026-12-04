@@ -2561,6 +2561,8 @@
     <string name="momentsCommentPlaceholder">Say something...</string>
     <string name="momentsCreatePostTitle">Create post</string>
     <string name="momentsDetails">Details</string>
+    <string name="momentsFeedLoadFailed">Couldn’t load the feed</string>
+    <string name="momentsForYou">For You</string>
     <string name="momentsLikeFailed">Like failed: {value1}</string>
     <string name="momentsLiked">Liked</string>
     <string name="momentsLikedByCount">Liked by {value1}</string>
@@ -4218,17 +4220,14 @@
     <string name="mithkaxScheduledDeleteOneMonth">1 month</string>
 
     <string name="channelBottomBar">Channel bottom bar</string>
-    <string name="channelBottomBarHidden">Hide completely</string>
     <string name="channelBottomBarMute">Default (mute / unmute)</string>
+    <string name="channelBottomBarActions">Discussion and direct messages</string>
+    <string name="channelBottomBarHidden">Hide completely</string>
     <string name="channelBottomBarNote">Only affects channels you subscribe to but cannot post in. With Discussion and direct messages, a channel that has neither hides the bar entirely.</string>
-    <string name="channelDeleteTopic">Delete topic</string>
-    <string name="channelMarkAllReadFailed">Failed to mark as read</string>
-    <string name="channelPanelDirect">Direct messages</string>
     <string name="channelPanelDiscussion">Discuss</string>
-    <string name="channelPostForwards">{value1} forwards</string>
+    <string name="channelPanelDirect">Direct messages</string>
     <string name="channelPostStats">Show views and forwards on channel posts</string>
     <string name="channelPostViews">{value1} views</string>
-    <string name="channelBottomBarActions">Discussion and direct messages</string>
     <string name="mithkaxTopicTabsDone">Done</string>
     <string name="mithkaxTopicTabsReorder">Reorder tabs</string>
     <string name="mithkaxTopicTabsMoveToBottom">Move tab bar to the bottom</string>
@@ -4260,4 +4259,24 @@
     <string name="autoDownloadChatChannels">Channels</string>
     <string name="settingsResetDatabaseDone">Database reset</string>
     <string name="settingsResetDatabaseFailed">Some accounts could not be reset; their databases were left untouched.</string>
+    <string name="mithkaxPushServiceBatterySection">Battery optimization</string>
+    <string name="mithkaxPushServiceBatteryNote">Without this exemption, Doze and the manufacturer power savers end the connection once the screen goes off.</string>
+    <string name="mithkaxPushServiceErrorDetail">Error details</string>
+    <string name="mithkaxPushServiceErrorCopied">Copied</string>
+    <string name="mithkaxPushServiceBattery">Battery optimization</string>
+    <string name="mithkaxPushServiceBatteryExempt">Unrestricted</string>
+    <string name="mithkaxPushServiceBatteryRestricted">Restricted</string>
+    <string name="archiveSettingsTitle">Archive Settings</string>
+    <string name="archiveSettingsOpen">Archive settings</string>
+    <string name="archiveSettingsUnmutedChats">Unmuted chats</string>
+    <string name="archiveSettingsUnmutedChatsAlways">Always keep archived</string>
+    <string name="archiveSettingsUnmutedChatsInfo">Keep archived chats in the Archive even if they are unmuted and get a new message.</string>
+    <string name="archiveSettingsFolderChats">Chats from folders</string>
+    <string name="archiveSettingsFolderChatsAlways">Always keep archived</string>
+    <string name="archiveSettingsFolderChatsInfo">Keep archived chats from folders in the Archive even if they are unmuted and get a new message.</string>
+    <string name="archiveSettingsUnknownChats">New chats from unknown users</string>
+    <string name="archiveSettingsUnknownChatsAlways">Automatically archive</string>
+    <string name="archiveSettingsUnknownChatsInfo">Automatically archive and mute new chats, groups and channels from non-contacts.</string>
+    <string name="archiveSettingsSaveFailed">Couldn’t save that setting. Try again.</string>
+    <string name="archiveSettingsLoadFailed">Couldn’t load archive settings.</string>
 </resources>

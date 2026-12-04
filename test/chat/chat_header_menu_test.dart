@@ -32,6 +32,8 @@ import 'package:mithka/components/app_anchored_menu.dart';
 import 'package:mithka/components/app_dialog.dart';
 import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/components/drawer_controller.dart' as dc;
+import 'package:mithka/config/build_flags.dart';
+import 'package:mithka/history/message_history_settings.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/ai_translation/translation_controller.dart';
@@ -1038,6 +1040,36 @@ void main() {
 
       await closeChat(tester);
     }
+  });
+
+  testWidgets('the kept-messages viewer follows the history master switch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(const <String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    MessageHistorySettings.shared.initialize(prefs);
+    MessageHistorySettings.shared.setEnableAll(false);
+
+    // Recording off: there is nothing to browse, so the entry is not there —
+    // in an opted-in build and in a gated one alike.
+    await openChat(tester);
+    await openMenu(tester);
+    expect(row('kept-messages'), findsNothing);
+    await tester.tapAt(const Offset(10, 800));
+    await tester.pumpAndSettle();
+
+    // The master switch is the only way in; a build compiled without the
+    // compile-time gate never gets the row even with the pref set.
+    MessageHistorySettings.shared.setEnableAll(true);
+    await openMenu(tester);
+    expect(
+      row('kept-messages'),
+      allowTelegramTosViolations ? findsOneWidget : findsNothing,
+    );
+    MessageHistorySettings.shared.setEnableAll(false);
+    await tester.tapAt(const Offset(10, 800));
+    await tester.pumpAndSettle();
+    await closeChat(tester);
   });
 
   testWidgets('the pinned row exists only when a message is pinned', (

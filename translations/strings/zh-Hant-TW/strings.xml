@@ -2552,6 +2552,8 @@
     <string name="momentsCommentPlaceholder">說點什麼吧...</string>
     <string name="momentsCreatePostTitle">發布動態</string>
     <string name="momentsDetails">詳情</string>
+    <string name="momentsFeedLoadFailed">動態載入失敗</string>
+    <string name="momentsForYou">空友愛看</string>
     <string name="momentsLikeFailed">按讚失敗：{value1}</string>
     <string name="momentsLiked">已按讚</string>
     <string name="momentsLikedByCount">{value1} 人按讚</string>
@@ -4200,17 +4202,14 @@
     <string name="mithkaxScheduledDeleteOneMonth">1 個月</string>
 
     <string name="channelBottomBar">頻道底欄</string>
-    <string name="channelBottomBarHidden">徹底隱藏</string>
     <string name="channelBottomBarMute">預設（靜音 / 取消靜音）</string>
+    <string name="channelBottomBarActions">討論與私聊</string>
+    <string name="channelBottomBarHidden">徹底隱藏</string>
     <string name="channelBottomBarNote">只影響已訂閱但不能發言的頻道。選擇「討論與私聊」時，頻道既沒有討論群組也沒有私聊就完全隱藏底欄。</string>
-    <string name="channelDeleteTopic">刪除主題</string>
-    <string name="channelMarkAllReadFailed">標示為已讀失敗</string>
-    <string name="channelPanelDirect">私聊</string>
     <string name="channelPanelDiscussion">討論</string>
-    <string name="channelPostForwards">{value1} 次轉發</string>
+    <string name="channelPanelDirect">私聊</string>
     <string name="channelPostStats">頻道貼文顯示閱讀次數和轉發次數</string>
     <string name="channelPostViews">{value1} 次閱讀</string>
-    <string name="channelBottomBarActions">討論與私聊</string>
     <string name="mithkaxTopicTabsDone">完成</string>
     <string name="mithkaxTopicTabsReorder">重排標籤頁</string>
     <string name="mithkaxTopicTabsMoveToBottom">標籤列移到底部</string>
@@ -4242,4 +4241,24 @@
     <string name="autoDownloadChatChannels">頻道</string>
     <string name="settingsResetDatabaseDone">資料庫已重設</string>
     <string name="settingsResetDatabaseFailed">部分帳號未能重設，其本機資料庫維持原樣。</string>
+    <string name="mithkaxPushServiceBatterySection">電池優化</string>
+    <string name="mithkaxPushServiceBatteryNote">沒有這項豁免，螢幕關閉後 Doze 與廠商省電策略會中斷連線。</string>
+    <string name="mithkaxPushServiceErrorDetail">錯誤詳情</string>
+    <string name="mithkaxPushServiceErrorCopied">已複製</string>
+    <string name="mithkaxPushServiceBattery">電池優化</string>
+    <string name="mithkaxPushServiceBatteryExempt">不受限制</string>
+    <string name="mithkaxPushServiceBatteryRestricted">受限制</string>
+    <string name="archiveSettingsTitle">封存設定</string>
+    <string name="archiveSettingsOpen">封存設定</string>
+    <string name="archiveSettingsUnmutedChats">未設為靜音的聊天</string>
+    <string name="archiveSettingsUnmutedChatsAlways">一律保留在封存中</string>
+    <string name="archiveSettingsUnmutedChatsInfo">即使未設為靜音的聊天有新訊息，也將其保留在封存中。</string>
+    <string name="archiveSettingsFolderChats">資料夾中的聊天</string>
+    <string name="archiveSettingsFolderChatsAlways">一律保留在封存中</string>
+    <string name="archiveSettingsFolderChatsInfo">即使資料夾中的聊天未設為靜音並收到新訊息，也將其保留在封存中。</string>
+    <string name="archiveSettingsUnknownChats">來自未知使用者的新聊天</string>
+    <string name="archiveSettingsUnknownChatsAlways">自動封存</string>
+    <string name="archiveSettingsUnknownChatsInfo">自動封存並靜音來自非聯絡人的新聊天、群組和頻道。</string>
+    <string name="archiveSettingsSaveFailed">無法儲存該設定，請重試。</string>
+    <string name="archiveSettingsLoadFailed">無法載入封存設定。</string>
 </resources>

@@ -24,6 +24,7 @@ import '../../components/photo_avatar.dart';
 import '../../components/toast.dart';
 import '../../components/ui_components.dart';
 import '../../config/build_flags.dart';
+import '../../history/message_history_settings.dart';
 import '../../history/message_history_store.dart';
 import '../../history/message_history_view.dart';
 import '../../moments/story_management_view.dart';
@@ -1222,8 +1223,11 @@ class _ChatInfoViewState extends State<ChatInfoView> {
           leadingInset: 14,
         ),
         // Telegram §1.4 feature: the kept-message mirror ships only in
-        // opted-in self-builds; this row is the per-chat entry.
-        if (allowTelegramTosViolations) ...[
+        // opted-in self-builds, and only while the master switch is on — with
+        // recording off there is nothing to browse, so the entry and its
+        // per-chat switch stay hidden.
+        if (allowTelegramTosViolations &&
+            MessageHistorySettings.shared.enableAll) ...[
           const InsetDivider(leadingInset: 14),
           SettingsRow(
             key: const ValueKey('chatInfoKeptMessages'),

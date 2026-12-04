@@ -10,10 +10,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../components/app_icons.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
+import '../notifications/battery_optimization.dart';
 import '../notifications/push_device_registrar.dart';
 import '../notifications/push_service_settings.dart';
 import '../theme/app_motion.dart';
@@ -27,7 +29,8 @@ class PushServiceSection extends StatefulWidget {
   State<PushServiceSection> createState() => _PushServiceSectionState();
 }
 
-class _PushServiceSectionState extends State<PushServiceSection> {
+class _PushServiceSectionState extends State<PushServiceSection>
+    with WidgetsBindingObserver {
   static const _kindOrder = [
     PushServiceKind.inApp,
     PushServiceKind.fcm,
@@ -37,20 +40,35 @@ class _PushServiceSectionState extends State<PushServiceSection> {
 
   final PushServiceSettings _settings = PushServiceSettings.shared;
   final PushServiceStatus _status = PushServiceStatus.shared;
+  final BatteryOptimizationStatus _battery = BatteryOptimizationStatus.shared;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _settings.addListener(_changed);
     _status.addListener(_changed);
+    _battery.addListener(_changed);
     unawaited(_settings.ensureInitialized());
+    unawaited(_battery.refresh());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_changed);
     _status.removeListener(_changed);
+    _battery.removeListener(_changed);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The exemption dialog is another app's screen: the reply arrives as a
+    // resume, and the state read while the dialog was still open is stale.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_battery.refresh());
+    }
   }
 
   void _changed() {
@@ -72,7 +90,8 @@ class _PushServiceSectionState extends State<PushServiceSection> {
       return AppStrings.t('mithkaxPushServiceStatusNoDistributor');
     }
     if (_status.error == 'fcm_unavailable' ||
-        _status.error == 'registration_failed') {
+        _status.error == 'registration_failed' ||
+        _status.error == 'notifications_disabled') {
       return AppStrings.t('mithkaxPushServiceStatusUnavailable');
     }
     if (_settings.kind == PushServiceKind.inApp) {
@@ -200,6 +219,17 @@ class _PushServiceSectionState extends State<PushServiceSection> {
               leading: const SettingsLeadingIcon(icon: HeroAppIcons.circleInfo),
               showChevron: false,
             ),
+            if (_status.detail != null)
+              SettingsRow(
+                key: const ValueKey('mithkax-push-service-detail'),
+                title: AppStrings.t('mithkaxPushServiceErrorDetail'),
+                value: _status.detail!,
+                leading: const SettingsLeadingIcon(
+                  icon: HeroAppIcons.triangleExclamation,
+                ),
+                showChevron: false,
+                onTap: () => unawaited(_copyDetail(context)),
+              ),
             if (_hasError)
               SettingsRow(
                 key: const ValueKey('mithkax-push-service-retry'),
@@ -213,7 +243,35 @@ class _PushServiceSectionState extends State<PushServiceSection> {
           ],
         ),
         SettingsNote(text: AppStrings.t('mithkaxPushServiceRestartNote')),
+        // A device permission, not a transport option: it stays outside the
+        // picker card, and once granted there is nothing left to do here.
+        if (_battery.exempt == false) ...[
+          const SizedBox(height: AppSpacing.md),
+          SettingsSection(
+            titleKey: 'mithkaxPushServiceBatterySection',
+            rows: [
+              SettingsRow(
+                key: const ValueKey('mithkax-push-battery-optimization'),
+                title: AppStrings.t('mithkaxPushServiceBattery'),
+                value: AppStrings.t('mithkaxPushServiceBatteryRestricted'),
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.battery),
+                onTap: () => unawaited(_battery.request()),
+              ),
+            ],
+          ),
+          SettingsNote(text: AppStrings.t('mithkaxPushServiceBatteryNote')),
+        ],
       ],
+    );
+  }
+
+  Future<void> _copyDetail(BuildContext context) async {
+    final detail = _status.detail;
+    if (detail == null) return;
+    await Clipboard.setData(ClipboardData(text: detail));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('mithkaxPushServiceErrorCopied'))),
     );
   }
 }

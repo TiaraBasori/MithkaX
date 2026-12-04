@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/notifications/push_device_registrar.dart';
+import 'package:mithka/notifications/push_service_settings.dart';
 import 'package:mithka/tdlib/td_bindings.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,6 +60,14 @@ class _FakeBindings implements TdBindings {
 }
 
 void main() {
+  test('an encrypted payload keeps its envelope for TDLib', () {
+    // TDLib holds the key and decrypts in processPushNotification; stripping
+    // the envelope would leave it with nothing to decrypt.
+    expect(telegramPushPayloadFromFCMData({'p': 'Zm9vYmFyLWJhc2U2NA'}), {
+      'p': 'Zm9vYmFyLWJhc2U2NA',
+    });
+  });
+
   test('device token request picks the TDLib variant per platform', () {
     expect(
       deviceTokenRequestFor(
@@ -164,6 +173,8 @@ void main() {
     final slot = TdClient.shared.addSlot();
     TdClient.shared.setActive(slot);
 
+    PushServiceSettings.shared.initialize(prefs);
+    await PushServiceSettings.shared.setKind(PushServiceKind.fcm);
     final foregroundMessages = StreamController<RemoteMessage>.broadcast();
     PushDeviceRegistrar.shared.debugPlatformName = () => 'android';
     PushDeviceRegistrar.shared.debugFCMBootstrap = () async => FCMBootstrap(

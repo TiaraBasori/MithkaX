@@ -2561,6 +2561,8 @@
     <string name="momentsCommentPlaceholder">Écrivez quelque chose...</string>
     <string name="momentsCreatePostTitle">Publier un moment</string>
     <string name="momentsDetails">Détails</string>
+    <string name="momentsFeedLoadFailed">Impossible de charger le fil</string>
+    <string name="momentsForYou">Pour vous</string>
     <string name="momentsLikeFailed">Échec du J’aime : {value1}</string>
     <string name="momentsLiked">Aimé</string>
     <string name="momentsLikedByCount">{value1} personnes aiment</string>
@@ -4218,17 +4220,14 @@
     <string name="mithkaxScheduledDeleteOneMonth">1 mois</string>
 
     <string name="channelBottomBar">Barre inférieure du canal</string>
-    <string name="channelBottomBarHidden">Masquer complètement</string>
     <string name="channelBottomBarMute">Par défaut (muet / rétablir)</string>
+    <string name="channelBottomBarActions">Discussion et messages directs</string>
+    <string name="channelBottomBarHidden">Masquer complètement</string>
     <string name="channelBottomBarNote">Ne concerne que les canaux auxquels tu es abonné sans pouvoir publier. Avec « Discussion et messages directs », un canal qui n'a ni l'un ni l'autre masque entièrement la barre.</string>
-    <string name="channelDeleteTopic">Supprimer le sujet</string>
-    <string name="channelMarkAllReadFailed">Impossible de marquer comme lu</string>
-    <string name="channelPanelDirect">Messages directs</string>
     <string name="channelPanelDiscussion">Discuter</string>
-    <string name="channelPostForwards">{value1} transferts</string>
+    <string name="channelPanelDirect">Messages directs</string>
     <string name="channelPostStats">Afficher les vues et les transferts sur les publications de canal</string>
     <string name="channelPostViews">{value1} vues</string>
-    <string name="channelBottomBarActions">Discussion et messages directs</string>
     <string name="mithkaxTopicTabsDone">Terminé</string>
     <string name="mithkaxTopicTabsReorder">Réorganiser les onglets</string>
     <string name="mithkaxTopicTabsMoveToBottom">Déplacer la barre d’onglets en bas</string>
@@ -4260,4 +4259,24 @@
     <string name="autoDownloadChatChannels">Canaux</string>
     <string name="settingsResetDatabaseDone">Base de données réinitialisée</string>
     <string name="settingsResetDatabaseFailed">Certains comptes n’ont pas pu être réinitialisés ; leurs bases de données sont restées intactes.</string>
+    <string name="mithkaxPushServiceBatterySection">Optimisation de la batterie</string>
+    <string name="mithkaxPushServiceBatteryNote">Sans cette exemption, Doze et les économiseurs du fabricant coupent la connexion dès que l'écran s'éteint.</string>
+    <string name="mithkaxPushServiceErrorDetail">Détails de l'erreur</string>
+    <string name="mithkaxPushServiceErrorCopied">Copié</string>
+    <string name="mithkaxPushServiceBattery">Optimisation de la batterie</string>
+    <string name="mithkaxPushServiceBatteryExempt">Sans restriction</string>
+    <string name="mithkaxPushServiceBatteryRestricted">Restreint</string>
+    <string name="archiveSettingsTitle">Paramètres de l’archive</string>
+    <string name="archiveSettingsOpen">Paramètres de l’archive</string>
+    <string name="archiveSettingsUnmutedChats">Discussions non muettes</string>
+    <string name="archiveSettingsUnmutedChatsAlways">Toujours conserver dans l’archive</string>
+    <string name="archiveSettingsUnmutedChatsInfo">Conserver les discussions archivées dans l’archive même si elles ne sont pas muettes et reçoivent un nouveau message.</string>
+    <string name="archiveSettingsFolderChats">Discussions des dossiers</string>
+    <string name="archiveSettingsFolderChatsAlways">Toujours conserver dans l’archive</string>
+    <string name="archiveSettingsFolderChatsInfo">Conserver dans l’archive les discussions archivées des dossiers même si elles ne sont pas muettes et reçoivent un nouveau message.</string>
+    <string name="archiveSettingsUnknownChats">Nouvelles discussions d’utilisateurs inconnus</string>
+    <string name="archiveSettingsUnknownChatsAlways">Archiver automatiquement</string>
+    <string name="archiveSettingsUnknownChatsInfo">Archiver et masquer automatiquement les nouvelles discussions, groupes et canaux provenant de personnes hors de vos contacts.</string>
+    <string name="archiveSettingsSaveFailed">Impossible d’enregistrer ce paramètre. Réessayez.</string>
+    <string name="archiveSettingsLoadFailed">Impossible de charger les paramètres de l’archive.</string>
 </resources>

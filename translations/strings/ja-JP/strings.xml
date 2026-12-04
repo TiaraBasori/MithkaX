@@ -2552,6 +2552,8 @@
     <string name="momentsCommentPlaceholder">コメントを入力...</string>
     <string name="momentsCreatePostTitle">投稿を作成</string>
     <string name="momentsDetails">詳細</string>
+    <string name="momentsFeedLoadFailed">フィードを読み込めませんでした</string>
+    <string name="momentsForYou">おすすめ</string>
     <string name="momentsLikeFailed">いいねに失敗しました: {value1}</string>
     <string name="momentsLiked">いいね済み</string>
     <string name="momentsLikedByCount">{value1} 人がいいねしました</string>
@@ -4200,17 +4202,14 @@
     <string name="mithkaxScheduledDeleteOneMonth">1か月</string>
 
     <string name="channelBottomBar">チャンネルの下部バー</string>
-    <string name="channelBottomBarHidden">完全に非表示</string>
     <string name="channelBottomBarMute">デフォルト（ミュート / 解除）</string>
+    <string name="channelBottomBarActions">ディスカッションとダイレクトメッセージ</string>
+    <string name="channelBottomBarHidden">完全に非表示</string>
     <string name="channelBottomBarNote">投稿できない購読中チャンネルにのみ適用されます。「ディスカッションとダイレクトメッセージ」では、どちらもないチャンネルの下部バーを完全に隠します。</string>
-    <string name="channelDeleteTopic">トピックを削除</string>
-    <string name="channelMarkAllReadFailed">既読にできませんでした</string>
-    <string name="channelPanelDirect">ダイレクトメッセージ</string>
     <string name="channelPanelDiscussion">ディスカッション</string>
-    <string name="channelPostForwards">{value1} 回転送</string>
+    <string name="channelPanelDirect">ダイレクトメッセージ</string>
     <string name="channelPostStats">チャンネル投稿に表示回数と転送数を表示</string>
     <string name="channelPostViews">{value1} 回表示</string>
-    <string name="channelBottomBarActions">ディスカッションとダイレクトメッセージ</string>
     <string name="mithkaxTopicTabsDone">完了</string>
     <string name="mithkaxTopicTabsReorder">タブを並べ替え</string>
     <string name="mithkaxTopicTabsMoveToBottom">タブバーを下へ移動</string>
@@ -4242,4 +4241,24 @@
     <string name="autoDownloadChatChannels">チャンネル</string>
     <string name="settingsResetDatabaseDone">データベースをリセットしました</string>
     <string name="settingsResetDatabaseFailed">一部のアカウントをリセットできませんでした。そのデータベースは変更されていません。</string>
+    <string name="mithkaxPushServiceBatterySection">バッテリー最適化</string>
+    <string name="mithkaxPushServiceBatteryNote">この除外がないと、画面を消した時点で Doze とメーカーの省電力機能が接続を切ります。</string>
+    <string name="mithkaxPushServiceErrorDetail">エラーの詳細</string>
+    <string name="mithkaxPushServiceErrorCopied">コピーしました</string>
+    <string name="mithkaxPushServiceBattery">バッテリー最適化</string>
+    <string name="mithkaxPushServiceBatteryExempt">制限なし</string>
+    <string name="mithkaxPushServiceBatteryRestricted">制限あり</string>
+    <string name="archiveSettingsTitle">アーカイブ設定</string>
+    <string name="archiveSettingsOpen">アーカイブ設定</string>
+    <string name="archiveSettingsUnmutedChats">ミュートされていないチャット</string>
+    <string name="archiveSettingsUnmutedChatsAlways">常にアーカイブに保存</string>
+    <string name="archiveSettingsUnmutedChatsInfo">ミュートされていないチャットに新着メッセージが届いても、アーカイブに残します。</string>
+    <string name="archiveSettingsFolderChats">フォルダーのチャット</string>
+    <string name="archiveSettingsFolderChatsAlways">常にアーカイブに保存</string>
+    <string name="archiveSettingsFolderChatsInfo">フォルダーのチャットがミュートされておらず新着メッセージが届いても、アーカイブに残します。</string>
+    <string name="archiveSettingsUnknownChats">不明なユーザーからの新しいチャット</string>
+    <string name="archiveSettingsUnknownChatsAlways">自動的にアーカイブ</string>
+    <string name="archiveSettingsUnknownChatsInfo">連絡先以外からの新しいチャット、グループ、チャンネルを自動的にアーカイブしてミュートします。</string>
+    <string name="archiveSettingsSaveFailed">設定を保存できませんでした。もう一度お試しください。</string>
+    <string name="archiveSettingsLoadFailed">アーカイブ設定を読み込めませんでした。</string>
 </resources>

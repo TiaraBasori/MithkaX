@@ -107,7 +107,7 @@ jobs:
           scripts/build-tdjson-android.sh armeabi-v7a
       - name: Verify the actual release Firebase client input
         env:
-          CLIENT_CONFIG_B64: ${{ secrets.FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+          CLIENT_CONFIG_B64: ${{ secrets.FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 || secrets.GOOGLE_SERVICES_B64 }}
         run: |
           test -n "$CLIENT_CONFIG_B64"
           printf '%s' "$CLIENT_CONFIG_B64" | base64 -d > android/app/google-services.json

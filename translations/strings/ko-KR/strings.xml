@@ -2552,6 +2552,8 @@
     <string name="momentsCommentPlaceholder">무엇이든 남겨보세요...</string>
     <string name="momentsCreatePostTitle">새 게시물</string>
     <string name="momentsDetails">상세</string>
+    <string name="momentsFeedLoadFailed">피드를 불러오지 못했어요</string>
+    <string name="momentsForYou">추천</string>
     <string name="momentsLikeFailed">좋아요 실패: {value1}</string>
     <string name="momentsLiked">좋아요 완료</string>
     <string name="momentsLikedByCount">{value1}명이 좋아합니다</string>
@@ -4200,17 +4202,14 @@
     <string name="mithkaxScheduledDeleteOneMonth">1개월</string>
 
     <string name="channelBottomBar">채널 하단 표시줄</string>
-    <string name="channelBottomBarHidden">완전히 숨기기</string>
     <string name="channelBottomBarMute">기본 (음소거 / 해제)</string>
+    <string name="channelBottomBarActions">토론 및 다이렉트 메시지</string>
+    <string name="channelBottomBarHidden">완전히 숨기기</string>
     <string name="channelBottomBarNote">게시할 수 없는 구독 중인 채널에만 적용됩니다. '토론 및 다이렉트 메시지'를 선택하면 둘 다 없는 채널은 하단 표시줄을 완전히 숨깁니다.</string>
-    <string name="channelDeleteTopic">주제 삭제</string>
-    <string name="channelMarkAllReadFailed">읽음으로 표시하지 못했습니다</string>
-    <string name="channelPanelDirect">다이렉트 메시지</string>
     <string name="channelPanelDiscussion">토론</string>
-    <string name="channelPostForwards">{value1}회 전달</string>
+    <string name="channelPanelDirect">다이렉트 메시지</string>
     <string name="channelPostStats">채널 게시물에 조회수와 전달 수 표시</string>
     <string name="channelPostViews">{value1}회 조회</string>
-    <string name="channelBottomBarActions">토론 및 다이렉트 메시지</string>
     <string name="mithkaxTopicTabsDone">완료</string>
     <string name="mithkaxTopicTabsReorder">탭 순서 변경</string>
     <string name="mithkaxTopicTabsMoveToBottom">탭 표시줄을 아래로 이동</string>
@@ -4242,4 +4241,24 @@
     <string name="autoDownloadChatChannels">채널</string>
     <string name="settingsResetDatabaseDone">데이터베이스를 초기화했습니다</string>
     <string name="settingsResetDatabaseFailed">일부 계정은 초기화하지 못했으며 해당 데이터베이스는 그대로 남아 있습니다.</string>
+    <string name="mithkaxPushServiceBatterySection">배터리 최적화</string>
+    <string name="mithkaxPushServiceBatteryNote">이 예외가 없으면 화면이 꺼지는 순간 Doze와 제조사 절전 기능이 연결을 끊습니다.</string>
+    <string name="mithkaxPushServiceErrorDetail">오류 세부 정보</string>
+    <string name="mithkaxPushServiceErrorCopied">복사됨</string>
+    <string name="mithkaxPushServiceBattery">배터리 최적화</string>
+    <string name="mithkaxPushServiceBatteryExempt">제한 없음</string>
+    <string name="mithkaxPushServiceBatteryRestricted">제한됨</string>
+    <string name="archiveSettingsTitle">보관 설정</string>
+    <string name="archiveSettingsOpen">보관 설정</string>
+    <string name="archiveSettingsUnmutedChats">음소거되지 않은 채팅</string>
+    <string name="archiveSettingsUnmutedChatsAlways">항상 보관함에 유지</string>
+    <string name="archiveSettingsUnmutedChatsInfo">음소거되지 않은 채팅에 새 메시지가 와도 보관함에 유지합니다.</string>
+    <string name="archiveSettingsFolderChats">폴더의 채팅</string>
+    <string name="archiveSettingsFolderChatsAlways">항상 보관함에 유지</string>
+    <string name="archiveSettingsFolderChatsInfo">폴더의 채팅이 음소거되지 않았고 새 메시지가 와도 보관함에 유지합니다.</string>
+    <string name="archiveSettingsUnknownChats">알 수 없는 사용자의 새 채팅</string>
+    <string name="archiveSettingsUnknownChatsAlways">자동으로 보관</string>
+    <string name="archiveSettingsUnknownChatsInfo">연락처가 아닌 사용자의 새 채팅, 그룹, 채널을 자동으로 보관하고 음소거합니다.</string>
+    <string name="archiveSettingsSaveFailed">설정을 저장하지 못했습니다. 다시 시도하세요.</string>
+    <string name="archiveSettingsLoadFailed">보관 설정을 불러오지 못했습니다.</string>
 </resources>

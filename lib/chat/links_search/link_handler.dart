@@ -24,7 +24,7 @@ import '../../moments/story_authoring_view.dart';
 import '../../moments/story_viewer_view.dart';
 import '../../profile/profile_view.dart';
 import '../../profile/qr_code_view.dart';
-import '../../settings/appearance_view.dart';
+import '../../settings/appearance/appearance_view.dart';
 import '../../settings/business/business_settings_view.dart';
 import '../../settings/chat_folder_management_view.dart';
 import '../../settings/downloads_storage/auto_download_settings_view.dart';
