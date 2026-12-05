@@ -70,6 +70,7 @@ class DesktopNavigationRail extends StatefulWidget {
     this.themeToggleLabel = 'Toggle day or night mode',
     this.darkMode = false,
     this.onToggleThemeMode,
+    this.onLongPressThemeMode,
     this.proxyButton,
     this.ghostModeLabel,
     this.ghostModeActive = false,
@@ -100,6 +101,9 @@ class DesktopNavigationRail extends StatefulWidget {
   final String themeToggleLabel;
   final bool darkMode;
   final VoidCallback? onToggleThemeMode;
+
+  /// Long press: a session-only day/night flip while 跟随系统 is selected.
+  final VoidCallback? onLongPressThemeMode;
 
   /// The 代理 shortcut (the drawer sidebar's ProfileProxyButton, re-hosted
   /// for the rail). Caller owns the widget so the compile-time gate and the
@@ -303,6 +307,7 @@ class _DesktopNavigationRailState extends State<DesktopNavigationRail> {
                       label: widget.themeToggleLabel,
                       darkMode: widget.darkMode,
                       onTap: widget.onToggleThemeMode!,
+                      onLongPress: widget.onLongPressThemeMode,
                     ),
                   // 代理 and ghost-mode shortcuts sit right after the
                   // theme toggle, mirroring the drawer sidebar's bottom-bar
@@ -429,11 +434,13 @@ class _DesktopThemeToggleButton extends StatelessWidget {
     required this.label,
     required this.darkMode,
     required this.onTap,
+    this.onLongPress,
   });
 
   final String label;
   final bool darkMode;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -447,6 +454,7 @@ class _DesktopThemeToggleButton extends StatelessWidget {
         child: AppInteractiveSurface(
           semanticLabel: label,
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(AppRadius.control),
           child: SizedBox(
             width: 38,

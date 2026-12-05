@@ -492,6 +492,11 @@ class ForumTopicIndex extends ChangeNotifier {
     switch (object.type) {
       case 'updateNewMessage':
         _observeNewMessage(slot, object.obj('message'));
+      case 'updateMessageSendSucceeded':
+        // A settled send is a new newest message too. TDLib may deliver the
+        // positive id only through this update, so the topic's cached anchor,
+        // preview ordering and persistence have to follow it.
+        _observeNewMessage(slot, object.obj('message'));
       case 'updateForumTopic':
         _observeForumTopic(
           slot,
@@ -547,6 +552,7 @@ class ForumTopicIndex extends ChangeNotifier {
     // is what [topicsFor] orders by.
     final orderChanged = next.lastMessageId > previous.lastMessageId;
     topics[topicId] = next;
+    _persistFromMemory(slot, chatId);
     if (displayChanged || orderChanged) notifyListeners();
   }
 
@@ -586,6 +592,7 @@ class ForumTopicIndex extends ChangeNotifier {
     // over-counts.
     final displayChanged = next != previous;
     topics[topicId] = next;
+    _persistFromMemory(slot, chatId);
     if (displayChanged) notifyListeners();
   }
 
@@ -669,6 +676,7 @@ class ForumTopicIndex extends ChangeNotifier {
     // keeps a later stale page from regressing the read position.
     final displayChanged = next != previous;
     topics[topicId] = next;
+    _persistFromMemory(slot, chatId);
     if (displayChanged) notifyListeners();
   }
 
@@ -709,6 +717,7 @@ class ForumTopicIndex extends ChangeNotifier {
     }
     if (entry.unreadCount == restoreCount) return true;
     topics![topicId] = entry.copyWith(unreadCount: _nonNegative(restoreCount));
+    _persistFromMemory(slot, chatId);
     notifyListeners();
     return true;
   }
@@ -728,7 +737,10 @@ class ForumTopicIndex extends ChangeNotifier {
       );
       changed = true;
     }
-    if (changed) notifyListeners();
+    if (changed) {
+      _persistFromMemory(slot, chatId);
+      notifyListeners();
+    }
     return changed;
   }
 

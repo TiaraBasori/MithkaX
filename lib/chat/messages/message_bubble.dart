@@ -5777,6 +5777,19 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     TextOverflow? overflow,
   }) {
     final effectiveFontSize = _chatFontSize(fontSize);
+    final customEmojiCount = (entities ?? message.textEntities)
+        .where(
+          (e) =>
+              !e.isBlockQuote &&
+              e.isCustomEmoji &&
+              e.customEmojiId != null &&
+              e.offset < end &&
+              e.end > start,
+        )
+        .length;
+    // One or two emoji are cheaper with their own small boundary; a line full
+    // of them is cheaper as one paragraph-sized layer.
+    final batchEmojiRepaints = customEmojiCount > 4;
     final children = _entitySpans(
       text,
       start,
@@ -5786,18 +5799,12 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       entities ?? message.textEntities,
       effectiveFontSize,
       outgoing,
+      batchEmojiRepaints: batchEmojiRepaints,
     );
     if (appendMeta) {
       children.add(_metaSpan(outgoing));
     }
-    final hasCustomEmoji = (entities ?? message.textEntities).any(
-      (e) =>
-          !e.isBlockQuote &&
-          e.isCustomEmoji &&
-          e.customEmojiId != null &&
-          e.offset < end &&
-          e.end > start,
-    );
+    final hasCustomEmoji = customEmojiCount > 0;
     // Apply leading to body-sized message runs, including quotes/captions,
     // never to an ancestor subtree. Code WidgetSpans resolve their own ambient
     // style; pre blocks and smaller UI retain their existing line metrics.
@@ -5825,23 +5832,30 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             ? TextOverflow.ellipsis
             : TextOverflow.fade);
     return Builder(
-      builder: (context) => RichText(
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: maxLines,
-        overflow: effectiveOverflow,
-        textHeightBehavior: hasCustomEmoji
-            ? const TextHeightBehavior(
-                applyHeightToFirstAscent: false,
-                applyHeightToLastDescent: false,
-                leadingDistribution: TextLeadingDistribution.even,
-              )
-            : null,
-        text: TextSpan(style: style, children: children),
-        selectionRegistrar: SelectionContainer.maybeOf(context),
-        selectionColor:
-            Theme.of(context).textSelectionTheme.selectionColor ??
-            AppTheme.brand.withValues(alpha: 0.28),
-      ),
+      builder: (context) {
+        final rich = RichText(
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: maxLines,
+          overflow: effectiveOverflow,
+          textHeightBehavior: hasCustomEmoji
+              ? const TextHeightBehavior(
+                  applyHeightToFirstAscent: false,
+                  applyHeightToLastDescent: false,
+                  leadingDistribution: TextLeadingDistribution.even,
+                )
+              : null,
+          text: TextSpan(style: style, children: children),
+          selectionRegistrar: SelectionContainer.maybeOf(context),
+          selectionColor:
+              Theme.of(context).textSelectionTheme.selectionColor ??
+              AppTheme.brand.withValues(alpha: 0.28),
+        );
+        // The glyphs inside this paragraph share one animation clock and one
+        // repaint pass. Giving each glyph its own boundary made a message with
+        // a wall of custom emoji upload one texture per glyph per frame; one
+        // boundary around the paragraph keeps that to a single layer.
+        return batchEmojiRepaints ? RepaintBoundary(child: rich) : rich;
+      },
     );
   }
 

@@ -139,22 +139,29 @@ class RenderMessageBandFlow extends RenderBox
         ? maxWidth
         : math.max(marksSize.width, 0.0);
     final marksFit = marksSize.width <= available + 0.01;
-    final firstLineRoom = marksFit
+    final firstLineRoom = marksBox == null
+        ? available
+        : marksFit
         ? math.max(0.0, available - marksSize.width - gap)
         : 0.0;
 
-    // Assign each pill to a line. Line 0 shares the marks' line and its
-    // capacity is whatever the marks leave on it.
+    // The pills share the marks' line only when the WHOLE set fits beside
+    // them. A partial fit — one pill beside the clock and the rest below —
+    // reads as a misalignment, so a set that does not fit stays together on a
+    // row of its own and leaves the marks' line to the marks.
+    final setWidth =
+        chipSizes.fold<double>(0, (sum, chip) => sum + chip.width) +
+        gap * math.max(0, chipSizes.length - 1);
+    final shareMarksLine =
+        firstLineRoom > 0 && setWidth <= firstLineRoom + 0.01;
+
+    // Assign each pill to a line. Line 0 is the marks' line and its capacity
+    // is whatever the marks leave on it.
     final lineOf = <int>[];
-    var line = firstLineRoom > 0 ? 0 : 1;
+    var line = shareMarksLine ? 0 : 1;
     var cursor = 0.0;
     for (final chip in chipSizes) {
-      if (line == 0 && chip.width > firstLineRoom + 0.01) {
-        // Wider than what the marks leave on their line: it starts the next
-        // one instead of running under them.
-        line = 1;
-        cursor = 0;
-      } else if (cursor > 0 &&
+      if (cursor > 0 &&
           cursor + chip.width >
               _capacity(line, firstLineRoom, available) + 0.01) {
         line += 1;

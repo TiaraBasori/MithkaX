@@ -272,34 +272,11 @@ class ImageMediaAlbumBubble extends StatelessWidget {
             math.min(chatWidth * 0.75, telegramDesktopMediaPreviewMaxSide),
           ),
         );
-        final reactionOwner = selectMediaAlbumInteractionOwner(messages);
-        final media = reactionOwner.reactions.isEmpty
-            ? gallery
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: outgoing
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
-                children: [
-                  gallery,
-                  const SizedBox(height: 4),
-                  MessageReactionChips(
-                    message: reactionOwner,
-                    outgoing: outgoing,
-                    onToggle: onToggleReaction == null
-                        ? null
-                        : (reaction) =>
-                              onToggleReaction!(reactionOwner, reaction),
-                    onShowUsers: onShowReactionUsers,
-                    canSeeReactorList: reactionOwner.reactionsCanSeeList,
-                    meId: meId,
-                    meName: meName.l10n(context),
-                    mePhoto: mePhoto,
-                    peerTitle: peerTitle,
-                    peerPhoto: peerPhoto,
-                  ),
-                ],
-              );
+        // The reactions ride the band below the card, where the clock and the
+        // counters are: one mechanism for every message (see
+        // `RenderMessageBandFlow`), so a reaction set that fits shares the
+        // clock's row and one that does not takes the row under it.
+        final media = gallery;
         // The album follows the bubble's rules: the clock shares the sender's
         // line when there is one, and otherwise hangs under the card at its
         // own edge. It is armed by the always-show setting or by hover —
@@ -837,18 +814,28 @@ class ImageMediaAlbumBubble extends StatelessWidget {
               : () => onOpenComments?.call(interactionOwner),
         ),
     ];
-    if (bandChips.isEmpty) return card;
-    // The band hangs 2px under the card — the air a bare artwork's clock gets —
-    // and lays its marks out itself: natural size, closing on the picture's
-    // right edge, or starting at its left edge when the card is narrower than
-    // them. Nothing is scaled down to fit.
-    return BubbleBandLayout(
-      air: _albumBandAir,
-      alignEnd: outgoing,
-      children: [
-        card,
-        MessageBandFlow(
-          marks: Row(
+    final hasReactions = interactionOwner.reactions.isNotEmpty;
+    if (bandChips.isEmpty && !hasReactions) return card;
+    Widget buildReactions({
+      Widget Function(BuildContext context, List<Widget> chips)? chipsBuilder,
+    }) => MessageReactionChips(
+      message: interactionOwner,
+      outgoing: outgoing,
+      onToggle: onToggleReaction == null
+          ? null
+          : (reaction) => onToggleReaction!(interactionOwner, reaction),
+      onShowUsers: onShowReactionUsers,
+      canSeeReactorList: interactionOwner.reactionsCanSeeList,
+      meId: meId,
+      meName: meName.l10n(context),
+      mePhoto: mePhoto,
+      peerTitle: peerTitle,
+      peerPhoto: peerPhoto,
+      chipsBuilder: chipsBuilder,
+    );
+    final marksRow = bandChips.isEmpty
+        ? null
+        : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < bandChips.length; i++) ...[
@@ -856,9 +843,26 @@ class ImageMediaAlbumBubble extends StatelessWidget {
                 bandChips[i],
               ],
             ],
-          ),
-        ),
-      ],
+          );
+    final Widget band;
+    if (marksRow == null) {
+      band = buildReactions();
+    } else if (!hasReactions) {
+      band = MessageBandFlow(marks: marksRow);
+    } else {
+      band = buildReactions(
+        chipsBuilder: (context, chips) =>
+            MessageBandFlow(marks: marksRow, chips: chips),
+      );
+    }
+    // The band hangs 2px under the card — the air a bare artwork's clock gets —
+    // and lays its marks out itself: natural size, closing on the picture's
+    // right edge, or starting at its left edge when the card is narrower than
+    // them. Nothing is scaled down to fit.
+    return BubbleBandLayout(
+      air: _albumBandAir,
+      alignEnd: outgoing,
+      children: [card, band],
     );
   }
 

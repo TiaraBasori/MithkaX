@@ -47,7 +47,6 @@ import '../components/toast.dart';
 import '../components/ui_components.dart';
 import '../contacts/add_people_view.dart';
 import '../contacts/create_group_view.dart';
-import '../platform/adaptive_platform.dart' show isTouchTargetPlatform;
 import '../profile/emoji_status_picker.dart';
 import '../security/local_app_lock_controller.dart';
 import '../settings/chat_folder_management_view.dart';
@@ -66,6 +65,7 @@ import 'chat_delete_policy.dart';
 import 'chat_folder_tab_menu.dart';
 import 'chat_folder_tag_controller.dart';
 import 'chat_list_preview.dart';
+import 'chat_list_search_pill.dart';
 import 'chat_list_view_model.dart';
 import 'chat_removal_actions.dart';
 import 'chat_row_metrics.dart';
@@ -108,8 +108,7 @@ class ChatListView extends StatefulWidget {
 
 class _ChatListViewState extends State<ChatListView>
     with TickerProviderStateMixin {
-  static const _searchPillExtent =
-      AppSpacing.md + AppMetric.searchHeight + AppSpacing.sm;
+  static const _searchPillExtent = ChatListSearchMetrics.pillExtent;
 
   final ChatListViewModel _model = ChatListViewModel(
     selectFirstFilterOnLoad: true,
@@ -214,20 +213,11 @@ class _ChatListViewState extends State<ChatListView>
   OverlayEntry? _desktopChatMenuEntry;
   OverlayEntry? _desktopPlusMenuEntry;
 
-  // Multi-select edit mode (the reference client's dialog action mode): a long press on
-  // a row's body enters selection instead of opening the peek; a long press on
-  // the avatar still peeks. Rows toggle membership, and the header becomes a
-  // command bar over the selected set.
+  // Tapping or holding a row's trailing metadata starts multi-select. Rows
+  // toggle membership, and the header becomes a command bar over the selected
+  // set.
   final Set<int> _selectedChatIds = {};
   bool _selectionMode = false;
-
-  /// The chat whose long press opened edit mode. Its row is drag-enabled
-  /// from that same gesture, before the mode flag rebuilds the list.
-  int? _pendingSelectionModeChatId;
-
-  /// True while the gesture that opened edit mode is still down — the reference client's
-  /// allowMoving: lifting it must neither toggle membership nor drag.
-  bool _selectionEntryGestureDown = false;
 
   /// Edit-mode pinned drag: the dragged chat and the net slots it has
   /// crossed, shown as row shifts until the drop commits one reorder.
@@ -2126,34 +2116,36 @@ class _ChatListViewState extends State<ChatListView>
 
   Widget _chatFolderRail() => AnimatedBuilder(
     animation: _folderDrag,
-    builder: (context, _) => ChatFolderRail(
-      filters: _model.filters,
-      showUnreadBadges: context.watch<ThemeController>().showFolderUnreadBadges,
-      badgeOverflowMode: context
-          .watch<ThemeController>()
-          .unreadBadgeOverflowMode,
-      selectedFolderId: _model.selectedFilter.folderId,
-      highlights: {
-        for (final filter in _model.filters)
-          filter.folderId: _folderTabHighlight(
-            selected: filter.folderId == _model.selectedFilter.folderId,
-            peeked: filter.folderId == _folderPeek?.folderId,
-          ),
-      },
-      onSelect: _selectFilter,
-      onMenu: (filter) => unawaited(
-        _showFolderMenu(
-          filter,
-          _folderTabRect(
-            (_foldersInSideRail
-                    ? _sideFolderKeys
-                    : _folderTabKeys)[filter.folderId] ??
-                GlobalKey(),
+    builder: (context, _) {
+      final theme = context.watch<ThemeController>();
+      return ChatFolderRail(
+        filters: _model.filters,
+        showUnreadBadges: theme.showFolderUnreadBadges,
+        badgeOverflowMode: theme.unreadBadgeOverflowMode,
+        roundUnreadCounts: theme.roundUnreadCounts,
+        selectedFolderId: _model.selectedFilter.folderId,
+        highlights: {
+          for (final filter in _model.filters)
+            filter.folderId: _folderTabHighlight(
+              selected: filter.folderId == _model.selectedFilter.folderId,
+              peeked: filter.folderId == _folderPeek?.folderId,
+            ),
+        },
+        onSelect: _selectFilter,
+        onMenu: (filter) => unawaited(
+          _showFolderMenu(
+            filter,
+            _folderTabRect(
+              (_foldersInSideRail
+                      ? _sideFolderKeys
+                      : _folderTabKeys)[filter.folderId] ??
+                  GlobalKey(),
+            ),
           ),
         ),
-      ),
-      keyForFolder: (id) => _sideFolderKeys.putIfAbsent(id, GlobalKey.new),
-    ),
+        keyForFolder: (id) => _sideFolderKeys.putIfAbsent(id, GlobalKey.new),
+      );
+    },
   );
 
   /// The edit-mode header (exteraless's dialog action mode bar): close button,
@@ -2298,7 +2290,7 @@ class _ChatListViewState extends State<ChatListView>
     final c = context.colors;
     final theme = context.watch<ThemeController>();
     final showBadges = theme.showFolderUnreadBadges;
-    final badgeOverflow = theme.unreadBadgeOverflowMode;
+    final formatBadge = theme.formatUnreadCount;
     final selectedFolderId = _model.selectedFilter.folderId;
     // The strip scrolls horizontally, so its height is fixed; grow it with the
     // label that sits above the selection indicator.
@@ -2333,7 +2325,7 @@ class _ChatListViewState extends State<ChatListView>
                 tabHeight: tabHeight,
                 selectedFolderId: selectedFolderId,
                 showBadges: showBadges,
-                badgeOverflow: badgeOverflow,
+                formatBadge: formatBadge,
                 c: c,
               ),
             ],
@@ -2348,7 +2340,7 @@ class _ChatListViewState extends State<ChatListView>
     required double tabHeight,
     required int? selectedFolderId,
     required bool showBadges,
-    required UnreadBadgeOverflowMode badgeOverflow,
+    required String Function(int count) formatBadge,
     required AppColors c,
   }) {
     final selected = filter.folderId == selectedFolderId;
@@ -2405,7 +2397,7 @@ class _ChatListViewState extends State<ChatListView>
                         filter.unreadChatCount > 0) ...[
                       const SizedBox(width: 5),
                       FolderUnreadBadge(
-                        label: badgeOverflow.format(filter.unreadChatCount),
+                        label: formatBadge(filter.unreadChatCount),
                         accent: filter.hasUnmutedUnread,
                       ),
                     ],
@@ -2430,127 +2422,22 @@ class _ChatListViewState extends State<ChatListView>
 
   // MARK: - Search
 
-  // Measure the same inherited font, locale and OS scaler as the visible
-  // placeholder. The default remains 33pt; accessibility and tall custom fonts
-  // grow the visual and its scroll allocation together instead of clipping.
-  double _touchSearchVisualHeight() {
-    final style = AppTextStyle.forSystemBoldTextMeasurement(
-      DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 16)),
-      boldText: MediaQuery.boldTextOf(context),
-    );
-    final painter = TextPainter(
-      text: TextSpan(
-        text: AppStringKeys.topicChatSearch.l10n(context),
-        style: style,
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-      maxLines: 1,
-    )..layout();
-    final height = math.max(AppMetric.chatSearchHeight(), painter.height + 8);
-    painter.dispose();
-    return height;
-  }
-
-  double _searchSlotExtent() =>
-      isTouchTargetPlatform() && !widget.desktopSidebar
-      ? math.max(_searchPillExtent, _touchSearchVisualHeight() + 17)
-      : _searchPillExtent;
+  // The pill's geometry lives with the pill: the archive draws the same one,
+  // so measuring here would let the two screens drift.
+  double _searchSlotExtent() => ChatListSearchMetrics.slotExtent(
+    context,
+    desktopSidebar: widget.desktopSidebar,
+  );
 
   Widget _searchPill() {
-    final c = context.colors;
-    if (isTouchTargetPlatform() && !widget.desktopSidebar) {
-      return Container(
-        key: const ValueKey('chat-list-inline-search'),
-        color: c.listHeaderTint,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: GestureDetector(
-          key: const ValueKey('chat-list-search-hit'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const SearchView())),
-          child: SizedBox(
-            height: _searchSlotExtent(),
-            child: Center(
-              child: Container(
-                key: const ValueKey('chat-list-search-visual'),
-                height: _touchSearchVisualHeight(),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: c.searchFill,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AppIcon(
-                      HeroAppIcons.magnifyingGlass,
-                      size: AppMetric.chatSearchIcon(),
-                      color: c.textTertiary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        AppStringKeys.topicChatSearch.l10n(context),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 16, color: c.textTertiary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    final search = GestureDetector(
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const SearchView())),
-      child: Container(
-        height: AppMetric.searchHeight,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: c.searchFill,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AppIcon(
-              HeroAppIcons.magnifyingGlass,
-              size: AppMetric.searchIcon,
-              color: c.textTertiary,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              AppStringKeys.topicChatSearch.l10n(context),
-              style: TextStyle(
-                fontSize: isTouchTargetPlatform() ? 16 : AppTextSize.callout,
-                color: c.textTertiary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
     if (!widget.desktopSidebar) {
-      return Container(
-        key: const ValueKey('chat-list-inline-search'),
-        color: c.listHeaderTint,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          AppSpacing.sm,
-        ),
-        child: search,
+      return ChatListSearchPill(
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const SearchView())),
       );
     }
+    final c = context.colors;
     final theme = context.watch<ThemeController>();
     final showFolder =
         theme.chatFolderDisplayMode == ChatFolderDisplayMode.menu &&
@@ -3143,8 +3030,7 @@ class _ChatListViewState extends State<ChatListView>
           ? null
           : () {
               if (_selectionMode) {
-                // Pinned rows in edit mode: drag-only gesture (no toggle on
-                // lift) — mirrors _handleRowLongPress and the reference client.
+                // Pinned rows in edit mode reserve long press for drag.
                 if (!_model.isPinnedInSelectedList(chat)) {
                   _toggleSelected(chat);
                 }
@@ -3152,22 +3038,11 @@ class _ChatListViewState extends State<ChatListView>
                 _showChatPreview(chat);
               }
             },
-      onLongPressAt: desktopContextMenu
-          ? null
-          : (localPosition) => _handleRowLongPress(chat, localPosition),
-      dragReorderEnabled:
-          (_selectionMode || _pendingSelectionModeChatId == chat.id) &&
-          pinnedInList &&
-          !desktopContextMenu,
-      suppressEndLongPress:
-          _selectionEntryGestureDown && _pendingSelectionModeChatId == chat.id,
+      dragReorderEnabled: _selectionMode && pinnedInList && !desktopContextMenu,
       onDragReorderStart: _handleDragProxyStart(chat),
       onDragReorderMove: _handleDragProxyMove,
       onDragReorderSlot: (slots) => _handleDragReorderSlot(chat, slots),
-      onDragReorderEnd: () {
-        _selectionEntryGestureEnded();
-        _commitPinnedOrder(chatId: chat.id);
-      },
+      onDragReorderEnd: () => _commitPinnedOrder(chatId: chat.id),
       contentVisible: _dragProxyChatId != chat.id,
       onSecondaryTapDown: desktopContextMenu
           ? (details) => _showDesktopChatMenu(chat, details.globalPosition)
@@ -3186,6 +3061,18 @@ class _ChatListViewState extends State<ChatListView>
           chat: chat,
           selected: selected,
           pinned: _model.isPinnedInSelectedList(chat),
+          onSelectFromTrailing:
+              desktopContextMenu ||
+                  _selectionMode ||
+                  _folderDragActive ||
+                  _openSwipeChat == chat.id
+              ? null
+              : (rowContext) {
+                  if (_folderDragActive) return;
+                  rowContext
+                      .findAncestorStateOfType<_ChatSwipeRowState>()
+                      ?._handleTap(() => _beginSelectionMode(chat));
+                },
           onClearUnread: () => _model.markRead(chat),
           avatarBadge: _communityBadge(
             chat,
@@ -3384,33 +3271,6 @@ class _ChatListViewState extends State<ChatListView>
         .toList();
   }
 
-  /// the reference client's hit split: a long press inside the avatar column peeks the
-  /// conversation; anywhere else on the row enters the multi-select edit mode.
-  ///
-  /// The avatar column spans the leading inset plus the avatar (49pt on
-  /// phones) and one row gap, matching the cell's own isPointInsideAvatar.
-  void _handleRowLongPress(ChatSummary chat, Offset localPosition) {
-    if (_selectionMode) {
-      // In edit mode a pinned row's long-press belongs to the drag alone:
-      // the reference client's onItemLongClick returns early (no toggle) when the
-      // action mode is showing AND the dialog is pinned — the gesture can
-      // only reorder, so lifting it without crossing rows changes nothing.
-      if (!_model.isPinnedInSelectedList(chat)) {
-        _toggleSelected(chat);
-      }
-      return;
-    }
-    final avatarHitExtent =
-        AppMetric.chatRowHorizontalInset() +
-        AppMetric.chatListAvatarSize() +
-        AppSpacing.lg;
-    if (localPosition.dx <= avatarHitExtent) {
-      _showChatPreview(chat);
-    } else {
-      _beginSelectionMode(chat);
-    }
-  }
-
   void _dismissDesktopChatMenu() {
     final entry = _desktopChatMenuEntry;
     _desktopChatMenuEntry = null;
@@ -3560,37 +3420,20 @@ class _ChatListViewState extends State<ChatListView>
 
   // MARK: - Multi-select edit mode
 
-  /// Long-press on a row's body: enter edit mode with that chat selected.
+  /// Enter edit mode with the chat whose trailing metadata was tapped.
   void _beginSelectionMode(ChatSummary chat) {
-    if (_openSwipeChat != null) setState(() => _openSwipeChat = null);
-    // A list long-press is a KEYBOARD_TAP, the same tick the pull-down archive
-    // reveal fires. LONG_PRESS thumped noticeably harder than the archive and
-    // read as a misfire; list actions stay on the light tick.
     unawaited(AppHaptics.tap());
     setState(() {
+      _openSwipeChat = null;
       _selectionMode = true;
-      _pendingSelectionModeChatId = chat.id;
-      _selectionEntryGestureDown = true;
       _selectedChatIds
         ..clear()
         ..add(chat.id);
     });
   }
 
-  /// The gesture that opened edit mode has fully ended — later presses may
-  /// toggle membership or drag (allowMoving becomes true on ACTION_UP).
-  void _selectionEntryGestureEnded() {
-    if (!_selectionEntryGestureDown) return;
-    _selectionEntryGestureDown = false;
-    // The row keeps rendering with the flag on for the rest of this gesture;
-    // clear it now that the finger is up so the next press starts fresh.
-    if (mounted) setState(() {});
-  }
-
   void _exitSelectionMode() {
     if (!_selectionMode) return;
-    _pendingSelectionModeChatId = null;
-    _selectionEntryGestureDown = false;
     setState(() {
       _selectionMode = false;
       _selectedChatIds.clear();

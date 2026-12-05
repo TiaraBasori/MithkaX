@@ -700,13 +700,8 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
     unawaited(DesktopChatWindowService.instance.notifyPresentationChanged());
   }
 
-  bool get _resolvedDesktopDark => switch (_theme.mode) {
-    AppearanceMode.light => false,
-    AppearanceMode.dark => true,
-    AppearanceMode.system =>
-      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-          Brightness.dark,
-  };
+  bool get _resolvedDesktopDark =>
+      _theme.effectiveBrightness == Brightness.dark;
 
   Future<void> _reloadDesktopSettings() async {
     if (_desktopSettingsReloading) {
@@ -836,6 +831,9 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() {
     super.didChangePlatformBrightness();
+    // A long-press day/night flip is only valid until the system moves: the
+    // user chose 跟随系统, so the system wins the moment it changes.
+    _theme.handlePlatformBrightnessChanged();
     if (_theme.mode != AppearanceMode.system) return;
     unawaited(
       DesktopImagePreviewWindowService.instance.broadcastBrightness(

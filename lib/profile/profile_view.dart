@@ -831,6 +831,12 @@ class _ProfileViewState extends State<ProfileView> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => theme.toggleDayNight(Theme.of(context).brightness),
+                // While 跟随系统 is selected, a long press flips day/night for
+                // this run only: it is never persisted and the next system
+                // brightness change puts the app back on the system setting.
+                onLongPress: () => theme.toggleDayNightTemporarily(
+                  Theme.of(context).brightness,
+                ),
                 child: _barItem(
                   isDark ? HeroAppIcons.sun : HeroAppIcons.moon,
                   isDark

@@ -355,6 +355,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
     double fontSize,
     bool outgoing, {
     bool textOnly = false,
+    bool batchEmojiRepaints = false,
   }) {
     final entities =
         sourceEntities
@@ -390,6 +391,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
           fontSize,
           outgoing,
           textOnly: textOnly,
+          batchEmojiRepaints: batchEmojiRepaints,
         ),
       );
       cursor = next;
@@ -412,6 +414,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
     double fontSize,
     bool outgoing, {
     bool textOnly = false,
+    bool batchEmojiRepaints = false,
   }) {
     final spoilerKey = active.spoilerKey;
     final spoilerHidden =
@@ -461,6 +464,10 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
             fallbackText: segment,
             size: math.max(20, (fontSize * 1.15).roundToDouble()),
             color: style.color ?? base,
+            // A wall of emoji paints into one paragraph layer; a lone glyph
+            // keeps its own small boundary so it cannot force a long text run
+            // to repaint with it.
+            isolateRepaints: !batchEmojiRepaints,
           ),
         ),
       ];

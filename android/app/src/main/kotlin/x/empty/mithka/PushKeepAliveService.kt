@@ -97,7 +97,11 @@ class PushKeepAliveService : Service() {
     /// reaching startForeground() is what the system punishes five seconds
     /// later.
     private fun goForeground(reason: String): Boolean {
-        val resident = PushServiceStore.resident(this)
+        // A fallback start is a silent safety net: it must stay invisible even
+        // when the user's resident-notification switch is on. Only a
+        // user-chosen in-app keep-alive may show the resident notification.
+        val resident = PushServiceStore.resident(this) &&
+            !PushServiceStore.keepAliveFallback(this)
         // Android never allows a foreground service without a notification.
         // The switch is about *seeing* it: when it is off the service enters
         // the foreground on a channel created at IMPORTANCE_NONE, which the

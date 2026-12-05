@@ -187,7 +187,9 @@ void main() {
 
     final loaded = await model.loadLatestHistory();
     expect(loaded, isTrue);
-    expect(requestedTypes, contains('getForumTopicHistory'));
+    // An offline transcript must not even issue the server-side topic search:
+    // TDLib queues it while the connection is down and it never answers.
+    expect(requestedTypes, isNot(contains('getForumTopicHistory')));
     expect(requestedTypes, contains('getChatHistory'));
     expect(
       model.messages.map((message) => message.id),

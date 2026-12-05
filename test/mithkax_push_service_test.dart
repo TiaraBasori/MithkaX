@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/notifications/push_device_registrar.dart';
+import 'package:mithka/notifications/push_fallback_policy.dart';
 import 'package:mithka/notifications/push_service_settings.dart';
 import 'package:mithka/notifications/unified_push_credentials.dart';
 import 'package:mithka/tdlib/td_bindings.dart';
@@ -251,6 +252,106 @@ void main() {
                 'deviceTokenFirebaseCloudMessaging',
       );
       expect(fcmRegistration['device_token']['encrypt'], isTrue);
+    },
+  );
+
+  Future<(List<bool>, PushDeviceRegistrar)> startFcmFailureHarness(
+    Directory supportDir,
+    SharedPreferences prefs,
+  ) async {
+    TdClient.shared.prepareForTesting(
+      prefs: prefs,
+      supportDir: supportDir.path,
+      bindings: _FakeBindings(),
+      queryOverride: (request, clientId) async => _answerFor(request),
+    );
+    final slot = TdClient.shared.addSlot();
+    TdClient.shared.setActive(slot);
+    PushServiceSettings.shared.initialize(prefs);
+    await PushServiceSettings.shared.setKind(PushServiceKind.fcm);
+    PushServiceStatus.shared.update(
+      clearError: true,
+      clearEndpoint: true,
+      registered: false,
+      keepAlive: false,
+    );
+    final registrar = PushDeviceRegistrar.shared;
+    registrar.debugPlatformName = () => 'android';
+    final keepAlive = <bool>[];
+    registrar.debugNativeCall = (method, [arguments]) async {
+      if (method == 'setKeepAlive') {
+        keepAlive.add(arguments?['enabled'] as bool? ?? false);
+      }
+      return null;
+    };
+    registrar.debugFCMBootstrap = () async => null;
+    addTearDown(() async {
+      await registrar.stop();
+      registrar.debugFCMBootstrap = null;
+      registrar.debugNativeCall = null;
+    });
+    return (keepAlive, registrar);
+  }
+
+  test(
+    'one FCM failure keeps the transport instead of the keep-alive',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final supportDir = Directory.systemTemp.createTempSync(
+        'mithka_fcm_grace',
+      );
+      addTearDown(() {
+        if (supportDir.existsSync()) supportDir.deleteSync(recursive: true);
+      });
+
+      final (keepAlive, registrar) = await startFcmFailureHarness(
+        supportDir,
+        prefs,
+      );
+      registrar.fallbackPolicy = PushFallbackPolicy();
+      await registrar.start();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(
+        keepAlive,
+        isNot(contains(true)),
+        reason: 'a single failed attempt is a transient network state',
+      );
+      expect(PushServiceStatus.shared.keepAlive, isFalse);
+      expect(
+        PushServiceStatus.shared.error,
+        isNull,
+        reason: 'the transport is still retrying, not unavailable',
+      );
+    },
+  );
+
+  test(
+    'a failure streak longer than the grace period engages the fallback',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final supportDir = Directory.systemTemp.createTempSync(
+        'mithka_fcm_streak',
+      );
+      addTearDown(() {
+        if (supportDir.existsSync()) supportDir.deleteSync(recursive: true);
+      });
+
+      final (keepAlive, registrar) = await startFcmFailureHarness(
+        supportDir,
+        prefs,
+      );
+      registrar.fallbackPolicy = PushFallbackPolicy(
+        failureThreshold: 1,
+        gracePeriod: Duration.zero,
+      );
+      await registrar.start();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(keepAlive, contains(true));
+      expect(PushServiceStatus.shared.error, 'fcm_unavailable');
     },
   );
 

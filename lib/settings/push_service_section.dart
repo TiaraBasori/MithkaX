@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import '../components/app_icons.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
+import '../notifications/auto_start_permission.dart';
 import '../notifications/battery_optimization.dart';
 import '../notifications/push_device_registrar.dart';
 import '../notifications/push_service_settings.dart';
@@ -31,16 +32,10 @@ class PushServiceSection extends StatefulWidget {
 
 class _PushServiceSectionState extends State<PushServiceSection>
     with WidgetsBindingObserver {
-  static const _kindOrder = [
-    PushServiceKind.inApp,
-    PushServiceKind.fcm,
-    PushServiceKind.microG,
-    PushServiceKind.unifiedPush,
-  ];
-
   final PushServiceSettings _settings = PushServiceSettings.shared;
   final PushServiceStatus _status = PushServiceStatus.shared;
   final BatteryOptimizationStatus _battery = BatteryOptimizationStatus.shared;
+  final AutoStartPermission _autoStart = AutoStartPermission.shared;
 
   @override
   void initState() {
@@ -49,8 +44,10 @@ class _PushServiceSectionState extends State<PushServiceSection>
     _settings.addListener(_changed);
     _status.addListener(_changed);
     _battery.addListener(_changed);
+    _autoStart.addListener(_changed);
     unawaited(_settings.ensureInitialized());
     unawaited(_battery.refresh());
+    unawaited(_autoStart.refresh());
   }
 
   @override
@@ -59,6 +56,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
     _settings.removeListener(_changed);
     _status.removeListener(_changed);
     _battery.removeListener(_changed);
+    _autoStart.removeListener(_changed);
     super.dispose();
   }
 
@@ -68,6 +66,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
     // resume, and the state read while the dialog was still open is stale.
     if (state == AppLifecycleState.resumed) {
       unawaited(_battery.refresh());
+      unawaited(_autoStart.refresh());
     }
   }
 
@@ -120,7 +119,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         child: SettingsCard(
           children: [
-            for (final kind in _kindOrder)
+            for (final kind in availablePushServiceKinds())
               SettingsRow(
                 key: ValueKey('mithkax-push-kind-${kind.name}'),
                 title: _label(kind),
@@ -260,6 +259,29 @@ class _PushServiceSectionState extends State<PushServiceSection>
             ],
           ),
           SettingsNote(text: AppStrings.t('mithkaxPushServiceBatteryNote')),
+        ],
+        // The vendor autostart switch: without it the system may refuse to
+        // restart the process (or its keep-alive service) after the task is
+        // swiped, and background notifications stop arriving.
+        if (_autoStart.shouldOffer) ...[
+          const SizedBox(height: AppSpacing.md),
+          SettingsSection(
+            titleKey: 'mithkaxAutoStartSection',
+            rows: [
+              SettingsRow(
+                key: const ValueKey('mithkax-push-auto-start'),
+                title: AppStrings.t('mithkaxAutoStartTitle'),
+                // Only a readable state can claim "not allowed"; on a ROM
+                // that cannot report it the row is just a pointer.
+                value: _autoStart.granted == false
+                    ? AppStrings.t('mithkaxAutoStartValue')
+                    : '',
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.flash),
+                onTap: () => unawaited(_autoStart.request()),
+              ),
+            ],
+          ),
+          SettingsNote(text: AppStrings.t('mithkaxAutoStartNote')),
         ],
       ],
     );

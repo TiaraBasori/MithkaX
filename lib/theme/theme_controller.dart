@@ -68,10 +68,38 @@ enum UnreadBadgeOverflowMode {
 
   IconData get icon => _icon.data;
 
-  String format(int count) => switch (this) {
-    UnreadBadgeOverflowMode.capped => count > 99 ? '99+' : '$count',
-    UnreadBadgeOverflowMode.exact => '$count',
-  };
+  /// Formats one unread count.
+  ///
+  /// [round] shortens four-digit counts and above (`4777` → `4.7K`) the way
+  /// the reference client's number rounding does. Below a thousand there is
+  /// nothing to shorten, so the cap/exact choice still applies.
+  String format(int count, {bool round = false}) {
+    if (round && count >= 1000) return formatShortCount(count);
+    return switch (this) {
+      UnreadBadgeOverflowMode.capped => count > 99 ? '99+' : '$count',
+      UnreadBadgeOverflowMode.exact => '$count',
+    };
+  }
+}
+
+/// Shortens a count: `4777` → `4.7K`, `1234567` → `1.2M`.
+///
+/// The fraction is the hundreds digit, truncated rather than rounded up, and
+/// dropped when it is zero (`1000` → `1K`). Mirrors the reference client's
+/// number rounding (`LocaleController.formatShortNumber`).
+String formatShortCount(int count) {
+  if (count < 1000) return '$count';
+  const units = ['K', 'M', 'B', 'T'];
+  var value = count;
+  var fraction = 0;
+  var unit = 0;
+  while (value >= 1000 && unit < units.length) {
+    fraction = (value % 1000) ~/ 100;
+    value ~/= 1000;
+    unit++;
+  }
+  final suffix = units[unit - 1];
+  return fraction == 0 ? '$value$suffix' : '$value.$fraction$suffix';
 }
 
 enum ArchivedChatsDisplayMode {
@@ -1231,6 +1259,9 @@ class ThemeController extends ChangeNotifier {
       (m) => m.name == _prefs.getString(_unreadBadgeOverflowModeKey),
       orElse: () => UnreadBadgeOverflowMode.capped,
     );
+    _roundUnreadCounts = _prefs.getBool(_roundUnreadCountsKey) ?? true;
+    _restoreLastFolderOnLaunch =
+        _prefs.getBool(restoreLastFolderOnLaunchKey) ?? false;
     _showFolderUnreadBadges =
         _prefs.getBool(_showFolderUnreadBadgesKey) ?? true;
     _hideAllChatsFolder = _prefs.getBool(_hideAllChatsFolderKey) ?? false;
@@ -1337,6 +1368,11 @@ class ThemeController extends ChangeNotifier {
   static const _archivedChatsDisplayModeKey = 'archivedChatsDisplayMode';
   static const _unreadBadgeModeKey = 'unreadBadgeMode';
   static const _unreadBadgeOverflowModeKey = 'unreadBadgeOverflowMode';
+  static const _roundUnreadCountsKey = 'roundUnreadCounts';
+
+  /// Shared with ChatListViewModel, which restores the last folder before the
+  /// settings page exists.
+  static const restoreLastFolderOnLaunchKey = 'restoreLastFolderOnLaunch';
   static const _showFolderUnreadBadgesKey = 'showFolderUnreadBadges';
   static const _hideAllChatsFolderKey = 'hideAllChatsFolder';
 
@@ -1450,12 +1486,33 @@ class ThemeController extends ChangeNotifier {
   late ArchivedChatsDisplayMode _archivedChatsDisplayMode;
   late UnreadBadgeMode _unreadBadgeMode;
   late UnreadBadgeOverflowMode _unreadBadgeOverflowMode;
+  late bool _roundUnreadCounts;
+  late bool _restoreLastFolderOnLaunch;
   late bool _showFolderUnreadBadges;
   late bool _hideAllChatsFolder;
 
+  /// A day/night flip the user asked for with a long press while the stored
+  /// mode is 跟随系统: it paints this run only and is dropped when the system
+  /// itself switches, so the app never stops following the system.
+  AppearanceMode? _temporaryMode;
+
   AppearanceMode get mode => _mode;
+
+  /// What is actually painted: [mode], unless a session-only flip is active.
+  AppearanceMode get effectiveMode =>
+      _mode == AppearanceMode.system && _temporaryMode != null
+      ? _temporaryMode!
+      : _mode;
+
+  Brightness get effectiveBrightness => switch (effectiveMode) {
+    AppearanceMode.light => Brightness.light,
+    AppearanceMode.dark => Brightness.dark,
+    AppearanceMode.system =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+  };
+
   bool get themingEnabled => _themingEnabled;
-  ThemeMode get themeMode => _mode.themeMode;
+  ThemeMode get themeMode => effectiveMode.themeMode;
   Color get brandColor => _brandColor;
   TelegramCloudTheme? get lightCloudTheme => _lightCloudTheme;
   TelegramCloudTheme? get darkCloudTheme => _darkCloudTheme;
@@ -1469,12 +1526,7 @@ class ThemeController extends ChangeNotifier {
       : brightness == Brightness.dark
       ? _darkCloudTheme
       : _lightCloudTheme;
-  TelegramCloudTheme? get cloudTheme => cloudThemeFor(switch (_mode) {
-    AppearanceMode.light => Brightness.light,
-    AppearanceMode.dark => Brightness.dark,
-    AppearanceMode.system =>
-      WidgetsBinding.instance.platformDispatcher.platformBrightness,
-  });
+  TelegramCloudTheme? get cloudTheme => cloudThemeFor(effectiveBrightness);
   bool usesCloudThemeForUi(Brightness brightness) =>
       cloudThemeFor(brightness) != null;
   bool get messageBubblesEnabled => _messageBubblesEnabled;
@@ -1710,6 +1762,7 @@ class ThemeController extends ChangeNotifier {
   }
 
   void _loadScopedThemeSettings() {
+    _temporaryMode = null;
     _mode = AppearanceMode.values.firstWhere(
       (mode) => mode.name == _prefs.getString(_scopedThemeKey(_modeKey)),
       orElse: () => AppearanceMode.system,
@@ -1754,6 +1807,9 @@ class ThemeController extends ChangeNotifier {
 
   void setActiveAccountSlot(int value, {int? userId}) {
     if (_activeAccountSlot == value && _activeAccountUserId == userId) return;
+    // A session-only day/night flip belongs to the account the user was
+    // looking at; switching accounts returns to that account's stored mode.
+    _temporaryMode = null;
     _activeAccountSlot = value;
     _activeAccountUserId = userId;
     if (userId != null) {
@@ -2041,6 +2097,20 @@ class ThemeController extends ChangeNotifier {
       _unreadBadgeOverflowMode;
   bool get capUnreadBadgeAt99 =>
       _unreadBadgeOverflowMode == UnreadBadgeOverflowMode.capped;
+
+  /// Whether a four-digit unread count is shortened (`4.7K`) instead of
+  /// printed in full. On by default, matching the reference client's
+  /// number-rounding default.
+  bool get roundUnreadCounts => _roundUnreadCounts;
+
+  /// The label for one unread count: the overflow choice below a thousand
+  /// and, when rounding is on, a shortened form above it.
+  String formatUnreadCount(int count) =>
+      _unreadBadgeOverflowMode.format(count, round: _roundUnreadCounts);
+
+  /// Whether a cold launch reopens the folder the reader left last time.
+  /// Off by default; the list opens on its first tab unless this is on.
+  bool get restoreLastFolderOnLaunch => _restoreLastFolderOnLaunch;
   bool get showFolderUnreadBadges => _showFolderUnreadBadges;
 
   /// Whether the folder tabs, menu, and rail omit the "All" entry once the
@@ -2341,6 +2411,9 @@ class ThemeController extends ChangeNotifier {
   }
 
   set mode(AppearanceMode value) {
+    // An explicit choice (including a plain tap on the day/night switch)
+    // retires a long-press flip; the stored mode is the only truth afterwards.
+    _temporaryMode = null;
     if (_mode == value) return;
     _mode = value;
     _prefs.setString(_scopedThemeKey(_modeKey), value.name);
@@ -2359,6 +2432,30 @@ class ThemeController extends ChangeNotifier {
             ? AppearanceMode.light
             : AppearanceMode.dark,
     };
+  }
+
+  /// The sidebar switch's long press: flip day/night for this run only.
+  ///
+  /// While 跟随系统 is selected the flip never touches the stored mode and is
+  /// never persisted; the next system brightness change drops it, so the app
+  /// still follows the system. In an explicit mode there is nothing temporary
+  /// to do — the press is a normal toggle.
+  void toggleDayNightTemporarily(Brightness currentBrightness) {
+    if (_mode != AppearanceMode.system) {
+      toggleDayNight(currentBrightness);
+      return;
+    }
+    _temporaryMode = currentBrightness == Brightness.dark
+        ? AppearanceMode.light
+        : AppearanceMode.dark;
+    notifyListeners();
+  }
+
+  /// Drops a session-only flip once the system brightness moved.
+  void handlePlatformBrightnessChanged() {
+    if (_temporaryMode == null) return;
+    _temporaryMode = null;
+    notifyListeners();
   }
 
   /// The active scope's accent / brand color.
@@ -2506,6 +2603,7 @@ class ThemeController extends ChangeNotifier {
   }
 
   void _restoreUiBeforeCloudTheme() {
+    _temporaryMode = null;
     _mode = AppearanceMode.values.firstWhere(
       (value) => value.name == _prefs.getString(_preCloudThemeModeKey),
       orElse: () => AppearanceMode.system,
@@ -3374,6 +3472,20 @@ class ThemeController extends ChangeNotifier {
     unreadBadgeOverflowMode = value
         ? UnreadBadgeOverflowMode.capped
         : UnreadBadgeOverflowMode.exact;
+  }
+
+  set roundUnreadCounts(bool value) {
+    if (_roundUnreadCounts == value) return;
+    _roundUnreadCounts = value;
+    _prefs.setBool(_roundUnreadCountsKey, value);
+    notifyListeners();
+  }
+
+  set restoreLastFolderOnLaunch(bool value) {
+    if (_restoreLastFolderOnLaunch == value) return;
+    _restoreLastFolderOnLaunch = value;
+    _prefs.setBool(restoreLastFolderOnLaunchKey, value);
+    notifyListeners();
   }
 
   set showFolderUnreadBadges(bool value) {

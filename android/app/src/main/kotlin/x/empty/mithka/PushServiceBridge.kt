@@ -78,6 +78,19 @@ class PushServiceBridge(
                 result.success(null)
             }
 
+            "autoStartState" -> result.success(AutoStartSettings.state(context))
+
+            "openAutoStartSettings" -> {
+                result.success(AutoStartSettings.open(activity))
+            }
+
+            "cancelFallbackNotification" -> {
+                val chatId = ((call.arguments as? Map<*, *>)?.get("chat_id") as? Number)
+                    ?.toLong()
+                if (chatId != null) PushFallbackNotifier.cancelChat(context, chatId)
+                result.success(null)
+            }
+
             "consumeNotificationTap" -> {
                 result.success(mapOf("payload" to PushServiceStore.takePendingTap(context)))
             }

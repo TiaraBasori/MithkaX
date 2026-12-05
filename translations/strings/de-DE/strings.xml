@@ -464,6 +464,10 @@
     <string name="appearanceCacheFiles">Cache-Dateien</string>
     <string name="appearanceCacheRefreshed">Aktualisiert</string>
     <string name="appearanceCapUnreadCountAt99">Ungelesen bei 99+ begrenzen</string>
+    <string name="appearanceOpenLastFolder">Letzten Ordner beim Start öffnen</string>
+    <string name="appearanceOpenLastFolderHint">Beim Start zum zuletzt verwendeten Ordner statt zum ersten zurückkehren</string>
+    <string name="appearanceRoundUnreadCounts">Ungelesen-Zahlen runden</string>
+    <string name="appearanceRoundUnreadCountsHint">4777 als 4.7K anzeigen</string>
     <string name="appearanceChatFolders">Chatordner</string>
     <string name="appearanceChatFoldersHidden">Nicht anzeigen</string>
     <string name="appearanceChatFoldersMenu">Ordner oben rechts</string>
@@ -3226,6 +3230,7 @@
     <string name="secretChatStartFailed">Geheimer Chat konnte nicht erstellt werden: {value1}</string>
     <string name="secretChatStartMessage">Nachrichten in geheimen Chats sind Ende-zu-Ende-verschlüsselt und können nur auf den Geräten gelesen werden, auf denen sie erstellt wurden.</string>
     <string name="secretChatStartTitle">Geheimen Chat starten?</string>
+    <string name="secretChatSelfDestructTitle">Selbstzerstörungs-Timer</string>
     <string name="secretChatWaiting">Warten, bis der geheime Chat bereit ist…</string>
     <string name="sensitiveContentChoiceEnable">Einschalten</string>
     <string name="sensitiveContentChoiceKeepOff">Ausgeschaltet lassen</string>
@@ -4005,6 +4010,7 @@
     <string name="updateNewVersionFound">Neue Version gefunden</string>
     <string name="updateOpenReleasePage">Releases öffnen</string>
     <string name="updateProgressOfTotal">{value1} von {value2}</string>
+    <string name="updateDownloadRetrying">Verbindung unterbrochen – neuer Versuch ({value1})…</string>
     <string name="updateStageDownloading">Wird heruntergeladen…</string>
     <string name="updateStageExtracting">Wird entpackt…</string>
     <string name="updateStageStaging">Neustart wird vorbereitet…</string>
@@ -4266,7 +4272,14 @@
     <string name="mithkaxPushServiceBattery">Akku-Optimierung</string>
     <string name="mithkaxPushServiceBatteryExempt">Uneingeschränkt</string>
     <string name="mithkaxPushServiceBatteryRestricted">Eingeschränkt</string>
+    <string name="mithkaxAutoStartSection">Autostart</string>
+    <string name="mithkaxAutoStartTitle">Autostart erlauben</string>
+    <string name="mithkaxAutoStartValue">Nicht erlaubt</string>
+    <string name="mithkaxAutoStartNote">Einige Systeme (MIUI/HyperOS, EMUI, ColorOS) blockieren den Selbststart von Apps. Erlaube ihn, damit Benachrichtigungen auch nach dem Wegwischen der App oder einem Neustart ankommen.</string>
     <string name="archiveSettingsTitle">Archiv-Einstellungen</string>
+    <string name="archiveSearchPlaceholder">Archiv durchsuchen</string>
+    <string name="archiveSettingsRetry">Wiederholen</string>
+    <string name="archiveSettingsStale">Zeigt die zuletzt bekannten Einstellungen. Aktualisieren vom Server fehlgeschlagen.</string>
     <string name="archiveSettingsOpen">Archiv-Einstellungen</string>
     <string name="archiveSettingsUnmutedChats">Nicht stummgeschaltete Chats</string>
     <string name="archiveSettingsUnmutedChatsAlways">Immer im Archiv behalten</string>

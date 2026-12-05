@@ -786,10 +786,9 @@ void main() {
       (response) => response['@type'] == 'setChatMessageAutoDeleteTime',
     );
     expect(request['chat_id'], _privateChatId);
-    expect(
-      (request['message_auto_delete_time'] as Map<String, dynamic>)['time'],
-      604800,
-    );
+    // TDLib's per-chat field is an int32; the object form fails to parse and
+    // silently left the timer unchanged.
+    expect(request['message_auto_delete_time'], 604800);
 
     await closeChat(tester);
   });

@@ -464,6 +464,10 @@
     <string name="appearanceCacheFiles">缓存文件</string>
     <string name="appearanceCacheRefreshed">已刷新</string>
     <string name="appearanceCapUnreadCountAt99">未读数上限 99+</string>
+    <string name="appearanceOpenLastFolder">启动时打开上次的分组</string>
+    <string name="appearanceOpenLastFolderHint">回到上次离开时所在的分组，而不是第一个分组</string>
+    <string name="appearanceRoundUnreadCounts">未读数字舍入</string>
+    <string name="appearanceRoundUnreadCountsHint">将 4777 显示为 4.7K</string>
     <string name="appearanceChatFolders">聊天分组</string>
     <string name="appearanceChatFoldersHidden">不显示</string>
     <string name="appearanceChatFoldersMenu">右上角文件夹</string>
@@ -3215,6 +3219,7 @@
     <string name="secretChatStartFailed">无法创建私密聊天：{value1}</string>
     <string name="secretChatStartMessage">私密聊天中的消息经过端到端加密，只能在创建该聊天的设备上阅读。</string>
     <string name="secretChatStartTitle">开始私密聊天？</string>
+    <string name="secretChatSelfDestructTitle">阅后即焚</string>
     <string name="secretChatWaiting">正在等待私密聊天准备就绪…</string>
     <string name="sensitiveContentChoiceEnable">开启</string>
     <string name="sensitiveContentChoiceKeepOff">保持关闭</string>
@@ -3992,6 +3997,7 @@
     <string name="updateNewVersionFound">发现新版本</string>
     <string name="updateOpenReleasePage">打开发布页</string>
     <string name="updateProgressOfTotal">{value1} / {value2}</string>
+    <string name="updateDownloadRetrying">网络中断，正在重试（{value1}）…</string>
     <string name="updateStageDownloading">正在下载…</string>
     <string name="updateStageExtracting">正在解压…</string>
     <string name="updateStageStaging">准备重启…</string>
@@ -4248,7 +4254,14 @@
     <string name="mithkaxPushServiceBattery">电池优化</string>
     <string name="mithkaxPushServiceBatteryExempt">不受限制</string>
     <string name="mithkaxPushServiceBatteryRestricted">受限制</string>
+    <string name="mithkaxAutoStartSection">自启动</string>
+    <string name="mithkaxAutoStartTitle">允许自启动</string>
+    <string name="mithkaxAutoStartValue">未允许</string>
+    <string name="mithkaxAutoStartNote">部分系统（MIUI、HyperOS、EMUI、ColorOS）默认禁止应用自启动；允许后，清理后台或重启手机后仍能收到通知。</string>
     <string name="archiveSettingsTitle">归档设置</string>
+    <string name="archiveSearchPlaceholder">在归档中搜索</string>
+    <string name="archiveSettingsRetry">重试</string>
+    <string name="archiveSettingsStale">显示的是上次已知的设置，未能从服务器刷新。</string>
     <string name="archiveSettingsOpen">归档设置</string>
     <string name="archiveSettingsUnmutedChats">未静音的聊天</string>
     <string name="archiveSettingsUnmutedChatsAlways">始终保留在归档中</string>

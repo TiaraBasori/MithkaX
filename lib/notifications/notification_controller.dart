@@ -75,6 +75,15 @@ bool notificationMessageIsRead({
   required int lastReadInboxMessageId,
 }) => messageId <= lastReadInboxMessageId;
 
+/// Whether a read boundary retires the notification posted for
+/// [notifiedMessageId]. The read can land on another client; the boundary is
+/// the only thing this account receives, so it has to decide for both.
+@visibleForTesting
+bool notificationReadCovers({
+  required int notifiedMessageId,
+  required int lastReadMessageId,
+}) => notifiedMessageId > 0 && lastReadMessageId >= notifiedMessageId;
+
 class InAppNotificationBannerData {
   const InAppNotificationBannerData({
     required this.target,
@@ -111,6 +120,10 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
   static const _notificationTapChannel = MethodChannel(
     'mithka/notification_tap',
   );
+
+  /// The Android push bridge, used to retire a fallback notification that a
+  /// cold process posted before this engine existed.
+  static const _pushChannel = MethodChannel('mithka/push');
   static const _inAppBannersKey = 'mithka.notifications.inAppBanners.v1';
 
   /// How long the offline backlog is held when an account never reports
@@ -143,6 +156,10 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
   final Map<(int, int), Map<String, dynamic>> _chatNotificationSettings = {};
   final Map<int, int> _accountUserIdsByClient = {};
   final Map<(int, int), int> _lastReadInboxMessageIds = {};
+
+  /// The newest message each chat's system notification displays, so a read
+  /// boundary can tell whether it covers what is on screen.
+  final Map<(int, int), int> _notifiedMessageIds = {};
   final Map<(int, int), Map<String, dynamic>> _backlogMessages = {};
   final Map<int, Timer> _backlogTimers = {};
   final Set<int> _syncedClients = {};
@@ -501,6 +518,7 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
         : title;
 
     final notificationId = _notificationIdFor(clientId, chatId);
+    _notifiedMessageIds[(clientId, chatId)] = messageId;
     try {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         await _iosCommunicationNotifications.show(
@@ -791,6 +809,19 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
       _lastReadInboxMessageIds[key] = lastReadMessageId;
     }
 
+    // Reading on another device must also retire the shade entry, exactly as
+    // reading here would: the notification otherwise outlives the message and
+    // keeps claiming unread content.
+    final notified = _notifiedMessageIds[key];
+    if (notified != null &&
+        notificationReadCovers(
+          notifiedMessageId: notified,
+          lastReadMessageId: lastReadMessageId,
+        )) {
+      _notifiedMessageIds.remove(key);
+      unawaited(_dismissChatNotification(clientId: clientId, chatId: chatId));
+    }
+
     final held = _backlogMessages[key]?.obj('message')?.int64('id');
     if (held != null &&
         notificationMessageIsRead(
@@ -812,6 +843,28 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
           lastReadInboxMessageId: lastReadMessageId,
         )) {
       dismissInAppBanner();
+    }
+  }
+
+  /// Cancels this chat's local notification and, on Android, the native
+  /// fallback posted by a process that had no engine to render the push.
+  Future<void> _dismissChatNotification({
+    required int clientId,
+    required int chatId,
+  }) async {
+    try {
+      await _plugin.cancel(id: _notificationIdFor(clientId, chatId));
+    } on PlatformException catch (error) {
+      debugPrint('Notification cancel failed: $error');
+    }
+    try {
+      await _pushChannel.invokeMethod<void>('cancelFallbackNotification', {
+        'chat_id': chatId,
+      });
+    } on MissingPluginException {
+      // Desktop and iOS have no native fallback notification.
+    } on PlatformException catch (error) {
+      debugPrint('Fallback notification cancel failed: $error');
     }
   }
 
@@ -897,6 +950,18 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     );
   }
 
+  /// Seeds the "what the shade currently shows" bookkeeping without posting a
+  /// real notification, so the read-boundary decision can be tested alone.
+  @visibleForTesting
+  void markChatNotificationForTesting({
+    required int chatId,
+    required int messageId,
+    int? clientId,
+  }) {
+    _notifiedMessageIds[(clientId ?? _client.activeClientId, chatId)] =
+        messageId;
+  }
+
   @visibleForTesting
   void applyChatReadInboxUpdateForTesting(Map<String, dynamic> update) {
     _applyChatReadInboxUpdate(
@@ -957,6 +1022,7 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     _backlogTimers.clear();
     _backlogMessages.clear();
     _lastReadInboxMessageIds.clear();
+    _notifiedMessageIds.clear();
     _syncedClients.clear();
   }
 

@@ -11,6 +11,7 @@ import '../tdlib/td_client.dart';
 import 'ios_communication_notification.dart';
 import 'notification_controller.dart';
 import 'notification_preferences.dart';
+import 'push_fallback_policy.dart';
 import 'push_service_settings.dart';
 import 'unified_push_credentials.dart';
 
@@ -149,8 +150,16 @@ class PushDeviceRegistrar {
   /// that never arrived, and this is the only text a device without logcat
   /// can report.
   String? _fcmFailure;
+  bool _fcmFailurePermanent = false;
   Timer? _fcmRetryTimer;
   int _fcmRetryCount = 0;
+  DateTime? _lastNetworkRetryAt;
+
+  /// Decides when the in-app keep-alive takes over. Exposed so tests can
+  /// shorten the grace period instead of waiting real minutes.
+  @visibleForTesting
+  PushFallbackPolicy fallbackPolicy = PushFallbackPolicy();
+
   bool _fallbackKeepAlive = false;
   bool _keepAliveApplied = false;
   UnifiedPushCredentials? _unifiedCredentials;
@@ -200,7 +209,10 @@ class PushDeviceRegistrar {
     // is exactly when its own registerDevice has to be sent, and the active
     // slot's stream never reports it.
     _sub = _client
-        .updatesOfAny(const ['updateAuthorizationState'], allAccounts: true)
+        .updatesOfAny(const [
+          'updateAuthorizationState',
+          'updateConnectionState',
+        ], allAccounts: true)
         .listen(_handleTdUpdate);
     _accountSub = _client.subscribeActiveSlotChanges().listen((_) {
       if (_preferences.accountMode != NotificationAccountMode.current) return;
@@ -300,6 +312,10 @@ class PushDeviceRegistrar {
   void _pushSettingsChanged() {
     _lastRegistrationSignature = null;
     _resetRetryBudget();
+    // Failures belonged to the previous transport; the new choice starts with
+    // a clean slate.
+    fallbackPolicy.reset();
+    _fcmFailurePermanent = false;
     _pushStatus.update(activeKind: _pushSettings.kind, clearError: true);
     unawaited(_applyNativePushMode());
     final kind = _pushSettings.kind;
@@ -352,11 +368,18 @@ class PushDeviceRegistrar {
     if (bootstrap == null) {
       _fcmStarted = false;
       debugPrint('FCM registration skipped: no usable token');
+      // A temporary network failure must not switch transports on the first
+      // try. Only a failure streak long enough to be an outage (or one that
+      // cannot ever recover, like a missing Firebase config) starts the
+      // keep-alive; the status stays "registering" while the retries run.
+      final fallback = fallbackPolicy.recordFailure(
+        permanent: _fcmFailurePermanent,
+      );
       _pushStatus.update(
-        error: 'fcm_unavailable',
+        error: fallback ? 'fcm_unavailable' : null,
         detail: _fcmFailure ?? 'no FCM token',
       );
-      await _setFallbackKeepAlive(true);
+      if (fallback) await _setFallbackKeepAlive(true);
       unawaited(_registerIfPossible());
       _scheduleFCMRetry();
       return;
@@ -381,19 +404,30 @@ class PushDeviceRegistrar {
     );
   }
 
-  /// Retries a failed token fetch while the user still has FCM/microG
-  /// selected. microG can take a few seconds after boot to bind its GMS
-  /// service; a single early getToken() failure must not pin the settings
-  /// screen to "unavailable" for the rest of the process.
+  /// Retry delays for a failed token fetch. microG can take a few seconds
+  /// after boot to bind its GMS service, and a phone that lost its network for
+  /// a while must still register on its own once the radio comes back — so the
+  /// schedule backs off to five minutes and then keeps trying for as long as
+  /// the transport is selected. The user's cancel switch is the transport
+  /// picker, not a failed attempt.
+  static const _fcmRetryDelays = [
+    Duration(seconds: 20),
+    Duration(seconds: 40),
+    Duration(minutes: 1),
+    Duration(minutes: 2),
+    Duration(minutes: 5),
+  ];
+
   void _scheduleFCMRetry() {
-    if (_fcmRetryCount >= 5) return;
     if (_pushSettings.kind != PushServiceKind.fcm &&
         _pushSettings.kind != PushServiceKind.microG) {
       return;
     }
+    final delay =
+        _fcmRetryDelays[_fcmRetryCount.clamp(0, _fcmRetryDelays.length - 1)];
     _fcmRetryCount++;
     _fcmRetryTimer?.cancel();
-    _fcmRetryTimer = Timer(const Duration(seconds: 20), () {
+    _fcmRetryTimer = Timer(delay, () {
       if (_pushSettings.kind != PushServiceKind.fcm &&
           _pushSettings.kind != PushServiceKind.microG) {
         return;
@@ -415,6 +449,7 @@ class PushDeviceRegistrar {
       if (Firebase.apps.isEmpty) {
         debugPrint('FCM registration skipped: Firebase has no default app');
         _fcmFailure = 'Firebase has no default app';
+        _fcmFailurePermanent = true;
         return null;
       }
       // Token retrieval is independent of the POST_NOTIFICATIONS dialog; the
@@ -429,6 +464,7 @@ class PushDeviceRegistrar {
         return null;
       }
       _fcmFailure = null;
+      _fcmFailurePermanent = false;
       return FCMBootstrap(
         initialToken: token,
         tokenRefresh: FirebaseMessaging.instance.onTokenRefresh,
@@ -437,10 +473,12 @@ class PushDeviceRegistrar {
     } on TimeoutException catch (error) {
       debugPrint('FCM registration timed out: $error');
       _fcmFailure = 'getToken timed out';
+      _fcmFailurePermanent = Firebase.apps.isEmpty;
       return null;
     } catch (error) {
       debugPrint('FCM registration failed: $error');
       _fcmFailure = error.toString();
+      _fcmFailurePermanent = Firebase.apps.isEmpty;
       return null;
     }
   }
@@ -635,6 +673,27 @@ class PushDeviceRegistrar {
   }
 
   void _handleTdUpdate(Map<String, dynamic> update) {
+    if (update.type == 'updateConnectionState') {
+      // The network is back: a scheduled token retry does not have to wait out
+      // its backoff. Only the presence of a pending retry matters, so the
+      // steady stream of connection updates on a healthy account is a no-op.
+      if (update.obj('state')?.type != 'connectionStateReady') return;
+      if (_fcmRetryTimer == null) return;
+      final now = DateTime.now();
+      final last = _lastNetworkRetryAt;
+      if (last != null && now.difference(last) < const Duration(seconds: 15)) {
+        return;
+      }
+      _lastNetworkRetryAt = now;
+      _fcmRetryTimer?.cancel();
+      _fcmRetryTimer = null;
+      _fcmRetryCount = 0;
+      if (_pushSettings.kind == PushServiceKind.fcm ||
+          _pushSettings.kind == PushServiceKind.microG) {
+        unawaited(_bootstrapFCM());
+      }
+      return;
+    }
     if (update.type != 'updateAuthorizationState') return;
     final state = update.obj('authorization_state');
     if (state?.type == 'authorizationStateReady') {
@@ -674,6 +733,9 @@ class PushDeviceRegistrar {
     // fallback on and say why instead of registering.
     if (debugPlatformName() == 'android' &&
         !NotificationController.shared.systemNotificationsAvailable) {
+      // Notifications are off system-wide: no transport can deliver, so the
+      // failure is permanent by definition.
+      fallbackPolicy.recordFailure(permanent: true);
       await _setFallbackKeepAlive(true);
       _pushStatus.update(error: 'notifications_disabled', registered: false);
       return;
@@ -743,12 +805,19 @@ class PushDeviceRegistrar {
           // previous transport's subscription alive next to it; a stale FCM
           // token plus a UnifiedPush endpoint double-posts every message.
           await _deregisterPrevious(usersByClient);
-          _pushStatus.update(
-            error: kind == PushServiceKind.unifiedPush
-                ? 'unified_unavailable'
-                : 'fcm_unavailable',
-          );
-          await _setFallbackKeepAlive(true);
+          if (kind == PushServiceKind.unifiedPush) {
+            // No distributor is a permanent condition of this device.
+            fallbackPolicy.recordFailure(permanent: true);
+            _pushStatus.update(error: 'unified_unavailable');
+            await _setFallbackKeepAlive(true);
+          } else {
+            // The FCM bootstrap already recorded this failure. Stay on
+            // "registering" until the streak becomes an outage; the keep-alive
+            // only starts once the policy says so.
+            final engaged = fallbackPolicy.engaged;
+            _pushStatus.update(error: engaged ? 'fcm_unavailable' : null);
+            if (engaged) await _setFallbackKeepAlive(true);
+          }
         }
         return;
       }
@@ -804,6 +873,7 @@ class PushDeviceRegistrar {
       _retryAttempt = 0;
       _retryTimer?.cancel();
       _retryTimer = null;
+      fallbackPolicy.recordSuccess();
       await _setFallbackKeepAlive(false);
       _pushStatus.update(
         registered: true,
@@ -817,14 +887,16 @@ class PushDeviceRegistrar {
       debugPrint('Registered $kind push device token with TDLib');
     } catch (error) {
       debugPrint('TDLib push device registration failed: $error');
+      // One failed round trip (a timeout while the socket reconnects) is not
+      // an outage: keep the transport's own state until the policy has seen a
+      // long-enough streak, then hold the connection open as the fallback.
+      final engaged = fallbackPolicy.recordFailure(permanent: false);
       _pushStatus.update(
-        error: 'registration_failed',
+        error: engaged ? 'registration_failed' : null,
         registered: false,
         detail: error.toString(),
       );
-      // Nothing is delivering through this transport, so fall back to holding
-      // the connection open rather than leaving the device silent.
-      await _setFallbackKeepAlive(true);
+      if (engaged) await _setFallbackKeepAlive(true);
       _scheduleRetry();
     }
   }
@@ -893,6 +965,7 @@ class PushDeviceRegistrar {
 
   Future<void> _setFallbackKeepAlive(bool enabled) async {
     if (debugPlatformName() != 'android') return;
+    if (!kPushKeepAliveAvailable) return;
     if (_pushSettings.kind == PushServiceKind.inApp) return;
     // The mirror is process-local while the service state survives in native
     // prefs. Turning the fallback OFF is therefore always sent: a stale "on"
@@ -968,6 +1041,12 @@ class PushDeviceRegistrar {
     _fcmBootstrapPending = false;
     _running = false;
     _fcmStarted = false;
+    _fcmFailurePermanent = false;
+    // The FCM token belongs to a live FCM subscription; a stopped registrar
+    // re-fetches it through the bootstrap instead of registering a stale one.
+    _deviceToken = null;
+    _lastRegistrationSignature = null;
+    fallbackPolicy.reset();
   }
 }
 

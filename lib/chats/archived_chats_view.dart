@@ -23,6 +23,7 @@ import '../platform/system_ui.dart';
 import '../tdlib/td_models.dart';
 import '../theme/app_theme.dart';
 import 'archive_settings_view.dart';
+import 'chat_list_search_pill.dart';
 import 'chat_list_view.dart' show ChatListSelectionHighlight;
 import 'chat_list_view_model.dart';
 import 'chat_row_view.dart';
@@ -261,6 +262,7 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
         body: Column(
           children: [
             if (selectionMode) _selectionHeader(context) else _normalHeader(),
+            if (!selectionMode) _archiveSearchPill(),
             Expanded(child: _chatsList(context, selectionMode: selectionMode)),
           ],
         ),
@@ -297,7 +299,9 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
   /// its local dialog query and its server search to the folder the screen was
   /// opened from — so the archive carries its own field to find them.
   void _openSearch() {
-    unawaited(AppHaptics.tap());
+    // The archive's search and settings are plain navigation surfaces; the
+    // reference client fires no haptic for them. The pull-down reveal keeps
+    // its tick, the entries behind it do not.
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const SearchView(scope: ChatSearchScope.archive),
@@ -305,15 +309,28 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
     );
   }
 
+  /// The search entry above the archive's rows.
+  ///
+  /// The main list draws the same pill; this one names the archive as its scope
+  /// so the field says what it searches before it is opened.
+  Widget _archiveSearchPill() => ChatListSearchPill(
+    key: const ValueKey('archived-chats-search'),
+    keyPrefix: 'archived-chats',
+    placeholderKey: AppStringKeys.archiveSearchPlaceholder,
+    onTap: _openSearch,
+  );
+
   /// exteraless's ArchiveSettingsActivity, reached from the archive's action bar.
   void _openArchiveSettings() {
-    unawaited(AppHaptics.tap());
     final hasFolders = widget.model.filters.any(
       (filter) => !filter.isAll && filter.folderId != null,
     );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ArchiveSettingsView(showFolderChats: hasFolders),
+        builder: (_) => ArchiveSettingsView(
+          showFolderChats: hasFolders,
+          accountSlot: widget.model.accountSlot,
+        ),
       ),
     );
   }
@@ -403,13 +420,15 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
                         : AppTextStyle.title(c.textPrimary),
                   ),
                 ),
+                // The pill above the list is the main entry; the action bar
+                // keeps its magnifier too, the way Telegram's archive does.
                 _headerAction(
-                  key: const ValueKey('archived-chats-search'),
+                  key: const ValueKey('archived-chats-search-action'),
                   icon: HeroAppIcons.magnifyingGlass,
                   semanticLabel: AppStringKeys.topicChatSearch,
                   onTap: _openSearch,
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: AppSpacing.xxs),
                 _headerAction(
                   key: const ValueKey('archived-chats-settings'),
                   icon: HeroAppIcons.gear,

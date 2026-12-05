@@ -464,6 +464,10 @@
     <string name="appearanceCacheFiles">Archivos de caché</string>
     <string name="appearanceCacheRefreshed">Actualizado</string>
     <string name="appearanceCapUnreadCountAt99">Limitar no leídos a 99+</string>
+    <string name="appearanceOpenLastFolder">Abrir la última carpeta al iniciar</string>
+    <string name="appearanceOpenLastFolderHint">Volver a la carpeta donde estabas en lugar de la primera</string>
+    <string name="appearanceRoundUnreadCounts">Redondear las cifras de no leídos</string>
+    <string name="appearanceRoundUnreadCountsHint">Mostrar 4777 como 4.7K</string>
     <string name="appearanceChatFolders">Carpetas de chats</string>
     <string name="appearanceChatFoldersHidden">No mostrar</string>
     <string name="appearanceChatFoldersMenu">Carpeta arriba a la derecha</string>
@@ -3226,6 +3230,7 @@
     <string name="secretChatStartFailed">No se pudo crear el chat secreto: {value1}</string>
     <string name="secretChatStartMessage">Los mensajes de los chats secretos están cifrados de extremo a extremo y solo se pueden leer en los dispositivos donde se crearon.</string>
     <string name="secretChatStartTitle">¿Iniciar un chat secreto?</string>
+    <string name="secretChatSelfDestructTitle">Temporizador de autodestrucción</string>
     <string name="secretChatWaiting">Esperando a que el chat secreto esté listo…</string>
     <string name="sensitiveContentChoiceEnable">Activar</string>
     <string name="sensitiveContentChoiceKeepOff">Mantener desactivado</string>
@@ -4005,6 +4010,7 @@
     <string name="updateNewVersionFound">Nueva versión disponible</string>
     <string name="updateOpenReleasePage">Abrir versiones</string>
     <string name="updateProgressOfTotal">{value1} de {value2}</string>
+    <string name="updateDownloadRetrying">Conexión interrumpida: reintentando ({value1})…</string>
     <string name="updateStageDownloading">Descargando…</string>
     <string name="updateStageExtracting">Descomprimiendo…</string>
     <string name="updateStageStaging">Preparando el reinicio…</string>
@@ -4266,7 +4272,14 @@
     <string name="mithkaxPushServiceBattery">Optimización de batería</string>
     <string name="mithkaxPushServiceBatteryExempt">Sin restricciones</string>
     <string name="mithkaxPushServiceBatteryRestricted">Restringido</string>
+    <string name="mithkaxAutoStartSection">Inicio automático</string>
+    <string name="mithkaxAutoStartTitle">Permitir inicio automático</string>
+    <string name="mithkaxAutoStartValue">No permitido</string>
+    <string name="mithkaxAutoStartNote">Algunos sistemas (MIUI/HyperOS, EMUI, ColorOS) bloquean el inicio automático de las apps. Permítelo para seguir recibiendo notificaciones tras cerrar la app o reiniciar el teléfono.</string>
     <string name="archiveSettingsTitle">Ajustes del archivo</string>
+    <string name="archiveSearchPlaceholder">Buscar en el archivo</string>
+    <string name="archiveSettingsRetry">Reintentar</string>
+    <string name="archiveSettingsStale">Se muestran los últimos ajustes conocidos. No se pudo actualizar desde el servidor.</string>
     <string name="archiveSettingsOpen">Ajustes del archivo</string>
     <string name="archiveSettingsUnmutedChats">Chats sin silenciar</string>
     <string name="archiveSettingsUnmutedChatsAlways">Mantener siempre en el archivo</string>
