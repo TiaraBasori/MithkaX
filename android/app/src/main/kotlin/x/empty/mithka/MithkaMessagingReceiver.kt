@@ -53,11 +53,21 @@ class MithkaMessagingReceiver : BroadcastReceiver() {
         // well is what produced two entries — one with text, one without.
         if (PushServiceBridge.isEngineAttached()) {
             PushServiceBridge.deliverPayload(payload) {
-                PushFallbackNotifier.post(app, payload)
+                if (!PushFallbackNotifier.post(app, payload)) {
+                    PushKeepAliveService.start(app, quiet = true)
+                }
             }
             return
         }
-        PushFallbackNotifier.post(app, payload)
+        // No engine: render only what this process can actually read. An
+        // opaque (encrypted) payload has no content to show; the same rule
+        // the UnifiedPush path already follows applies here — a silent wake
+        // that lets TDLib post the real notification beats a "新消息" entry
+        // no message corresponds to, which is what a READ_HISTORY push
+        // turned into.
+        if (!PushFallbackNotifier.post(app, payload)) {
+            PushKeepAliveService.start(app, quiet = true)
+        }
     }
 
     private companion object {

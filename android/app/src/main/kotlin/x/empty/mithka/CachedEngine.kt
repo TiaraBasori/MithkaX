@@ -47,9 +47,14 @@ object CachedEngine {
     fun acquire(context: Context): FlutterEngine {
         val cache = FlutterEngineCache.getInstance()
         cache.get(ID)?.let { return it }
-        // Plugins are registered explicitly by MainActivity (it mirrors the
-        // generated registry), so automatic registration stays off.
+        // Automatic registration stays off: AppPluginRegistrant owns the list
+        // and must run before the entrypoint (see below).
         val engine = FlutterEngine(context.applicationContext, null, false)
+        // Register before the entrypoint: a push wake has no Activity, so
+        // nothing else would install SharedPreferences/Firebase/Sentry and
+        // main() would die before runApp. The window that attaches later finds
+        // the engine warm instead of stuck on a dead isolate.
+        AppPluginRegistrant.register(engine)
         engine.dartExecutor.executeDartEntrypoint(
             DartExecutor.DartEntrypoint.createDefault(),
         )

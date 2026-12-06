@@ -191,7 +191,16 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
   /// search all keep reading [ChatMessage.text]. Only what the bubble paints
   /// changes, together with the entity ranges that style it.
   PanguDisplay _displaySpacing(String text, List<MessageTextEntity> entities) {
-    if (!_theme.panguOnReceive) return PanguDisplay(text, entities, const []);
+    if (!_theme.panguOnReceive) {
+      return PanguDisplay(
+        PanguSpacing.normalizeApostrophes(
+          text,
+          PanguSpacing.protectedRangesFor(entities),
+        ),
+        entities,
+        const [],
+      );
+    }
     return _panguSpacing.resolve(text, entities);
   }
 

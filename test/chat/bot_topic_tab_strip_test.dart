@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/channels/topic_navigation.dart';
 import 'package:mithka/channels/topic_tabs_placement.dart';
 import 'package:mithka/components/app_icons.dart';
-import 'package:mithka/components/chat_folder_icons.dart';
+import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,7 +128,7 @@ void main() {
     expect(find.text('Support'), findsOneWidget);
     expect(find.text('FAQ'), findsOneWidget);
     // Folder-style badge pills after each topic label.
-    expect(find.byType(FolderUnreadBadge), findsNWidgets(2));
+    expect(find.byType(UnreadBadge), findsNWidgets(2));
     expect(find.byKey(const ValueKey('topic-tab-unread-10')), findsOneWidget);
     expect(
       find.descendant(
@@ -155,7 +155,7 @@ void main() {
     await tester.pumpWidget(
       stripHost(chatId: 2, topics: topics, showUnreadBadges: false),
     );
-    expect(find.byType(FolderUnreadBadge), findsNothing);
+    expect(find.byType(UnreadBadge), findsNothing);
   });
 
   testWidgets('long press reports the topic tab and its rect, never All', (
@@ -443,7 +443,7 @@ void main() {
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Support'), findsOneWidget);
     expect(find.text('FAQ'), findsOneWidget);
-    expect(find.byType(FolderUnreadBadge), findsNWidgets(2));
+    expect(find.byType(UnreadBadge), findsNWidgets(2));
 
     // The selected row carries the brand bar on its left edge; the other rows
     // stay plain.

@@ -15,6 +15,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
@@ -38,10 +39,20 @@ import androidx.core.content.ContextCompat
  *    path could never bring the service back once the system stopped it.
  */
 class PushKeepAliveService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    init {
+        instance = this
+    }
+
     override fun onCreate() {
         super.onCreate()
         isRunning = true
         createChannels()
+        // Jobs scheduled by an older build outlive the update; they would
+        // bring this service (and its notification) back after the user had
+        // already swiped the app away.
+        cancelRestart(this)
         // A restarted process has no Dart side at all; without this the
         // service keeps a notification and nothing else.
         try {
@@ -49,9 +60,27 @@ class PushKeepAliveService : Service() {
         } catch (error: Throwable) {
             android.util.Log.w(TAG, "Could not start the cached engine", error)
         }
+        // A foreground service keeps the process, not the CPU. With the screen
+        // off the device went into Doze, TDLib's socket stopped being read and
+        // messages only arrived once the user opened the app — the exact
+        // "notifications only in the foreground" behaviour. The lock is held
+        // only while this service (in-app keep-alive or push fallback) runs.
+        try {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            wakeLock = power.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "mithka:keepalive",
+            ).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (error: Throwable) {
+            android.util.Log.w(TAG, "Could not acquire the keep-alive wake lock", error)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val quiet = intent?.getBooleanExtra(EXTRA_QUIET, false) ?: false
         // EVERY startForegroundService() delivery arms its own five-second
         // timer, and only a startForeground() reached from THAT delivery
         // cancels it (ActiveServices.setServiceForegroundInnerLocked clears
@@ -70,21 +99,39 @@ class PushKeepAliveService : Service() {
             scheduleRestart()
             return START_NOT_STICKY
         }
-        return START_STICKY
+        // The start above was mandatory; whether the entry stays is not.
+        if (quiet) {
+            // A push wake only needs the process long enough to fetch and
+            // post the message. It must never leave the connection entry
+            // behind, which is what covered the message it had just delivered.
+            stopForegroundCompat()
+            isForeground = false
+        } else {
+            applyWindowVisibility()
+        }
+        return START_NOT_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        scheduleRestart()
+        // Swiping the app out of recents is the user closing it. Nothing may
+        // outlive that: the previous implementation relied on JobScheduler to
+        // bring the service back minutes later, which posted the connection
+        // notification again with no app left to notify.
+        PushKeepAliveService.stop(this)
+        stopSelf()
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        try {
+            wakeLock?.release()
+        } catch (_: Throwable) {
+        }
+        wakeLock = null
         stopForegroundCompat()
         isRunning = false
         isForeground = false
-        if (PushServiceStore.keepAliveEnabled(this)) {
-            scheduleRestart()
-        }
         super.onDestroy()
     }
 
@@ -97,28 +144,21 @@ class PushKeepAliveService : Service() {
     /// reaching startForeground() is what the system punishes five seconds
     /// later.
     private fun goForeground(reason: String): Boolean {
-        // A fallback start is a silent safety net: it must stay invisible even
-        // when the user's resident-notification switch is on. Only a
-        // user-chosen in-app keep-alive may show the resident notification.
-        val resident = PushServiceStore.resident(this) &&
-            !PushServiceStore.keepAliveFallback(this)
-        // Android never allows a foreground service without a notification.
-        // The switch is about *seeing* it: when it is off the service enters
-        // the foreground on a channel created at IMPORTANCE_NONE, which the
-        // platform accepts but never shows in the shade or the status bar.
-        val channelId = if (resident) CHANNEL_VISIBLE else CHANNEL_HIDDEN
-        val notification = buildNotification(channelId, resident)
+        // Android keeps a socket only for a foreground service, and a
+        // foreground service must post a notification. There is exactly one
+        // channel, and its entry is only meant for the background.
+        val notification = buildNotification(CHANNEL_VISIBLE)
         val entered = enterForeground(notification, reason)
         isForeground = entered
-        // No stopForeground() here: leaving the foreground after satisfying
-        // the start turns this into an ordinary background service, which the
-        // platform stops a few minutes later. The quiet channel is IMPORTANCE_MIN,
-        // so the entry is silent and carries no status-bar icon.
         return entered
     }
 
     private fun enterForeground(notification: Notification, reason: String): Boolean {
         try {
+            // Cancel first: a startForeground() with an id the manager still
+            // holds would keep the old channel/importance for the entry.
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                .cancel(NOTIFICATION_ID)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -136,7 +176,42 @@ class PushKeepAliveService : Service() {
         }
     }
 
-    private fun buildNotification(channelId: String, resident: Boolean): Notification {
+    /// Applies the window state to the service.
+    ///
+    /// A resumed window needs no entry in the shade: the process is TOP, so a
+    /// started (non-foreground) service is not killed, and the socket stays
+    /// open in this very process. Going to the background re-promotes the
+    /// service, which posts the silent entry again.
+    ///
+    /// The old design kept the service foreground and only swapped channels.
+    /// Android rewrites a foreground service's channel to IMPORTANCE_LOW the
+    /// first time it is used (`NotificationManagerService.enqueue` raises
+    /// MIN/NONE "unless the user had an opinion otherwise"), so the hidden
+    /// channel became visible after its first post and never went back —
+    /// exactly the entry that stayed after returning to the app.
+    private fun applyWindowVisibility() {
+        if (PushServiceStore.foreground(this)) {
+            if (isForeground) {
+                stopForegroundCompat()
+                isForeground = false
+            }
+            // Nothing has to survive while the app is on screen.
+            cancelRestart(this)
+        } else {
+            if (!isForeground && !goForeground("window")) {
+                // Android refused the promotion (background start restriction).
+                // Leave the job to retry; the socket still lives in the process
+                // for as long as the system keeps it.
+                scheduleRestart()
+            }
+            // Still in recents: the connection may be restarted after the
+            // system reclaims the process. Swiping the task away cancels it
+            // (onTaskRemoved), so this never outlives the app.
+            if (PushServiceStore.keepAliveEnabled(this)) scheduleRestart()
+        }
+    }
+
+    private fun buildNotification(channelId: String): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
             ?: Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -151,18 +226,23 @@ class PushKeepAliveService : Service() {
             .setContentText(getString(R.string.push_keepalive_text))
             .setShowWhen(false)
             .setOngoing(true)
-            .setSilent(!resident)
+            .setSilent(true)
             .setContentIntent(pendingIntent)
-            .setPriority(
-                if (resident) NotificationCompat.PRIORITY_LOW
-                else NotificationCompat.PRIORITY_MIN,
-            )
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
 
     private fun createChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(NotificationManager::class.java)
+        // One channel only: a silent, low-importance entry that exists while
+        // the service is in the background. Older builds left a visible and a
+        // hidden id behind; a channel's importance is the user's once created,
+        // so those ids are dropped instead of being reused.
+        manager.deleteNotificationChannel("mithka_push_keepalive")
+        manager.deleteNotificationChannel("mithka_push_keepalive_quiet")
+        manager.deleteNotificationChannel("mithka_push_keepalive_hidden")
+        manager.deleteNotificationChannel("mithka_push_keepalive_hidden_v2")
         val visible = NotificationChannel(
             CHANNEL_VISIBLE,
             getString(R.string.push_keepalive_channel),
@@ -170,28 +250,9 @@ class PushKeepAliveService : Service() {
         ).apply {
             setShowBadge(false)
             setSound(null, null)
+            enableVibration(false)
         }
-        val quiet = NotificationChannel(
-            CHANNEL_QUIET,
-            getString(R.string.push_keepalive_channel_quiet),
-            NotificationManager.IMPORTANCE_MIN,
-        ).apply {
-            setShowBadge(false)
-            setSound(null, null)
-        }
-        // IMPORTANCE_NONE is a real channel importance: startForeground() is
-        // satisfied, the notification is never rendered. A fresh id, because
-        // the importance of an existing channel belongs to the user once it
-        // has been created and cannot be lowered from code.
-        val hidden = NotificationChannel(
-            CHANNEL_HIDDEN,
-            getString(R.string.push_keepalive_channel_hidden),
-            NotificationManager.IMPORTANCE_NONE,
-        ).apply {
-            setShowBadge(false)
-            setSound(null, null)
-        }
-        manager.createNotificationChannels(listOf(visible, quiet, hidden))
+        manager.createNotificationChannel(visible)
     }
 
     /**
@@ -232,12 +293,24 @@ class PushKeepAliveService : Service() {
 
     companion object {
         private const val TAG = "MithkaPush"
-        private const val CHANNEL_VISIBLE = "mithka_push_keepalive"
-        private const val CHANNEL_QUIET = "mithka_push_keepalive_quiet"
-        private const val CHANNEL_HIDDEN = "mithka_push_keepalive_hidden"
+        private const val CHANNEL_VISIBLE = "mithka_push_keepalive_visible_v2"
+        private const val EXTRA_QUIET = "mithka_push_keepalive_quiet"
         private const val NOTIFICATION_ID = 0x4D58
         private const val JOB_ID = 0x4D59
         private const val RESTART_INTERVAL_MS = 15 * 60 * 1000L
+
+        @Volatile
+        private var instance: PushKeepAliveService? = null
+
+        /// Re-posts the foreground notification after a resume/pause, because
+        /// only a resumed window suppresses it. Runs on the main thread; the
+        /// Activity and this service share the process.
+        fun refresh(context: Context) {
+            val service = instance ?: return
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                service.applyWindowVisibility()
+            }
+        }
 
         @Volatile
         var isRunning: Boolean = false
@@ -245,14 +318,24 @@ class PushKeepAliveService : Service() {
         @Volatile
         var isForeground: Boolean = false
 
-        fun start(context: Context) {
+        fun start(context: Context, quiet: Boolean = false) {
             try {
                 ContextCompat.startForegroundService(
                     context.applicationContext,
-                    Intent(context.applicationContext, PushKeepAliveService::class.java),
+                    Intent(context.applicationContext, PushKeepAliveService::class.java)
+                        .putExtra(EXTRA_QUIET, quiet),
                 )
             } catch (error: Throwable) {
                 android.util.Log.w(TAG, "Failed to start keep-alive service", error)
+            }
+        }
+
+        fun cancelRestart(context: Context) {
+            try {
+                val application = context.applicationContext
+                (application.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler)
+                    .cancel(JOB_ID)
+            } catch (_: Throwable) {
             }
         }
 

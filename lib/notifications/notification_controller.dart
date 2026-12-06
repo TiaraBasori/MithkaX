@@ -37,15 +37,20 @@ NotificationSurface notificationSurfaceFor({
   required AppLifecycleState lifecycleState,
   required bool inAppBannersEnabled,
   required bool systemNotificationsAvailable,
+  bool hasAttachedView = true,
 }) {
-  if (lifecycleState == AppLifecycleState.resumed) {
-    return inAppBannersEnabled
-        ? NotificationSurface.inApp
-        : NotificationSurface.none;
+  // Telegram and Nagram post to the system shade in every state: that is the
+  // surface with notification history, quick reply and heads-up, and it keeps
+  // working when the app is open, backgrounded or restarted without a window.
+  // The in-app banner is the fallback for a build where the permission is
+  // denied, not the default while the app happens to be visible.
+  if (systemNotificationsAvailable) return NotificationSurface.system;
+  if (lifecycleState == AppLifecycleState.resumed &&
+      hasAttachedView &&
+      inAppBannersEnabled) {
+    return NotificationSurface.inApp;
   }
-  return systemNotificationsAvailable
-      ? NotificationSurface.system
-      : NotificationSurface.none;
+  return NotificationSurface.none;
 }
 
 @visibleForTesting
@@ -110,7 +115,7 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
   // description are shown in Android's own settings and follow the app locale.
   static AndroidNotificationChannel get _androidChannel =>
       AndroidNotificationChannel(
-        'messages',
+        'messages_v2',
         AppStrings.t(AppStringKeys.notificationChannelMessagesName),
         description: AppStrings.t(
           AppStringKeys.notificationChannelMessagesDescription,
@@ -141,6 +146,11 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
   AppLifecycleState _state = AppLifecycleState.resumed;
   bool _ready = false;
   bool _notificationsAvailable = true;
+
+  /// Set by [PushDeviceRegistrar] so a permission granted while the app was in
+  /// the background can restart registration without the controller importing
+  /// the registrar back.
+  VoidCallback? onNotificationsBecameAvailable;
 
   /// False once the OS refused (or the user denied) notification permission;
   /// remote push is pointless in that state and the push transport falls back
@@ -255,6 +265,15 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
   }
 
   Future<void> requestPermissions() async {
+    // A keep-alive or push wake boots Dart with no window. The plugin's
+    // request runs through an Activity that does not exist and answers false
+    // even when the permission is granted; trusting that answer muted every
+    // notification for the rest of the process, which is exactly what a killed
+    // app reopened later looked like. Only read the state without a view.
+    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) {
+      await _refreshNotificationAvailability();
+      return;
+    }
     try {
       final androidGranted = await _plugin
           .resolvePlatformSpecificImplementation<
@@ -276,16 +295,63 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
           macosGranted == false) {
         _notificationsAvailable = false;
       }
-    } on PlatformException catch (error) {
-      _notificationsAvailable = false;
+      // The request's return value is only a hint: some ROMs answer false
+      // while the permission is in fact granted. The system state is the
+      // source of truth.
+      await _refreshNotificationAvailability();
+    } catch (error) {
+      // A widget test or an engine without the plugin has no platform
+      // instance; a permission request is advisory and must never take the
+      // settings page (or boot) down with a LateInitializationError.
       debugPrint('Local notification permission request failed: $error');
+      await _refreshNotificationAvailability();
+    }
+  }
+
+  /// Re-reads the OS notification switch and restart registration when it
+  /// came back on (the user may have flipped it in system settings while the
+  /// app was backgrounded).
+  Future<void> refreshNotificationAvailability() =>
+      _refreshNotificationAvailability();
+
+  Future<void> _refreshNotificationAvailability() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final enabled = await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.areNotificationsEnabled();
+      if (enabled == null) return;
+      final becameAvailable = enabled && !_notificationsAvailable;
+      _notificationsAvailable = enabled;
+      if (becameAvailable) onNotificationsBecameAvailable?.call();
+    } catch (error) {
+      // A test binding or a platform without the plugin has no notification
+      // platform instance; the check is advisory and must not break start-up.
+      debugPrint('Notification availability check failed: $error');
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _state = state;
-    if (state != AppLifecycleState.resumed) dismissInAppBanner();
+    if (state != AppLifecycleState.resumed) {
+      dismissInAppBanner();
+    } else {
+      unawaited(_refreshNotificationAvailability());
+    }
+  }
+
+  /// True when a resumed Activity owns this engine, false when the process
+  /// lives on through the keep-alive service. Null without the Android bridge.
+  Future<bool?> _nativeForeground() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await _pushChannel.invokeMethod<bool>('isForeground');
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _handle(Map<String, dynamic> update) async {
@@ -383,7 +449,9 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     final chatId = raw.int64('chat_id');
     final messageId = raw.int64('id');
     final content = raw.obj('content');
-    if (chatId == null || messageId == null || content == null) return;
+    if (chatId == null || messageId == null || content == null) {
+      return;
+    }
 
     final chat = await _chat(chatId, clientId: clientId);
     if (_isReadMessage(
@@ -397,10 +465,13 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     final effective = chat == null
         ? null
         : await _effectiveSettings(chat, clientId);
-    if (chat == null ||
-        effective == null ||
-        effective.muted ||
-        !await _isJoinedChat(chatId, chat, clientId: clientId)) {
+    if (chat == null || effective == null) {
+      return;
+    }
+    if (effective.muted) {
+      return;
+    }
+    if (!await _isJoinedChat(chatId, chat, clientId: clientId)) {
       return;
     }
 
@@ -408,16 +479,42 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
       content,
       isChannel: TDParse.chatKind(chat) == ChatKind.channel,
     );
-    if (KeywordBlocker.shared.matches(messageText)) return;
+    if (KeywordBlocker.shared.matches(messageText)) {
+      return;
+    }
     // Same id space as ChatMessage.senderId: users positive, chats negative.
     final sender = raw.obj('sender_id');
     final senderId = sender?.int64('user_id') ?? sender?.int64('chat_id');
-    if (HiddenSenderStore.shared.hides(senderId, chatId)) return;
+    if (HiddenSenderStore.shared.hides(senderId, chatId)) {
+      return;
+    }
+    // Dart's lifecycle is not the truth here: a cached engine restarted by
+    // the keep-alive service reports `resumed` with no window, and a stopped
+    // Activity is not always mirrored. A stale `resumed` sent every background
+    // message into an in-app banner nobody could see — the shade stayed empty
+    // while the connection notification was the only visible sign of life.
+    final nativeForeground = await _nativeForeground();
+    final lifecycleState = nativeForeground == null
+        ? _state
+        : (nativeForeground
+              ? AppLifecycleState.resumed
+              : AppLifecycleState.paused);
     final surface = notificationSurfaceFor(
-      lifecycleState: _state,
+      lifecycleState: lifecycleState,
       inAppBannersEnabled: _inAppBannersEnabled,
       systemNotificationsAvailable: _notificationsAvailable,
+      hasAttachedView:
+          WidgetsBinding.instance.platformDispatcher.views.isNotEmpty,
     );
+    // The conversation on screen needs no notification while the app is
+    // visible; every other conversation gets a heads-up in the shade, which is
+    // what Telegram and Nagram do.
+    if (surface == NotificationSurface.system &&
+        lifecycleState == AppLifecycleState.resumed &&
+        isActiveAccount &&
+        _isChatVisible(chatId)) {
+      return;
+    }
     // Only the system notification needs the icon in hand. Every other surface
     // still warms the app-group store the service extension reads for remote
     // pushes — it just no longer holds the banner behind a file read and a
@@ -432,7 +529,9 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
       }
     }
     if (surface == NotificationSurface.inApp) {
-      if (isActiveAccount && _isChatVisible(chatId)) return;
+      if (isActiveAccount && _isChatVisible(chatId)) {
+        return;
+      }
       final showPreview =
           effective.showPreview && _notificationPreferences.inAppPreview;
       final sender = showPreview

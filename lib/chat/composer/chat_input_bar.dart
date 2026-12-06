@@ -3754,8 +3754,12 @@ class _ChatInputBarState extends State<ChatInputBar>
                               Semantics(
                                 button: true,
                                 label: _replyKeyboardVisible
-                                    ? 'Hide bot keyboard'
-                                    : 'Show bot keyboard',
+                                    ? AppStrings.t(
+                                        AppStringKeys.chatHideBotKeyboard,
+                                      )
+                                    : AppStrings.t(
+                                        AppStringKeys.chatShowBotKeyboard,
+                                      ),
                                 child: GestureDetector(
                                   key: const ValueKey(
                                     'composerReplyKeyboardToggle',
@@ -4664,8 +4668,8 @@ class _ChatInputBarState extends State<ChatInputBar>
                           ? HeroAppIcons.chevronDown
                           : HeroAppIcons.tableCells,
                       semanticLabel: _replyKeyboardVisible
-                          ? 'Hide bot keyboard'
-                          : 'Show bot keyboard',
+                          ? AppStrings.t(AppStringKeys.chatHideBotKeyboard)
+                          : AppStrings.t(AppStringKeys.chatShowBotKeyboard),
                       active: _replyKeyboardVisible,
                       enabled: canToggleReplyKeyboard,
                       onTap: _toggleReplyKeyboard,

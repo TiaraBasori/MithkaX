@@ -505,18 +505,27 @@ extension _ChatViewHeaderMenu on _ChatViewState {
       showToast(context, AppStringKeys.chatDeleteUnavailable);
       return;
     }
-    final scope = await showTwoStepChatDeleteDialog(
-      context,
-      title: AppStringKeys.chatListDeleteChatQuestion,
-      selfOnlyDescription: AppStringKeys.chatInfoClearHistoryDescription.l10n(
+    final ChatDeleteScope? scope;
+    if (_vm.isSecretChat) {
+      final confirmed = await confirmSecretChatDeletion(
         context,
-      ),
-      capabilities: capabilities,
-      isGroupOrChannel: false,
-      isSavedMessages: false,
-      chatTitle: _chatDisplayTitle,
-      selfConfirmText: AppStringKeys.chatDelete,
-    );
+        chatTitle: _chatDisplayTitle,
+      );
+      scope = confirmed ? ChatDeleteScope.self : null;
+    } else {
+      scope = await showTwoStepChatDeleteDialog(
+        context,
+        title: AppStringKeys.chatListDeleteChatQuestion,
+        selfOnlyDescription: AppStringKeys.chatInfoClearHistoryDescription.l10n(
+          context,
+        ),
+        capabilities: capabilities,
+        isGroupOrChannel: false,
+        isSavedMessages: false,
+        chatTitle: _chatDisplayTitle,
+        selfConfirmText: AppStringKeys.chatDelete,
+      );
+    }
     if (!mounted || scope == null) return;
     try {
       if (scope == ChatDeleteScope.self) {

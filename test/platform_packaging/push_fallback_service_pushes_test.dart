@@ -28,6 +28,38 @@ void main() {
     expect(notifier, contains('parsed.chatId?.let { cancelChat(app, it) }'));
   });
 
+  test('an opaque push wakes the app instead of posting a placeholder', () {
+    final notifier = read(
+      'android/app/src/main/kotlin/x/empty/mithka/PushFallbackNotifier.kt',
+    );
+    // The caller needs to know whether anything was shown: false means wake.
+    expect(
+      notifier,
+      contains('fun post(context: Context, payload: String?): Boolean'),
+    );
+    // An encrypted push (or a message key without args) has no content to
+    // show and must not become a "新消息" entry nobody sent.
+    expect(
+      notifier,
+      contains('parsed.locKey.isEmpty() || !parsed.hasArguments'),
+    );
+
+    final receiver = read(
+      'android/app/src/main/kotlin/x/empty/mithka/MithkaMessagingReceiver.kt',
+    );
+    expect(receiver, contains('PushKeepAliveService.start(app, quiet = true)'));
+
+    final unified = read(
+      'android/app/src/main/kotlin/x/empty/mithka/UnifiedPushManager.kt',
+    );
+    expect(
+      unified,
+      contains(
+        'if (!PushFallbackNotifier.post(context, payload)) wake(context)',
+      ),
+    );
+  });
+
   test('the bridge exposes the autostart row and the fallback cancel', () {
     final bridge = read(
       'android/app/src/main/kotlin/x/empty/mithka/PushServiceBridge.kt',

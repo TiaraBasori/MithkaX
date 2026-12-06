@@ -440,7 +440,6 @@ abstract final class AppStringKeys {
       'mithkaxPushServiceUnifiedDescription';
   static const mithkaxPushServiceMicroGDescription =
       'mithkaxPushServiceMicroGDescription';
-  static const mithkaxPushServiceResident = 'mithkaxPushServiceResident';
   static const mithkaxPushServiceGateway = 'mithkaxPushServiceGateway';
   static const mithkaxPushServiceDistributor = 'mithkaxPushServiceDistributor';
   static const mithkaxPushServiceDistributorUnset =
@@ -457,6 +456,13 @@ abstract final class AppStringKeys {
   static const mithkaxPushServiceRetry = 'mithkaxPushServiceRetry';
   static const mithkaxPushServiceStatusUnavailable =
       'mithkaxPushServiceStatusUnavailable';
+
+  static const mithkaxPushServiceStatusNotificationsOff =
+      'mithkaxPushServiceStatusNotificationsOff';
+
+  static const mithkaxPushServiceOpenNotificationSettings =
+      'mithkaxPushServiceOpenNotificationSettings';
+
   static const mithkaxPushServiceRestartNote = 'mithkaxPushServiceRestartNote';
   static const mithkaxAutoStartSection = 'mithkaxAutoStartSection';
   static const mithkaxAutoStartTitle = 'mithkaxAutoStartTitle';
@@ -2497,6 +2503,14 @@ abstract final class AppStringKeys {
   static const messageActionReport = 'messageActionReport';
   static const messageActionSaveAs = 'messageActionSaveAs';
   static const messageActionSaveToPhotos = 'messageActionSaveToPhotos';
+
+  static const imageViewerSaveAlbumTitle = 'imageViewerSaveAlbumTitle';
+
+  static const imageViewerSaveAlbumMessage = 'imageViewerSaveAlbumMessage';
+
+  static const imageViewerSaveAlbumOne = 'imageViewerSaveAlbumOne';
+
+  static const imageViewerSaveAlbumAll = 'imageViewerSaveAlbumAll';
   static const messageActionSelectText = 'messageActionSelectText';
   static const messageActionSetTodo = 'messageActionSetTodo';
   static const messageActionSticker = 'messageActionSticker';
@@ -4518,7 +4532,6 @@ abstract final class AppStringKeys {
   static const publicDiscoveryLoadMore = 'publicDiscoveryLoadMore';
   static const publicDiscoveryPaidPublicSearch =
       'publicDiscoveryPaidPublicSearch';
-  static const publicDiscoveryPublicChannel = 'publicDiscoveryPublicChannel';
   static const savedMessagesRefreshSavedMessages =
       'savedMessagesRefreshSavedMessages';
   static const savedMessagesSearchSavedMessages =
@@ -5683,6 +5696,72 @@ abstract final class AppStringKeys {
   static const localPremiumTitle = 'localPremiumTitle';
   static const messageActionViewEdits = 'messageActionViewEdits';
   static const channelBottomBarActions = 'channelBottomBarActions';
+  static const filteredChatsTitle = 'filteredChatsTitle';
+  static const profilePhotoUpdated = 'profilePhotoUpdated';
+  static const profilePhotoSetProfile = 'profilePhotoSetProfile';
+  static const profilePhotoSetProfileDescription =
+      'profilePhotoSetProfileDescription';
+  static const profilePhotoSetPublic = 'profilePhotoSetPublic';
+  static const profilePhotoSetPublicDescription =
+      'profilePhotoSetPublicDescription';
+  static const profilePhotoUseCurrent = 'profilePhotoUseCurrent';
+  static const profilePhotoUsePublic = 'profilePhotoUsePublic';
+  static const profilePhotoDeleteFromHistory = 'profilePhotoDeleteFromHistory';
+  static const storyPublished = 'storyPublished';
+  static const storyPublishedCount = 'storyPublishedCount';
+  static const storyStealthViewsHidden = 'storyStealthViewsHidden';
+  static const storyViewCount = 'storyViewCount';
+  static const storyNotifyEnable = 'storyNotifyEnable';
+  static const storyNotifyMute = 'storyNotifyMute';
+  static const storyStealthActive = 'storyStealthActive';
+  static const storyStealthActivate = 'storyStealthActivate';
+  static const storyAreaLink = 'storyAreaLink';
+  static const storyAreaReact = 'storyAreaReact';
+  static const storyAreaViewMessage = 'storyAreaViewMessage';
+  static const storyAreaLocation = 'storyAreaLocation';
+  static const storyAreaVenue = 'storyAreaVenue';
+  static const storyAreaGift = 'storyAreaGift';
+  static const storyAreaOpen = 'storyAreaOpen';
+  static const storyAreaMessage = 'storyAreaMessage';
+  static const storyAreaStoryArea = 'storyAreaStoryArea';
+  static const storyAreaReaction = 'storyAreaReaction';
+  static const loginSendEmailCode = 'loginSendEmailCode';
+  static const loginVerifyEmail = 'loginVerifyEmail';
+  static const loginResetEmail = 'loginResetEmail';
+  static const loginEmailResetWait = 'loginEmailResetWait';
+  static const loginCodeSentToEmail = 'loginCodeSentToEmail';
+  static const loginCodeSentToPattern = 'loginCodeSentToPattern';
+  static const loginPremiumPurchaseDays = 'loginPremiumPurchaseDays';
+  static const loginPremiumPurchaseRequired = 'loginPremiumPurchaseRequired';
+  static const loginContinueWithAppStore = 'loginContinueWithAppStore';
+  static const loginPurchaseUnavailable = 'loginPurchaseUnavailable';
+  static const messageTranscribing = 'messageTranscribing';
+  static const messageTranscribeVoice = 'messageTranscribeVoice';
+  static const messageTranscribeVideo = 'messageTranscribeVideo';
+  static const pollNoVisibleVoters = 'pollNoVisibleVoters';
+  static const pollNoMatches = 'pollNoMatches';
+  static const pollAnonymous = 'pollAnonymous';
+  static const pollVoterListUnavailable = 'pollVoterListUnavailable';
+  static const videoNotePauseRecording = 'videoNotePauseRecording';
+  static const videoNoteStop = 'videoNoteStop';
+  static const videoNoteHint = 'videoNoteHint';
+  static const mediaChooseVideoCover = 'mediaChooseVideoCover';
+  static const mediaChangeVideoCover = 'mediaChangeVideoCover';
+  static const chatHideBotKeyboard = 'chatHideBotKeyboard';
+  static const chatShowBotKeyboard = 'chatShowBotKeyboard';
+  static const videoExpandPlayer = 'videoExpandPlayer';
+  static const desktopUnpinWindow = 'desktopUnpinWindow';
+  static const publicDiscoveryPublicChannel = 'publicDiscoveryPublicChannel';
+  static const invoiceTelegramInvoice = 'invoiceTelegramInvoice';
+  static const invoiceSavedPaymentMethod = 'invoiceSavedPaymentMethod';
+  static const invoiceAdditionalPaymentMethod =
+      'invoiceAdditionalPaymentMethod';
+  static const invoiceInvalidCardDetails = 'invoiceInvalidCardDetails';
+  static const bubbleRepoInvalidSwatches = 'bubbleRepoInvalidSwatches';
+  static const bubbleRepoInvalidImage = 'bubbleRepoInvalidImage';
+  static const memberListOwnershipUnavailable =
+      'memberListOwnershipUnavailable';
+  static const videoNotePreparing = 'videoNotePreparing';
 }
 
 abstract final class AppStrings {

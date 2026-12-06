@@ -1218,7 +1218,7 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
       addRow(
         _profileRow(
           HeroAppIcons.penToSquare.data,
-          'Manage stories',
+          AppStrings.t(AppStringKeys.businessToolsRightManageStories),
           onTap: _manageStories,
         ),
       );

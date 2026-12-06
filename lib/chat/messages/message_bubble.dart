@@ -1518,6 +1518,12 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   double _bubbleMaxWidth() =>
       messageBubbleMaxWidth(_layoutWidth ?? MediaQuery.sizeOf(context).width);
 
+  /// The bubble's floor width. A message with an inline keyboard stretches to
+  /// the keyboard's width — a narrow bubble above a full-width button row read
+  /// as two unrelated surfaces (Telegram widens it the same way).
+  double get _bubbleMinWidth =>
+      message.buttonRows.isNotEmpty ? _bubbleMaxWidth() : 0;
+
   double _mediaMaxWidth() =>
       math.min(_bubbleMaxWidth(), telegramDesktopMediaPreviewMaxSide);
 
@@ -1710,8 +1716,18 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // [_withFloatingMeta]): the counter band — views, forwards, the edited
     // pen — must be the LAST thing under a post, never wedged between the
     // bubble and its keyboard.
+    // A keyboard hangs under the bubble at the bubble column's full width.
+    // A narrower bubble above it read as two unrelated surfaces, so a message
+    // that carries buttons stretches its own surface to that same width —
+    // Telegram does the same: the keyboard defines the message's width.
+    final keyboardWidth = message.buttonRows.isNotEmpty
+        ? _bubbleMaxWidth()
+        : null;
     final contentWidget = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: _bubbleMaxWidth()),
+      constraints: BoxConstraints(
+        maxWidth: _bubbleMaxWidth(),
+        minWidth: keyboardWidth ?? 0,
+      ),
       child: body,
     );
     // The label is laid out in flow when it is shown for good, so the row keeps
@@ -2416,9 +2432,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                       transcription.isNotEmpty
                           ? transcription
                           : message.videoNoteTranscriptionPending
-                          ? 'Transcribing…'
+                          ? AppStrings.t(AppStringKeys.messageTranscribing)
                           : message.videoNoteTranscriptionError ??
-                                'Transcribe video message',
+                                AppStrings.t(
+                                  AppStringKeys.messageTranscribeVideo,
+                                ),
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.25,
@@ -3392,7 +3410,10 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       key: ValueKey('messageTextBubble-${message.id}'),
       outgoing: outgoing,
       constraints: width == null
-          ? BoxConstraints(maxWidth: _bubbleMaxWidth())
+          ? BoxConstraints(
+              maxWidth: _bubbleMaxWidth(),
+              minWidth: _bubbleMinWidth,
+            )
           : BoxConstraints.tightFor(width: width),
       padding: resolvedBubblePadding,
       borderRadius: _messageBorderRadius(messageTextBubbleRadius),
@@ -6737,8 +6758,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                           voice.transcription.isNotEmpty
                               ? voice.transcription
                               : voice.transcriptionPending
-                              ? 'Transcribing…'
-                              : voice.transcriptionError ?? 'Transcribe voice',
+                              ? AppStrings.t(AppStringKeys.messageTranscribing)
+                              : voice.transcriptionError ??
+                                    AppStrings.t(
+                                      AppStringKeys.messageTranscribeVoice,
+                                    ),
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.25,

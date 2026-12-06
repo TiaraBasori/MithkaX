@@ -131,11 +131,13 @@ void main() {
 
   test('manual Android plugin registry includes firebase_messaging', () {
     final source = File(
-      'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/AppPluginRegistrant.kt',
     ).readAsStringSync();
     // The app registers plugins by hand instead of calling
     // GeneratedPluginRegistrant. Without this entry FirebaseMessaging's method
     // channel has no handler, so getToken() fails before it reaches FCM.
+    // The list lives in AppPluginRegistrant because a push can boot the
+    // engine before any Activity exists.
     expect(
       source,
       contains(
@@ -148,18 +150,13 @@ void main() {
     final source = File(
       'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
     ).readAsStringSync();
-    // A non-resident run still has to stay in the foreground: dropping to a
-    // background service right after startForeground() is what the platform
-    // stops a few minutes later. The quiet IMPORTANCE_MIN channel is what makes
-    // it invisible instead.
-    expect(source, contains('CHANNEL_QUIET'));
-    expect(source, contains('IMPORTANCE_MIN'));
-    // The promotion itself must be the last word: no stopForeground() on the
-    // start path.
-    expect(
-      source.replaceAll(RegExp(r'//[^\n]*'), ''),
-      isNot(contains('stopForegroundCompat()\n        return entered')),
-    );
+    // One silent channel; the entry only exists while the service is in the
+    // foreground, and the service leaves the foreground while a window is up.
+    expect(source, contains('CHANNEL_VISIBLE'));
+    expect(source, contains('IMPORTANCE_LOW'));
+    expect(source, contains('setSilent(true)'));
+    expect(source, isNot(contains('CHANNEL_QUIET')));
+    expect(source, contains('applyWindowVisibility()'));
   });
 
   test('the keep-alive restarts through a job and owns an engine', () {

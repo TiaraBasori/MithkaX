@@ -11,12 +11,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../components/app_icons.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
 import '../notifications/auto_start_permission.dart';
 import '../notifications/battery_optimization.dart';
+import '../notifications/notification_controller.dart';
 import '../notifications/push_device_registrar.dart';
 import '../notifications/push_service_settings.dart';
 import '../theme/app_motion.dart';
@@ -36,6 +38,8 @@ class _PushServiceSectionState extends State<PushServiceSection>
   final PushServiceStatus _status = PushServiceStatus.shared;
   final BatteryOptimizationStatus _battery = BatteryOptimizationStatus.shared;
   final AutoStartPermission _autoStart = AutoStartPermission.shared;
+  bool _notificationsOn =
+      NotificationController.shared.systemNotificationsAvailable;
 
   @override
   void initState() {
@@ -48,6 +52,19 @@ class _PushServiceSectionState extends State<PushServiceSection>
     unawaited(_settings.ensureInitialized());
     unawaited(_battery.refresh());
     unawaited(_autoStart.refresh());
+    // Opening this page is a user gesture: if the OS never answered the
+    // permission question, this is the moment to ask it.
+    unawaited(NotificationController.shared.requestPermissions());
+    unawaited(_refreshNotifications());
+  }
+
+  Future<void> _refreshNotifications() async {
+    await NotificationController.shared.refreshNotificationAvailability();
+    if (!mounted) return;
+    setState(() {
+      _notificationsOn =
+          NotificationController.shared.systemNotificationsAvailable;
+    });
   }
 
   @override
@@ -67,6 +84,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
     if (state == AppLifecycleState.resumed) {
       unawaited(_battery.refresh());
       unawaited(_autoStart.refresh());
+      unawaited(_refreshNotifications());
     }
   }
 
@@ -88,9 +106,11 @@ class _PushServiceSectionState extends State<PushServiceSection>
         _status.error == 'unified_unavailable') {
       return AppStrings.t('mithkaxPushServiceStatusNoDistributor');
     }
+    if (_status.error == 'notifications_disabled') {
+      return AppStrings.t('mithkaxPushServiceStatusNotificationsOff');
+    }
     if (_status.error == 'fcm_unavailable' ||
-        _status.error == 'registration_failed' ||
-        _status.error == 'notifications_disabled') {
+        _status.error == 'registration_failed') {
       return AppStrings.t('mithkaxPushServiceStatusUnavailable');
     }
     if (_settings.kind == PushServiceKind.inApp) {
@@ -184,15 +204,6 @@ class _PushServiceSectionState extends State<PushServiceSection>
               ),
               onTap: _pickKind,
             ),
-            if (kind == PushServiceKind.inApp)
-              SettingsSwitchRow(
-                key: const ValueKey('mithkax-push-resident-notification'),
-                title: AppStrings.t('mithkaxPushServiceResident'),
-                value: _settings.residentNotification,
-                leading: const SettingsLeadingIcon(icon: HeroAppIcons.bell),
-                onChanged: (value) =>
-                    unawaited(_settings.setResidentNotification(value)),
-              ),
             if (kind == PushServiceKind.unifiedPush) ...[
               SettingsRow(
                 key: const ValueKey('mithkax-push-gateway'),
@@ -228,6 +239,15 @@ class _PushServiceSectionState extends State<PushServiceSection>
                 ),
                 showChevron: false,
                 onTap: () => unawaited(_copyDetail(context)),
+              ),
+            if (!_notificationsOn || _status.error == 'notifications_disabled')
+              SettingsRow(
+                key: const ValueKey('mithkax-push-open-notification-settings'),
+                title: AppStrings.t(
+                  'mithkaxPushServiceOpenNotificationSettings',
+                ),
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.bell),
+                onTap: () => unawaited(openAppSettings()),
               ),
             if (_hasError)
               SettingsRow(

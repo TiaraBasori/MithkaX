@@ -40,7 +40,6 @@ import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -230,6 +229,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.onResume()
         leftByUser = false
         PushServiceStore.setForeground(this, true)
+        PushKeepAliveService.refresh(this)
         mithkaPro?.onActivityResumed()
         FVideoPictureInPicturePlugin.onActivityResumed(this)
         if (fullscreenSystemUi) applyFullscreenSystemUi()
@@ -257,6 +257,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onPause() {
         PushServiceStore.setForeground(this, false)
+        PushKeepAliveService.refresh(this)
         mithkaPro?.onActivityPaused()
         FVideoPictureInPicturePlugin.onActivityPaused(this)
         super.onPause()
@@ -1531,55 +1532,11 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun registerPlugins(flutterEngine: FlutterEngine) {
-        // Keep per-plugin isolation while matching the generated production registry.
-        // test/android_plugin_registration_test.dart guards dependency drift.
-        val pluginClasses = buildList {
-            add("com.llfbandit.app_links.AppLinksPlugin")
-            add("com.ryanheise.audio_session.AudioSessionPlugin")
-            add("io.flutter.plugins.camerax.CameraAndroidCameraxPlugin")
-            add("com.fluttercavalry.fc_native_video_thumbnail.FcNativeVideoThumbnailPlugin")
-            add("com.mr.flutter.plugin.filepicker.FilePickerPlugin")
-            add("io.flutter.plugins.firebase.analytics.FlutterFirebaseAnalyticsPlugin")
-            add("io.flutter.plugins.firebase.core.FlutterFirebaseCorePlugin")
-            add("io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingPlugin")
-            add("com.dexterous.flutterlocalnotifications.FlutterLocalNotificationsPlugin")
-            add("io.flutter.plugins.flutter_plugin_android_lifecycle.FlutterAndroidLifecyclePlugin")
-            add("com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin")
-            add("xyz.canardoux.fluttersound.FlutterSound")
-            add("com.mediadevkit.fvp.FvpPlugin")
-            add("com.baseflow.geolocator.GeolocatorPlugin")
-            add("io.flutter.plugins.imagepicker.ImagePickerPlugin")
-            add("com.fluttercandies.photo_manager.PhotoManagerPlugin")
-            add("com.github.dart_lang.jni.JniPlugin")
-            add("com.gurfdev.light_compressor_v2.LightCompressorPlugin")
-            add("io.flutter.plugins.localauth.LocalAuthPlugin")
-            add("dev.steenbakker.mobile_scanner.MobileScannerPlugin")
-            add("com.crazecoder.openfile.OpenFilePlugin")
-            add("dev.fluttercommunity.plus.packageinfo.PackageInfoPlugin")
-            add("io.flutter.plugins.pathprovider.PathProviderPlugin")
-            add("com.baseflow.permissionhandler.PermissionHandlerPlugin")
-            add("com.llfbandit.record.RecordPlugin")
-            add("dev.fluttercommunity.plus.sensors.SensorsPlugin")
-            add("io.sentry.flutter.SentryFlutterPlugin")
-            add("io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin")
-            add("com.iebb.cineplay_pip.FVideoPictureInPicturePlugin")
-            add("io.flutter.plugins.urllauncher.UrlLauncherPlugin")
-            add("io.flutter.plugins.videoplayer.VideoPlayerPlugin")
-            add("io.flutter.plugins.webviewflutter.WebViewFlutterPlugin")
-        }
-
-        for (className in pluginClasses) {
-            try {
-                val plugin = Class
-                    .forName(className, false, javaClass.classLoader)
-                    .asSubclass(FlutterPlugin::class.java)
-                    .getDeclaredConstructor()
-                    .newInstance()
-                flutterEngine.plugins.add(plugin)
-            } catch (e: Exception) {
-                Log.e("Mithka", "Error registering plugin $className", e)
-            }
-        }
+        // The push keep-alive can create this engine before any window exists
+        // (see CachedEngine), so registration lives in one idempotent place
+        // that both entrances share. test/mithkax_startup_crash_test.dart
+        // guards the class list and the once-per-engine rule.
+        AppPluginRegistrant.register(flutterEngine)
     }
 
     private fun trimVideo(path: String, startMs: Long, endMs: Long): String {

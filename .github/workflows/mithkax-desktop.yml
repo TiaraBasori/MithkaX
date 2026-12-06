@@ -9,7 +9,9 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
-    tags: ['v*']
+    # No tag trigger: a release is cut from the master run's artifacts. A tag
+    # push used to start a second full build that had to be cancelled, and the
+    # cancelled jobs stayed on the released commit as red X marks.
 
 permissions:
   contents: write

@@ -110,7 +110,14 @@ class _TelegramRichTextState extends State<TelegramRichText> {
     final theme = context.watch<ThemeController?>();
     _display = (theme?.panguOnReceive ?? false)
         ? _spacing.resolve(widget.text, widget.entities)
-        : PanguDisplay(widget.text, widget.entities, const []);
+        : PanguDisplay(
+            PanguSpacing.normalizeApostrophes(
+              widget.text,
+              PanguSpacing.protectedRangesFor(widget.entities),
+            ),
+            widget.entities,
+            const [],
+          );
     var baseStyle =
         widget.style ??
         DefaultTextStyle.of(

@@ -193,6 +193,13 @@ class PushDeviceRegistrar {
     final platform = debugPlatformName();
     if (platform != 'ios' && platform != 'android') return;
     _running = true;
+    NotificationController.shared.onNotificationsBecameAvailable = () {
+      unawaited(retry());
+    };
+    // A process restarted by the keep-alive service may have read the
+    // permission before the window existed; never register (or refuse to)
+    // against a stale answer.
+    await NotificationController.shared.refreshNotificationAvailability();
     await _pushSettings.ensureInitialized();
     _recordPreferences ??= await SharedPreferences.getInstance();
     _loadLastRegistrationRecord();

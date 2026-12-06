@@ -829,19 +829,20 @@ class _ProfileViewState extends State<ProfileView> {
                       : const SizedBox.shrink(),
                 ),
               GestureDetector(
+                key: const ValueKey('sidebar-theme-toggle-button'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () => theme.toggleDayNight(Theme.of(context).brightness),
-                // While 跟随系统 is selected, a long press flips day/night for
-                // this run only: it is never persisted and the next system
-                // brightness change puts the app back on the system setting.
-                onLongPress: () => theme.toggleDayNightTemporarily(
-                  Theme.of(context).brightness,
-                ),
+                // A long press is the way back to 跟随系统: one short tick,
+                // stored like any other mode change. No Tooltip here — its
+                // long-press trigger would swallow the gesture and paint a
+                // grey label over the sidebar.
+                onLongPress: theme.followSystem,
                 child: _barItem(
                   isDark ? HeroAppIcons.sun : HeroAppIcons.moon,
                   isDark
                       ? AppStrings.t(AppStringKeys.profileDayMode)
                       : AppStrings.t(AppStringKeys.profileNightMode),
+                  tooltipOnLongPress: false,
                 ),
               ),
               const Spacer(),
@@ -863,16 +864,23 @@ class _ProfileViewState extends State<ProfileView> {
     unawaited(ProxyStatusController.shared.refresh());
   }
 
-  Widget _barItem(AppIconData icon, String tooltip) {
+  Widget _barItem(
+    AppIconData icon,
+    String label, {
+    bool tooltipOnLongPress = true,
+  }) {
     final c = context.colors;
-    return Tooltip(
-      message: tooltip,
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Center(child: AppIcon(icon, size: 24, color: c.textPrimary)),
-      ),
+    final glyph = SizedBox(
+      width: 48,
+      height: 48,
+      child: Center(child: AppIcon(icon, size: 24, color: c.textPrimary)),
     );
+    if (!tooltipOnLongPress) {
+      // Keep the label for screen readers without giving the pointer a
+      // long-press handler that competes with the temporary switch.
+      return Semantics(label: label, button: true, child: glyph);
+    }
+    return Tooltip(message: label, child: glyph);
   }
 
   /// The sidebar's ghost-mode glyph: eyeSlash that lights up in the brand

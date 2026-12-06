@@ -870,6 +870,10 @@ extension _ChatViewChrome on _ChatViewState {
         reordering: _reorderingTopicTabs,
         onReorder: _reorderTopicTabs,
         onReorderDone: () => _updateState(() => _reorderingTopicTabs = false),
+        onMarkRead: (id) {
+          final topic = _topicById(id);
+          if (topic != null) unawaited(_markTopicRead(topic));
+        },
       );
     }
     return TopicTabStrip(
@@ -886,6 +890,10 @@ extension _ChatViewChrome on _ChatViewState {
       reordering: _reorderingTopicTabs,
       onReorder: _reorderTopicTabs,
       onReorderDone: () => _updateState(() => _reorderingTopicTabs = false),
+      onMarkRead: (id) {
+        final topic = _topicById(id);
+        if (topic != null) unawaited(_markTopicRead(topic));
+      },
     );
   }
 

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../app/adaptive_split_layout.dart';
 import '../chat/stickers/custom_emoji.dart';
 import '../components/app_icons.dart';
-import '../components/chat_folder_icons.dart';
 import '../components/full_page_back_swipe.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
@@ -109,6 +108,7 @@ class TopicNavigationLayout extends StatelessWidget {
     required this.child,
     this.onCreateTopic,
     this.onMarkAllRead,
+    this.onMarkRead,
     this.onTopicMenu,
     this.generalAvatarTitle = '',
     this.generalAvatarPhoto,
@@ -129,6 +129,9 @@ class TopicNavigationLayout extends StatelessWidget {
 
   /// Clears every unread topic at once; null while no topic is unread.
   final VoidCallback? onMarkAllRead;
+
+  /// Clears one topic by id when its badge is dragged away.
+  final ValueChanged<int>? onMarkRead;
   final TopicRowMenuRequest? onTopicMenu;
   final String generalAvatarTitle;
   final TdFileRef? generalAvatarPhoto;
@@ -162,6 +165,7 @@ class TopicNavigationLayout extends StatelessWidget {
       onSelected: onSelected,
       onCreateTopic: vertical ? onCreateTopic : null,
       onMarkAllRead: onMarkAllRead,
+      onMarkRead: onMarkRead,
       onTopicMenu: onTopicMenu,
       generalAvatarTitle: generalAvatarTitle,
       generalAvatarPhoto: generalAvatarPhoto,
@@ -211,6 +215,7 @@ class _TopicNavigation extends StatelessWidget {
     required this.onSelected,
     this.onCreateTopic,
     this.onMarkAllRead,
+    this.onMarkRead,
     this.onTopicMenu,
     this.generalAvatarTitle = '',
     this.generalAvatarPhoto,
@@ -227,6 +232,7 @@ class _TopicNavigation extends StatelessWidget {
   final ValueChanged<int?> onSelected;
   final VoidCallback? onCreateTopic;
   final VoidCallback? onMarkAllRead;
+  final ValueChanged<int>? onMarkRead;
   final TopicRowMenuRequest? onTopicMenu;
   final String generalAvatarTitle;
   final TdFileRef? generalAvatarPhoto;
@@ -291,6 +297,9 @@ class _TopicNavigation extends StatelessWidget {
             : (details) => onTopicMenu!(topic, details.globalPosition),
         generalAvatarTitle: generalAvatarTitle,
         generalAvatarPhoto: generalAvatarPhoto,
+        onClearUnread: topic == null || onMarkRead == null
+            ? null
+            : () => onMarkRead!(topic.id),
       );
     },
   );
@@ -366,6 +375,9 @@ class _TopicNavigation extends StatelessWidget {
                       key: ValueKey('topic-navigation-unread-${topic.id}'),
                       count: topic.unreadCount,
                       muted: topic.isMuted,
+                      onClear: onMarkRead == null
+                          ? null
+                          : () => onMarkRead!(topic.id),
                     ),
                   ],
                 ],
@@ -514,6 +526,7 @@ class TopicTabStrip extends StatefulWidget {
     this.reordering = false,
     this.onReorder,
     this.onReorderDone,
+    this.onMarkRead,
   });
 
   /// The chat whose topics these are; keys the scroll-offset memory.
@@ -531,6 +544,9 @@ class TopicTabStrip extends StatefulWidget {
   /// Pre-formatted count text for [topics]' total unread; when null the strip
   /// derives per-topic labels itself (capped at 99+).
   final String? Function(int count)? badgeOverflowLabel;
+
+  /// Clears one topic when its badge is dragged away.
+  final ValueChanged<int>? onMarkRead;
 
   /// Shows the trailing shimmer tab while a topic page is still in flight.
   final bool isLoading;
@@ -660,6 +676,9 @@ class _TopicTabStripState extends State<TopicTabStrip> {
                               ? null
                               : (anchor) =>
                                     widget.onLongPress?.call(topic, anchor),
+                          onClearUnread: topic == null
+                              ? null
+                              : () => widget.onMarkRead?.call(topic.id),
                         );
                       },
                     ),
@@ -727,6 +746,7 @@ class TopicTabsSideBar extends StatefulWidget {
     required this.topics,
     required this.selectedTopicId,
     required this.onSelected,
+    this.onMarkRead,
     this.showUnreadBadges = true,
     this.badgeOverflowLabel,
     this.isLoading = false,
@@ -748,6 +768,7 @@ class TopicTabsSideBar extends StatefulWidget {
   /// The open transcript's topic id; null = the "All" pseudo-topic.
   final int? selectedTopicId;
   final ValueChanged<int?> onSelected;
+  final ValueChanged<int>? onMarkRead;
 
   /// Folder-tab badge parity: honours the chat-list unread-badge setting.
   final bool showUnreadBadges;
@@ -831,6 +852,9 @@ class _TopicTabsSideBarState extends State<TopicTabsSideBar> {
                         showUnreadBadge: widget.showUnreadBadges,
                         badgeOverflowLabel: widget.badgeOverflowLabel,
                         onTap: () => widget.onSelected(topic?.id),
+                        onClearUnread: topic == null
+                            ? null
+                            : () => widget.onMarkRead?.call(topic.id),
                         onLongPress: topic == null
                             ? null
                             : (anchor) =>
@@ -872,6 +896,7 @@ class _TopicTabsSideBarState extends State<TopicTabsSideBar> {
             showUnreadBadge: widget.showUnreadBadges,
             badgeOverflowLabel: widget.badgeOverflowLabel,
             onTap: () => widget.onSelected(topic.id),
+            onClearUnread: () => widget.onMarkRead?.call(topic.id),
           ),
         );
       },
@@ -891,14 +916,22 @@ class _SideTopicTab extends StatelessWidget {
     this.onLongPress,
     this.showUnreadBadge = true,
     this.badgeOverflowLabel,
+    this.onClearUnread,
   });
 
   final TopicNavigationItem? topic;
+  final VoidCallback? onClearUnread;
   final bool selected;
   final VoidCallback onTap;
   final ValueChanged<Rect>? onLongPress;
   final bool showUnreadBadge;
   final String? Function(int count)? badgeOverflowLabel;
+
+  String _badgeLabel(int count) {
+    final custom = badgeOverflowLabel?.call(count);
+    if (custom != null) return custom;
+    return count > 99 ? '99+' : '$count';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -974,10 +1007,13 @@ class _SideTopicTab extends StatelessWidget {
                           Positioned(
                             top: -2,
                             right: AppSpacing.xs,
-                            child: FolderUnreadBadge(
+                            child: UnreadBadge(
                               key: ValueKey('topic-tab-unread-${topic!.id}'),
+                              count: unread,
+                              muted: topic!.isMuted,
                               label: _badgeLabel(unread),
-                              accent: !topic!.isMuted,
+                              hitSize: 32,
+                              onClear: onClearUnread,
                             ),
                           ),
                       ],
@@ -1003,12 +1039,6 @@ class _SideTopicTab extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _badgeLabel(int count) {
-    final custom = badgeOverflowLabel?.call(count);
-    if (custom != null) return custom;
-    return count > 99 ? '99+' : '$count';
   }
 }
 
@@ -1127,16 +1157,24 @@ class _TopicTab extends StatelessWidget {
     this.onLongPress,
     this.showUnreadBadge = true,
     this.badgeOverflowLabel,
+    this.onClearUnread,
   });
 
   final TopicNavigationItem? topic;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onClearUnread;
 
   /// Reports the tab's global rect so the host can hang its menu there.
   final ValueChanged<Rect>? onLongPress;
   final bool showUnreadBadge;
   final String? Function(int count)? badgeOverflowLabel;
+
+  String _badgeLabel(int count) {
+    final custom = badgeOverflowLabel?.call(count);
+    if (custom != null) return custom;
+    return count > 99 ? '99+' : '$count';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1196,10 +1234,13 @@ class _TopicTab extends StatelessWidget {
                 ),
                 if (showUnreadBadge && !isAll && unread > 0) ...[
                   const SizedBox(width: 5),
-                  FolderUnreadBadge(
+                  UnreadBadge(
                     key: ValueKey('topic-tab-unread-${topic!.id}'),
+                    count: unread,
+                    muted: topic!.isMuted,
                     label: _badgeLabel(unread),
-                    accent: !topic!.isMuted,
+                    hitSize: 32,
+                    onClear: onClearUnread,
                   ),
                 ],
               ],
@@ -1217,11 +1258,5 @@ class _TopicTab extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _badgeLabel(int count) {
-    final custom = badgeOverflowLabel?.call(count);
-    if (custom != null) return custom;
-    return count > 99 ? '99+' : '$count';
   }
 }

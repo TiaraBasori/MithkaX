@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/l10n/preview_texts.dart';
+import 'package:mithka/platform/app_haptics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/messages/message_double_tap_action.dart';
 import '../chat/messages/quick_reaction_choice.dart';
@@ -1491,20 +1492,9 @@ class ThemeController extends ChangeNotifier {
   late bool _showFolderUnreadBadges;
   late bool _hideAllChatsFolder;
 
-  /// A day/night flip the user asked for with a long press while the stored
-  /// mode is 跟随系统: it paints this run only and is dropped when the system
-  /// itself switches, so the app never stops following the system.
-  AppearanceMode? _temporaryMode;
-
   AppearanceMode get mode => _mode;
 
-  /// What is actually painted: [mode], unless a session-only flip is active.
-  AppearanceMode get effectiveMode =>
-      _mode == AppearanceMode.system && _temporaryMode != null
-      ? _temporaryMode!
-      : _mode;
-
-  Brightness get effectiveBrightness => switch (effectiveMode) {
+  Brightness get effectiveBrightness => switch (_mode) {
     AppearanceMode.light => Brightness.light,
     AppearanceMode.dark => Brightness.dark,
     AppearanceMode.system =>
@@ -1512,7 +1502,7 @@ class ThemeController extends ChangeNotifier {
   };
 
   bool get themingEnabled => _themingEnabled;
-  ThemeMode get themeMode => effectiveMode.themeMode;
+  ThemeMode get themeMode => _mode.themeMode;
   Color get brandColor => _brandColor;
   TelegramCloudTheme? get lightCloudTheme => _lightCloudTheme;
   TelegramCloudTheme? get darkCloudTheme => _darkCloudTheme;
@@ -1762,7 +1752,6 @@ class ThemeController extends ChangeNotifier {
   }
 
   void _loadScopedThemeSettings() {
-    _temporaryMode = null;
     _mode = AppearanceMode.values.firstWhere(
       (mode) => mode.name == _prefs.getString(_scopedThemeKey(_modeKey)),
       orElse: () => AppearanceMode.system,
@@ -1807,9 +1796,6 @@ class ThemeController extends ChangeNotifier {
 
   void setActiveAccountSlot(int value, {int? userId}) {
     if (_activeAccountSlot == value && _activeAccountUserId == userId) return;
-    // A session-only day/night flip belongs to the account the user was
-    // looking at; switching accounts returns to that account's stored mode.
-    _temporaryMode = null;
     _activeAccountSlot = value;
     _activeAccountUserId = userId;
     if (userId != null) {
@@ -2411,9 +2397,6 @@ class ThemeController extends ChangeNotifier {
   }
 
   set mode(AppearanceMode value) {
-    // An explicit choice (including a plain tap on the day/night switch)
-    // retires a long-press flip; the stored mode is the only truth afterwards.
-    _temporaryMode = null;
     if (_mode == value) return;
     _mode = value;
     _prefs.setString(_scopedThemeKey(_modeKey), value.name);
@@ -2434,28 +2417,14 @@ class ThemeController extends ChangeNotifier {
     };
   }
 
-  /// The sidebar switch's long press: flip day/night for this run only.
+  /// The sidebar switch's long press: go back to 跟随系统.
   ///
-  /// While 跟随系统 is selected the flip never touches the stored mode and is
-  /// never persisted; the next system brightness change drops it, so the app
-  /// still follows the system. In an explicit mode there is nothing temporary
-  /// to do — the press is a normal toggle.
-  void toggleDayNightTemporarily(Brightness currentBrightness) {
-    if (_mode != AppearanceMode.system) {
-      toggleDayNight(currentBrightness);
-      return;
-    }
-    _temporaryMode = currentBrightness == Brightness.dark
-        ? AppearanceMode.light
-        : AppearanceMode.dark;
-    notifyListeners();
-  }
-
-  /// Drops a session-only flip once the system brightness moved.
-  void handlePlatformBrightnessChanged() {
-    if (_temporaryMode == null) return;
-    _temporaryMode = null;
-    notifyListeners();
+  /// A long press is the way out of an explicit light/dark choice, so it is
+  /// stored like any other mode change. The same short tick as opening the
+  /// archive answers the press; the icon is the only visual response.
+  void followSystem() {
+    unawaited(AppHaptics.tap());
+    mode = AppearanceMode.system;
   }
 
   /// The active scope's accent / brand color.
@@ -2603,7 +2572,6 @@ class ThemeController extends ChangeNotifier {
   }
 
   void _restoreUiBeforeCloudTheme() {
-    _temporaryMode = null;
     _mode = AppearanceMode.values.firstWhere(
       (value) => value.name == _prefs.getString(_preCloudThemeModeKey),
       orElse: () => AppearanceMode.system,

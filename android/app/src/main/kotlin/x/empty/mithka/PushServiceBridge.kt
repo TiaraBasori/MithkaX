@@ -70,6 +70,13 @@ class PushServiceBridge(
 
             "getPushStatus" -> result.success(status(context))
 
+            // The Dart lifecycle can lag behind the window (a cached engine
+            // restarted by the service reports `resumed` with no window, and a
+            // stopped Activity is not always mirrored). The native flag is
+            // written from onResume/onPause and is the truth the notification
+            // surface needs.
+            "isForeground" -> result.success(PushServiceStore.foreground(context))
+
             "isIgnoringBatteryOptimizations" ->
                 result.success(isIgnoringBatteryOptimizations(context))
 

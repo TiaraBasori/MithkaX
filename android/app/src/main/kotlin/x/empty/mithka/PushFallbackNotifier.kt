@@ -21,7 +21,7 @@ import org.json.JSONObject
  * reopens the app so TDLib can sync.
  */
 object PushFallbackNotifier {
-    private const val CHANNEL_ID = "mithka_push_messages"
+    private const val CHANNEL_ID = "mithka_push_messages_v2"
     private const val NOTIFICATION_ID_BASE = 0x4D590000
     private const val PREFS = "mithka_push_notifications"
     private const val KEY_POSTED = "posted_ids"
@@ -57,7 +57,16 @@ object PushFallbackNotifier {
         prefs.edit().putStringSet(KEY_POSTED, stored + id.toString()).apply()
     }
 
-    fun post(context: Context, payload: String?) {
+    /**
+     * Renders [payload] as a notification and returns whether one was posted.
+     *
+     * A `false` means the caller should wake the app instead: the payload is
+     * either opaque (an encrypted push this process cannot read), a service
+     * push with nothing to show, or a message push without arguments. The
+     * engine then fetches the truth from the server and posts the real
+     * notification, instead of a placeholder no message corresponds to.
+     */
+    fun post(context: Context, payload: String?): Boolean {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -65,7 +74,7 @@ object PushFallbackNotifier {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
         ensureChannel(app)
         val parsed = parse(app, payload)
@@ -78,8 +87,13 @@ object PushFallbackNotifier {
             if (parsed.locKey == "READ_HISTORY") {
                 parsed.chatId?.let { cancelChat(app, it) }
             }
-            return
+            return false
         }
+        // An encrypted push arrives as base64 the native side cannot open
+        // (the key lives in TDLib's database), so it parses to no loc_key.
+        // Guessing "新消息" from it is what produced a contentless entry for
+        // every read receipt; the same goes for a message key without args.
+        if (parsed.locKey.isEmpty() || !parsed.hasArguments) return false
         // MUST be the enabled launcher component, not MainActivity: naming the
         // alias target starts a second Activity (and a second FlutterEngine) in
         // a process that already has one, and TDLib aborts on a second receive
@@ -117,10 +131,12 @@ object PushFallbackNotifier {
             .build()
         val id = parsed.chatId?.let { notificationIdFor(it) }
             ?: (NOTIFICATION_ID_BASE + (System.currentTimeMillis().hashCode() and 0xFFFF))
-        try {
+        return try {
             NotificationManagerCompat.from(app).notify(id, notification)
             rememberPosted(app, id)
+            true
         } catch (_: SecurityException) {
+            false
         }
     }
 
@@ -198,6 +214,7 @@ object PushFallbackNotifier {
         val chatId: Long?,
         val tapPayload: String?,
         val locKey: String,
+        val hasArguments: Boolean,
     )
 
     private fun parse(context: Context, payload: String?): Parsed {
@@ -208,6 +225,7 @@ object PushFallbackNotifier {
             null,
             null,
             "",
+            hasArguments = false,
         )
         if (payload.isNullOrBlank()) return fallback
         val root = try {
@@ -269,6 +287,6 @@ object PushFallbackNotifier {
         } else {
             null
         }
-        return Parsed(title, body, chatId, tapPayload, locKey)
+        return Parsed(title, body, chatId, tapPayload, locKey, args.isNotEmpty())
     }
 }

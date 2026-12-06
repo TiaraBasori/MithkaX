@@ -2758,6 +2758,10 @@ class _ChatViewState extends State<ChatView> {
       onSelected: _openTopicTranscript,
       onCreateTopic: _vm.canCreateForumTopics ? _openCreateTopicDialog : null,
       onMarkAllRead: _hasUnreadTopics ? _markAllTopicsRead : null,
+      onMarkRead: (id) {
+        final topic = _topicById(id);
+        if (topic != null) unawaited(_markTopicRead(topic));
+      },
       onTopicMenu: _showTopicRowMenu,
       generalAvatarTitle: _vm.peerTitle.isEmpty ? widget.title : _vm.peerTitle,
       generalAvatarPhoto: _vm.peerPhoto,

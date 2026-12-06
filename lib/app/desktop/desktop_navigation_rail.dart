@@ -450,6 +450,10 @@ class _DesktopThemeToggleButton extends StatelessWidget {
       height: 42,
       child: Tooltip(
         message: label,
+        // Hover still explains the button; a long press must reach
+        // AppInteractiveSurface instead of showing the label, because that
+        // press flips day/night for this run.
+        triggerMode: TooltipTriggerMode.manual,
         waitDuration: const Duration(milliseconds: 450),
         child: AppInteractiveSurface(
           semanticLabel: label,

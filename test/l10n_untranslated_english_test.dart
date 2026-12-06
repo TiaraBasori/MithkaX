@@ -28,6 +28,8 @@ const _languageNeutral = {
   'suggestedPostStars', // Telegram Stars
   'suggestedPostTon', // TON
   'storyAuthoringAreaLink', // Link (de)
+  'storyAreaLink', // Link (de)
+  'storyAreaMessage', // Message (fr)
   'storyAuthoringChatValue1', // Chat {value1} (de/es)
   'storyAuthoringContentVideo', // Video (de)
   'storyManagementStoryValue1', // Story {value1} (de)

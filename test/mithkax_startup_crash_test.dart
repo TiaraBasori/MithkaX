@@ -268,4 +268,44 @@ void main() {
       );
     });
   });
+
+  group('a cold push wake boots Dart with plugins', () {
+    test('the cached engine registers plugins before the entrypoint', () {
+      final cached = File(
+        'android/app/src/main/kotlin/x/empty/mithka/CachedEngine.kt',
+      ).readAsStringSync();
+      final registerAt = cached.indexOf('AppPluginRegistrant.register(engine)');
+      final entryAt = cached.indexOf('executeDartEntrypoint(');
+      expect(registerAt, isNonNegative);
+      expect(
+        registerAt,
+        lessThan(entryAt),
+        reason:
+            'the push service can create this engine with no Activity; main() '
+            'asks for SharedPreferences/Firebase/Sentry on its first line and '
+            'dies before runApp without the plugins — the window that attaches '
+            'later then waits on a dead isolate (the loading page)',
+      );
+    });
+
+    test('registration is once per engine and shared with the Activity', () {
+      final registrant = File(
+        'android/app/src/main/kotlin/x/empty/mithka/AppPluginRegistrant.kt',
+      ).readAsStringSync();
+      expect(registrant, contains('registered.add(engine)'));
+      expect(
+        registrant,
+        contains('if (!registered.add(engine)) return'),
+        reason: 'a second add() would register every plugin twice',
+      );
+      final activity = File(
+        'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
+      ).readAsStringSync();
+      expect(activity, contains('AppPluginRegistrant.register(flutterEngine)'));
+      expect(
+        activity,
+        contains('private fun registerPlugins(flutterEngine: FlutterEngine)'),
+      );
+    });
+  });
 }
