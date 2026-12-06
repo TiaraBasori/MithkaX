@@ -450,9 +450,10 @@ extension _ChatViewChrome on _ChatViewState {
     // exteraless confirms the destination on every platform. Keeping this
     // desktop-only left a phone reply jump with no visible landing mark.
     _flashLinkedMessageHighlight(messageId);
-    // exteraless refreshes the arrow inside `scrollToMessageId`, so the way
-    // back exists the moment the jump lands.
-    _refreshJumpDownVisibility();
+    // exteraless refreshes the arrow inside `scrollToMessageId` and shows it
+    // unconditionally (`canShowPagedownButton = true`), so the way back exists
+    // the moment the jump lands — even next to the tail.
+    _refreshJumpDownVisibility(landed: true);
   }
 
   /// Waits (a bounded handful of frames) for the message a link named to be
