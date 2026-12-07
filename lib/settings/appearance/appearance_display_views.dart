@@ -14,7 +14,7 @@ class ChatViewAppearanceSettingsView extends StatelessWidget {
       controls: appearance._card(context, [
         appearance._navigationRow(
           context,
-          AppStrings.t(AppStringKeys.mithkaxStickerSizeTitle),
+          AppStrings.t(AppStringKeys.stickerSizeTitle),
           '${(theme.stickerMediaScale * 100).round()}%',
           () => Navigator.of(context).push(
             AppPageRoute<void>(

@@ -1,5 +1,5 @@
 //
-//  mithkax_autostart_settings_test.dart
+//  mithka_autostart_settings_test.dart
 //
 //  The autostart card: offered while the vendor switch is off (or, on a ROM
 //  that cannot report it, until the page has been opened once) and gone as
@@ -114,7 +114,7 @@ void main() {
     await _pumpSection(tester);
 
     expect(
-      find.byKey(const ValueKey('mithkax-push-auto-start')),
+      find.byKey(const ValueKey('mithka-push-auto-start')),
       findsOneWidget,
     );
     expect(find.text('Allow auto-start'), findsOneWidget);
@@ -129,7 +129,7 @@ void main() {
 
     await _pumpSection(tester);
 
-    expect(find.byKey(const ValueKey('mithkax-push-auto-start')), findsNothing);
+    expect(find.byKey(const ValueKey('mithka-push-auto-start')), findsNothing);
   });
 
   testWidgets('an unreadable ROM retires the row after the first visit', (
@@ -140,6 +140,6 @@ void main() {
 
     await _pumpSection(tester);
 
-    expect(find.byKey(const ValueKey('mithkax-push-auto-start')), findsNothing);
+    expect(find.byKey(const ValueKey('mithka-push-auto-start')), findsNothing);
   });
 }

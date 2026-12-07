@@ -28,7 +28,7 @@ class StickerSizeSettingsView extends StatelessWidget {
     final percent = (scale * 100).round();
     return SettingsPageScaffold(
       key: const ValueKey('sticker-size-settings-page'),
-      title: AppStrings.t(AppStringKeys.mithkaxStickerSizeTitle),
+      title: AppStrings.t(AppStringKeys.stickerSizeTitle),
       onBack: () => Navigator.of(context).pop(),
       child: SettingsListView(
         children: [
@@ -59,9 +59,7 @@ class StickerSizeSettingsView extends StatelessWidget {
               ],
             ),
           ),
-          SettingsNote(
-            text: AppStrings.t(AppStringKeys.mithkaxStickerSizeNote),
-          ),
+          SettingsNote(text: AppStrings.t(AppStringKeys.stickerSizeNote)),
           const SizedBox(height: AppSpacing.sm),
           SettingsPanel(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
@@ -74,7 +72,7 @@ class StickerSizeSettingsView extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        AppStrings.t(AppStringKeys.mithkaxStickerSizeTitle),
+                        AppStrings.t(AppStringKeys.stickerSizeTitle),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -127,7 +125,7 @@ class StickerSizeSettingsView extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        AppStrings.t(AppStringKeys.mithkaxStickerSizeSmall),
+                        AppStrings.t(AppStringKeys.stickerSizeSmall),
                         style: TextStyle(
                           fontSize: 12,
                           color: colors.textTertiary,
@@ -135,7 +133,7 @@ class StickerSizeSettingsView extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        AppStrings.t(AppStringKeys.mithkaxStickerSizeLarge),
+                        AppStrings.t(AppStringKeys.stickerSizeLarge),
                         style: TextStyle(
                           fontSize: 12,
                           color: colors.textTertiary,
@@ -150,7 +148,7 @@ class StickerSizeSettingsView extends StatelessWidget {
                     key: const ValueKey('sticker-size-reset'),
                     onPressed: () => theme.stickerMediaSize = 14,
                     child: Text(
-                      AppStrings.t(AppStringKeys.mithkaxStickerSizeReset),
+                      AppStrings.t(AppStringKeys.stickerSizeReset),
                       style: TextStyle(color: colors.linkBlue, fontSize: 14),
                     ),
                   ),

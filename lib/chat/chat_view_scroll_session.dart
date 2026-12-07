@@ -69,12 +69,17 @@ extension _ChatViewScrollSession on _ChatViewState {
       _lastTranscriptUserScrollDirection = ScrollDirection.idle;
       final protectedRestoredPosition = _restoredPositionGuard
           .finishUserScroll();
-      _releaseJumpOriginAfterDrag();
       _returnToLatestCoordinator.userDragEnded();
       if (endedTowardLatest && !protectedRestoredPosition) {
         unawaited(_continueHistoryIfNearLatest());
       }
     } else if (_initialTranscriptReady) {
+      // A programmatic scroll (a jump landing, the bottom-follow, a pivot
+      // rebase) reports a direction too, and treating it as the reader's hand
+      // claimed the viewport and left a drag baseline behind: the next
+      // release then measured the jump's own travel against it and discarded
+      // the return target. Only a drag may claim the viewport.
+      if (!_transcriptDragInProgress) return false;
       // A drag starting means the reader is leaving the composer: fold its
       // open panels the same way the OS folds the keyboard on drag.
       if (_lastTranscriptUserScrollDirection == ScrollDirection.idle &&
@@ -92,9 +97,6 @@ extension _ChatViewScrollSession on _ChatViewState {
       _lastTranscriptUserScrollDirection = notification.direction;
       _restoredPositionGuard.noteUserScroll();
       _claimTranscriptViewport();
-      // A real drag is the only thing that can carry the reader away from the
-      // jump target; measure how far it went when it ends.
-      _noteJumpOriginDragStart();
     }
     return false;
   }
@@ -107,8 +109,22 @@ extension _ChatViewScrollSession on _ChatViewState {
       _onTranscriptUserScroll(notification);
     }
     if (notification is ScrollStartNotification) {
+      // Only a real drag carries `dragDetails`; a jump landing, the
+      // bottom-follow and a pivot rebase all dispatch this notification with
+      // null. `_onTranscriptUserScroll` uses this flag to tell the reader's
+      // hand from the client's own motion.
+      _transcriptDragInProgress = notification.dragDetails != null;
       _olderHistoryPull.reset();
       _beginFloatingDate();
+    } else if (notification is ScrollEndNotification) {
+      _transcriptDragInProgress = false;
+      _olderHistoryPull.reset();
+      _scheduleLoadedOlderReveal();
+      _scheduleTranscriptBottomGapCorrection();
+      _saveSessionScrollSnapshot();
+      _scheduleHandoffRefresh();
+      _endFloatingDate();
+      return false;
     } else if (notification is ScrollUpdateNotification) {
       if (_olderHistoryPull.updateBouncingPosition(notification.metrics)) {
         _triggerOlderHistoryPull();
@@ -119,13 +135,6 @@ extension _ChatViewScrollSession on _ChatViewState {
           _olderHistoryPull.addClampedOverscroll(notification.overscroll)) {
         _triggerOlderHistoryPull();
       }
-    } else if (notification is ScrollEndNotification) {
-      _olderHistoryPull.reset();
-      _scheduleLoadedOlderReveal();
-      _scheduleTranscriptBottomGapCorrection();
-      _saveSessionScrollSnapshot();
-      _scheduleHandoffRefresh();
-      _endFloatingDate();
     }
     return false;
   }
@@ -687,21 +696,56 @@ extension _ChatViewScrollSession on _ChatViewState {
     });
   }
 
+  /// Whether the reader's offset is flush with the measured loaded bottom.
+  ///
+  /// exteraless drives its pagedown button from the adapter
+  /// (`firstVisibleItem == 0 && forwardEndReached`), not from the reason the
+  /// window was loaded. A jump that happens to load the newest message leaves
+  /// the reader at the same edge as a plain scroll to the bottom, so
+  /// `anchoredHistory` only says "a jump chose this window", never "the newest
+  /// message is not here".
   bool _isAtLoadedBottom([double threshold = 24]) {
-    return _vm.historyReachesLatest &&
-        !_vm.anchoredHistory &&
-        _isNearBottom(threshold);
+    final r = _vm.historyReachesLatest && _isNearBottom(threshold);
+    return r;
+  }
+
+  /// The reader is standing on the newest message.
+  ///
+  /// The offset is not enough on its own: a center-keyed sliver clamps
+  /// `maxScrollExtent`, so a window whose final arm is shorter than the
+  /// viewport can leave the newest row flush with the bottom of the screen
+  /// while `pixels` never reaches the computed offset. The row is what the
+  /// reader sees, so the row decides.
+  bool _isAtNewestEdge() {
+    if (!_vm.historyReachesLatest) return false;
+    return _isNearBottom(1);
+  }
+
+  /// A jump can anchor a window that happens to run all the way to the newest
+  /// message. Once the reader stands at that edge, hand the window back to the
+  /// live tail: the arrow retires and arriving messages follow again instead
+  /// of the pane staying frozen on a jump that already ended.
+  void _resumeLatestHistoryAtEdge() {
+    if (!mounted || _scrollTargetId != null) return;
+    if (!_vm.anchoredHistory || !_vm.historyReachesLatest) return;
+    if (!_isAtNewestEdge()) return;
+    _vm.resumeLatestHistoryIfLoaded();
   }
 
   void _clearBottomIndicatorsIfNeeded() {
-    if (!_scroll.hasClients || !_isAtLoadedBottom()) return;
+    if (!_scroll.hasClients) return;
+    _resumeLatestHistoryAtEdge();
     var changed = false;
-    if (_showJumpDown && _scrollTargetId == null) {
+    if (_showJumpDown && _scrollTargetId == null && _isAtNewestEdge()) {
       _showJumpDown = false;
       changed = true;
       // The arrow is gone, so the return target it offered goes with it —
       // exteraless clears `returnToMessageId` in the same place.
       _forgetJumpOrigin();
+    }
+    if (!_isAtLoadedBottom()) {
+      if (changed && mounted) _updateState(() {});
+      return;
     }
     if (_liveNewMessageCount > 0) {
       _unreadProgress.clearLiveMessages();
@@ -869,7 +913,15 @@ extension _ChatViewScrollSession on _ChatViewState {
       _forgetJumpOrigin();
       return;
     }
-    if (!mounted || !_initialTranscriptReady || !_scroll.hasClients) return;
+    // `_initialTranscriptReady` is deliberately NOT required: the reader can
+    // tap a reply marker while the opening position is still settling, and
+    // dropping the origin there is invisible until they press the arrow — by
+    // which time the jump has already landed and the target is gone. Only the
+    // measurement needs a laid-out row, and `_transcriptRowTop` already
+    // answers null when there is none (the return then centres the row).
+    if (!mounted || !_scroll.hasClients) {
+      return;
+    }
     _jumpOrigin = _ChatJumpOrigin(
       messageId: sourceMessageId,
       viewportOffset: _transcriptRowTop(sourceMessageId),
@@ -898,47 +950,46 @@ extension _ChatViewScrollSession on _ChatViewState {
   /// (`canShowPagedownButton = true; updatePagedownButtonVisibility(true)` in
   /// `scrollToMessageId`), so the arrow is on screen while the reader is away
   /// from the newest edge — not only after their next scroll tick.
-  void _refreshJumpDownVisibility() {
+  ///
+  /// `landed`: the caller is a jump reporting its own landing. exteraless then
+  /// shows the button unconditionally; the `distanceToLatest` gate belongs to
+  /// the scroll path only, where it keeps a one-row wobble from flashing the
+  /// arrow. Requiring it after a jump hid the arrow for a landing next to the
+  /// tail, and the `!show` branch below then dropped the return target that
+  /// jump had just recorded — the reader scrolled, the arrow appeared, and the
+  /// tap fell through to the newest message.
+  ///
+  /// The target itself is never cleared here: exteraless ties it to
+  /// `updatePagedownButtonVisibility`, which only zeroes it when the button is
+  /// hidden for good reasons (a menu, a selection), and `_clearBottomIndicators`
+  /// already handles reaching the newest edge.
+  void _refreshJumpDownVisibility({bool landed = false}) {
     if (!mounted || !_scroll.hasClients) return;
+    _resumeLatestHistoryAtEdge();
+    // A jump ALWAYS leaves the arrow up (exteraless: `canShowPagedownButton =
+    // true` inside `scrollToMessageId`, then `updatePagedownButtonVisibility`).
+    // The edge test must not veto it: a landing one row above the tail can
+    // still report "at the newest edge" through the sliver's clamped extent,
+    // and the `!show` branch below then dropped the return target the jump had
+    // just recorded — exactly why the FIRST reply jump after opening a chat
+    // could not get back, while later ones could.
     final show =
-        !_isAtLoadedBottom() &&
-        (_vm.anchoredHistory || distanceToLatest(_scroll.position) > 120);
+        landed ||
+        (!_isAtNewestEdge() &&
+            (_vm.anchoredHistory || distanceToLatest(_scroll.position) > 120));
     if (show == _showJumpDown) return;
-    if (!show) {
-      // A jump re-pivots the transcript, and for one frame the fresh position
-      // reports pixels == max == 0: the chat looks like it sits at the newest
-      // edge. exteraless keeps the arrow (and `returnToMessageId`) through the
-      // jump it just started, so that transient must not clear either one.
-      if (_scrollTargetId != null) return;
-      _forgetJumpOrigin();
-    }
     _updateState(() => _showJumpDown = show);
   }
 
+  /// exteraless keeps `returnToMessageId` for as long as the arrow is up: only
+  /// `updatePagedownButtonVisibility` clears it, and a scroll never does. This
+  /// used to forget the origin as soon as a drag travelled past a threshold,
+  /// measured from a baseline captured on the first user-scroll notification —
+  /// which a programmatic jump also dispatches. The jump therefore discarded
+  /// the very target it had just recorded, one frame after landing, and the
+  /// arrow fell through to the newest message.
   void _forgetJumpOrigin() {
     _jumpOrigin = null;
-    _jumpOriginDragBaseline = null;
-  }
-
-  void _noteJumpOriginDragStart() {
-    if (_jumpOrigin == null || !_hasTranscriptPointerDown) return;
-    _jumpOriginDragBaseline ??= _scroll.hasClients
-        ? _scroll.position.pixels
-        : null;
-  }
-
-  void _releaseJumpOriginAfterDrag() {
-    final baseline = _jumpOriginDragBaseline;
-    _jumpOriginDragBaseline = null;
-    if (baseline == null || _jumpOrigin == null || !_scroll.hasClients) return;
-    final viewport = _transcriptViewportKey.currentContext?.findRenderObject();
-    final viewportHeight = viewport is RenderBox && viewport.attached
-        ? viewport.size.height
-        : 0.0;
-    final threshold = math.max(120.0, viewportHeight * 0.35);
-    if ((_scroll.position.pixels - baseline).abs() >= threshold) {
-      _forgetJumpOrigin();
-    }
   }
 
   void _onReturnToLatestTapped() {
@@ -1026,14 +1077,17 @@ extension _ChatViewScrollSession on _ChatViewState {
     // marked on arrival, so a return never leaves them guessing which message
     // the arrow picked.
     _flashLinkedMessageHighlight(origin.messageId);
-    _refreshJumpDownVisibility();
+    _refreshJumpDownVisibility(landed: true);
   }
 
   Future<bool> _restoreJumpOrigin(_ChatJumpOrigin origin) async {
     if (!mounted || !_scroll.hasClients) return false;
-    if (!_vm.messages.any((message) => message.id == origin.messageId)) {
-      return false;
-    }
+    // The jump that recorded this origin may have replaced the whole loaded
+    // window (moving from a reply near the newest message to a quote far
+    // behind it drops the source row from memory). Bailing out here sent the
+    // arrow to the newest message instead of back to the row that carried the
+    // marker; `_scrollToMessageAndReport` already knows how to load around a
+    // message that is no longer in the window, so the return takes that path.
     _cancelSessionScrollAnchorMaintenance();
     _maintainRestoredBottom = false;
     _restoredPositionGuard.cancel();
@@ -1957,7 +2011,12 @@ extension _ChatViewScrollSession on _ChatViewState {
 
   Future<void> _completeInitialScroll() async {
     // Opening (or reopening) the session establishes a fresh reading position;
-    // an origin from a previous visit of this state must not survive it.
+    // an origin from a previous visit of this state must not survive it — but
+    // this runs one post-frame later than `_didInitialScroll`, so the reader
+    // can already have tapped a reply marker. Dropping the origin then erased
+    // a target recorded AFTER this visit began, and the arrow went to the
+    // newest message on that first tap.
+    final openingOrigin = _jumpOrigin;
     _forgetJumpOrigin();
     if (_shouldRestoreSessionScroll) {
       await _restoreSessionScrollPosition();
@@ -1965,6 +2024,11 @@ extension _ChatViewScrollSession on _ChatViewState {
       await _positionInitialTranscript();
     }
     if (!mounted) return;
+    if (_jumpOrigin == null && openingOrigin != null) {
+      // A jump recorded while the opening position was still settling is the
+      // newest intent: keep it.
+      _jumpOrigin = openingOrigin;
+    }
     if (_initialTranscriptPositioningAborted) {
       _updateState(() => _initialTranscriptReady = true);
       return;

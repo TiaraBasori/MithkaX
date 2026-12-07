@@ -202,7 +202,7 @@ void main() {
     late MessageHistoryStore store;
 
     setUp(() async {
-      dir = await Directory.systemTemp.createTemp('mithkax-parity-test');
+      dir = await Directory.systemTemp.createTemp('mithka-parity-test');
       updates = StreamController<Map<String, dynamic>>.broadcast();
       activeSlotChanges = StreamController<int>.broadcast();
       store = MessageHistoryStore.forTesting();
@@ -878,8 +878,8 @@ void main() {
     late MessageMediaSnapshotter snapshotter;
 
     setUp(() async {
-      dir = await Directory.systemTemp.createTemp('mithkax-r13-budget');
-      srcDir = await Directory.systemTemp.createTemp('mithkax-r13-src');
+      dir = await Directory.systemTemp.createTemp('mithka-r13-budget');
+      srcDir = await Directory.systemTemp.createTemp('mithka-r13-src');
       snapshotter = MessageMediaSnapshotter.forTesting();
       snapshotter.dir = dir;
     });

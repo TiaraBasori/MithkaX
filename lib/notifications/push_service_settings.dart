@@ -27,10 +27,10 @@ List<PushServiceKind> availablePushServiceKinds({
 
 extension PushServiceKindLabel on PushServiceKind {
   String get l10nKey => switch (this) {
-    PushServiceKind.inApp => 'mithkaxPushServiceInApp',
-    PushServiceKind.fcm => 'mithkaxPushServiceFcm',
-    PushServiceKind.unifiedPush => 'mithkaxPushServiceUnified',
-    PushServiceKind.microG => 'mithkaxPushServiceMicroG',
+    PushServiceKind.inApp => 'pushServiceInApp',
+    PushServiceKind.fcm => 'pushServiceFcm',
+    PushServiceKind.unifiedPush => 'pushServiceUnified',
+    PushServiceKind.microG => 'pushServiceMicroG',
   };
 }
 

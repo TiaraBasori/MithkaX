@@ -1,5 +1,5 @@
 //
-//  mithkax_icon_section_test.dart
+//  mithka_icon_section_test.dart
 //
 //  Pins MithkaX's own app icons:
 //

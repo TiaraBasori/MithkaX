@@ -586,7 +586,7 @@ enum AppIconVariant {
   // icon change on its own — the six tiles are now exactly what you get.
   mithkaxDefault(
     key: 'mithkax_default',
-    labelKey: AppStringKeys.mithkaxIconAurora,
+    labelKey: AppStringKeys.iconAurora,
     asset: 'assets/app_icons/mithkax_default.png',
     pickerAsset: 'assets/app_icons/picker/standard-mithkax_default.webp',
     mithkaX: true,
@@ -595,7 +595,7 @@ enum AppIconVariant {
   ),
   mithkaxGreen(
     key: 'mithkax_green',
-    labelKey: AppStringKeys.mithkaxIconVerdant,
+    labelKey: AppStringKeys.iconVerdant,
     asset: 'assets/app_icons/mithkax_green.png',
     pickerAsset: 'assets/app_icons/picker/standard-mithkax_green.webp',
     mithkaX: true,
@@ -604,7 +604,7 @@ enum AppIconVariant {
   ),
   mithkaxFlame(
     key: 'mithkax_flame',
-    labelKey: AppStringKeys.mithkaxIconBlaze,
+    labelKey: AppStringKeys.iconBlaze,
     asset: 'assets/app_icons/mithkax_flame.png',
     pickerAsset: 'assets/app_icons/picker/standard-mithkax_flame.webp',
     mithkaX: true,
@@ -618,7 +618,7 @@ enum AppIconVariant {
   // one and only asset, and therefore stay dark at any time of day.
   mithkaxDefaultNight(
     key: 'mithkax_default_night',
-    labelKey: AppStringKeys.mithkaxIconAuroraNight,
+    labelKey: AppStringKeys.iconAuroraNight,
     asset: 'assets/app_icons/mithkax_default_night.png',
     pickerAsset: 'assets/app_icons/picker/standard-mithkax_default_night.webp',
     mithkaX: true,
@@ -627,7 +627,7 @@ enum AppIconVariant {
   ),
   mithkaxGreenNight(
     key: 'mithkax_green_night',
-    labelKey: AppStringKeys.mithkaxIconVerdantNight,
+    labelKey: AppStringKeys.iconVerdantNight,
     asset: 'assets/app_icons/mithkax_green_night.png',
     pickerAsset: 'assets/app_icons/picker/standard-mithkax_green_night.webp',
     mithkaX: true,
@@ -636,7 +636,7 @@ enum AppIconVariant {
   ),
   mithkaxFlameNight(
     key: 'mithkax_flame_night',
-    labelKey: AppStringKeys.mithkaxIconBlazeNight,
+    labelKey: AppStringKeys.iconBlazeNight,
     asset: 'assets/app_icons/mithkax_flame_night.png',
     pickerAsset: 'assets/app_icons/picker/standard-mithkax_flame_night.webp',
     mithkaX: true,
@@ -697,12 +697,12 @@ enum AppIconVariant {
     AppIconVariant.letterMNeutral => AppStringKeys.appIconLetterMNeutral,
     AppIconVariant.aurora => AppStringKeys.appIconLetterMTelegramBlue,
     AppIconVariant.letterMGradient => AppStringKeys.appIconLetterMPinkPurple,
-    AppIconVariant.mithkaxDefault => AppStringKeys.mithkaxIconAurora,
-    AppIconVariant.mithkaxGreen => AppStringKeys.mithkaxIconVerdant,
-    AppIconVariant.mithkaxFlame => AppStringKeys.mithkaxIconBlaze,
-    AppIconVariant.mithkaxDefaultNight => AppStringKeys.mithkaxIconAuroraNight,
-    AppIconVariant.mithkaxGreenNight => AppStringKeys.mithkaxIconVerdantNight,
-    AppIconVariant.mithkaxFlameNight => AppStringKeys.mithkaxIconBlazeNight,
+    AppIconVariant.mithkaxDefault => AppStringKeys.iconAurora,
+    AppIconVariant.mithkaxGreen => AppStringKeys.iconVerdant,
+    AppIconVariant.mithkaxFlame => AppStringKeys.iconBlaze,
+    AppIconVariant.mithkaxDefaultNight => AppStringKeys.iconAuroraNight,
+    AppIconVariant.mithkaxGreenNight => AppStringKeys.iconVerdantNight,
+    AppIconVariant.mithkaxFlameNight => AppStringKeys.iconBlazeNight,
     _ => labelKey,
   };
   String? get pickerLabelKey =>

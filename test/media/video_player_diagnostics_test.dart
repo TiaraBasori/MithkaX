@@ -188,7 +188,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(copied, hasLength(1));
-      expect(copied.single, contains('mithkax video player'));
+      expect(copied.single, contains('mithka video player'));
       expect(copied.single, contains('chrome builds:'));
       expect(copied.single, contains('presentation: fullscreen'));
       expect(find.text('Copied'), findsOneWidget);

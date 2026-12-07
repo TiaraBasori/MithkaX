@@ -1,5 +1,5 @@
 //
-//  mithkax_startup_crash_test.dart
+//  mithka_startup_crash_test.dart
 //
 //  Pins the two device crashes that killed the launch on the loading page, so
 //  neither can come back silently:

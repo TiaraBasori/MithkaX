@@ -967,7 +967,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     final controller = _controller;
     final value = controller?.value;
     final report = <String>[
-      'mithkax video player',
+      'mithka video player',
       'presentation: ${widget.presentation.name}',
       'media: ${media.size.width.toStringAsFixed(1)}x'
           '${media.size.height.toStringAsFixed(1)} @'

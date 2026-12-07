@@ -173,7 +173,17 @@ class TopicNavigationLayout extends StatelessWidget {
       onTogglePlacement: vertical ? null : onTogglePlacement,
     );
     if (!vertical) {
-      final tabs = SizedBox(height: 44, child: navigation);
+      // The bar's height is a layout contract, not a suggestion: the
+      // transcript (and the composer at the bottom placement) is sized against
+      // this 44dp row, so a taller child would push it. The strip itself asks
+      // AppMetric for the same 44/scale-aware extent; the SizedBox pins the
+      // slot so nothing a tab draws can grow it.
+      final barHeight = AppMetric.rowExtentFor(
+        context,
+        base: 44,
+        lines: const [AppTextSize.callout],
+      );
+      final tabs = SizedBox(height: barHeight, child: navigation);
       return Column(
         children: [
           if (placement == TopicTabsPlacement.top) tabs,
@@ -619,6 +629,12 @@ class _TopicTabStripState extends State<TopicTabStrip> {
     return ExcludeFromBackSwipe(
       child: Container(
         width: double.infinity,
+        // Height is a contract, not a hint: this bar is a sibling of the
+        // transcript and the composer, so a badge that needs more room than a
+        // plain label must be clipped inside it, never push them. Without
+        // tight constraints a tall child (the 32pt badge touch box under a
+        // large text scale) grows the bar and the transcript jumps.
+        constraints: BoxConstraints.tightFor(height: tabHeight),
         height: tabHeight,
         decoration: BoxDecoration(
           // Same bar as the chat header so the strip reads as part of the
@@ -988,6 +1004,18 @@ class _SideTopicTab extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // The glyph slot is fixed: the unread pill's touch box is
+                  // 32dp and sits above the glyph, so Clip.none let it push
+                  // the row (and therefore the whole rail) taller than its
+                  // siblings whenever a topic was unread.
+                  //
+                  // Nothing may CLIP that slot. The pill's visual sits in the
+                  // top-right of its own 32dp hit box, and the rail is only
+                  // 64dp wide, so a `Clip.antiAlias` here cut the badge's top
+                  // and right edge off — the reported "the side rail's unread
+                  // badge is cut off". The pill paints itself outside its box
+                  // by design (`Clip.none` inside `UnreadBadge`), so the slot
+                  // has to let it through too.
                   SizedBox(
                     width: double.infinity,
                     height: 34,
@@ -1006,7 +1034,7 @@ class _SideTopicTab extends StatelessWidget {
                         if (showUnreadBadge && !isAll && unread > 0)
                           Positioned(
                             top: -2,
-                            right: AppSpacing.xs,
+                            right: 0,
                             child: UnreadBadge(
                               key: ValueKey('topic-tab-unread-${topic!.id}'),
                               count: unread,
@@ -1046,9 +1074,9 @@ class _SideTopicTab extends StatelessWidget {
 /// exteraless's top → side → bottom → top cycle.
 String topicTabsMoveLabelKey(TopicTabsPlacement placement) =>
     switch (nextTopicTabsPlacement(placement)) {
-      TopicTabsPlacement.top => AppStringKeys.mithkaxTopicTabsMoveToTop,
-      TopicTabsPlacement.side => AppStringKeys.mithkaxTopicTabsMoveToSide,
-      TopicTabsPlacement.bottom => AppStringKeys.mithkaxTopicTabsMoveToBottom,
+      TopicTabsPlacement.top => AppStringKeys.topicTabsMoveToTop,
+      TopicTabsPlacement.side => AppStringKeys.topicTabsMoveToSide,
+      TopicTabsPlacement.bottom => AppStringKeys.topicTabsMoveToBottom,
     };
 
 /// The glyph for the move control, from the same cycle: left for the side,
@@ -1116,7 +1144,7 @@ class _TopicTabsReorderDoneButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: AppStringKeys.mithkaxTopicTabsDone.l10n(context),
+      label: AppStringKeys.topicTabsDone.l10n(context),
       child: GestureDetector(
         key: const ValueKey('topic-tabs-reorder-done'),
         behavior: HitTestBehavior.opaque,
@@ -1132,7 +1160,7 @@ class _TopicTabsReorderDoneButton extends StatelessWidget {
               if (!compact) ...[
                 const SizedBox(width: 4),
                 Text(
-                  AppStringKeys.mithkaxTopicTabsDone.l10n(context),
+                  AppStringKeys.topicTabsDone.l10n(context),
                   style: TextStyle(
                     fontSize: AppTextSize.callout,
                     fontWeight: FontWeight.w600,
@@ -1202,8 +1230,15 @@ class _TopicTab extends StatelessWidget {
               if (box == null || !box.hasSize) return;
               longPress(box.localToGlobal(Offset.zero) & box.size);
             },
+      // The strip owns the height (44 * text scale); a tab fills it and ends
+      // its content at its trailing edge. Hard-coding 44 here desynced the two
+      // and let the icon+clock run past the bar at a large text scale.
       child: SizedBox(
-        height: 44,
+        height: AppMetric.rowExtentFor(
+          context,
+          base: 44,
+          lines: const [AppTextSize.callout],
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -1234,13 +1269,21 @@ class _TopicTab extends StatelessWidget {
                 ),
                 if (showUnreadBadge && !isAll && unread > 0) ...[
                   const SizedBox(width: 5),
-                  UnreadBadge(
-                    key: ValueKey('topic-tab-unread-${topic!.id}'),
-                    count: unread,
-                    muted: topic!.isMuted,
-                    label: _badgeLabel(unread),
-                    hitSize: 32,
-                    onClear: onClearUnread,
+                  // Pinned to the label-line height: the pill's touch box is
+                  // 32dp, and left unbounded it raised the tab's Row above the
+                  // bar's own height whenever a topic was unread.
+                  SizedBox(
+                    height: 17,
+                    child: Center(
+                      child: UnreadBadge(
+                        key: ValueKey('topic-tab-unread-${topic!.id}'),
+                        count: unread,
+                        muted: topic!.isMuted,
+                        label: _badgeLabel(unread),
+                        hitSize: 32,
+                        onClear: onClearUnread,
+                      ),
+                    ),
                   ),
                 ],
               ],

@@ -244,6 +244,6 @@ void main() {
     ).readAsStringSync();
     expect(source, contains("ValueKey('settings-haptics')"));
     expect(source, contains('AppHaptics.shared.setEnabled'));
-    expect(source, contains('AppStringKeys.mithkaxHapticsTitle'));
+    expect(source, contains('AppStringKeys.hapticsTitle'));
   });
 }

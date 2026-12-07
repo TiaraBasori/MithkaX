@@ -138,7 +138,7 @@ class _AppIconSettingsViewState extends State<AppIconSettingsView> {
                     if (mithkaXIcons.isNotEmpty) ...[
                       _heading(
                         'app-icon-mithkax-heading',
-                        AppStringKeys.mithkaxIconHeading,
+                        AppStringKeys.iconHeading,
                       ),
                       const SizedBox(height: 12),
                       _choices(controller, mithkaXIcons, columns),

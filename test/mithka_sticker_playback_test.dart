@@ -86,7 +86,7 @@ void main() {
 
     final compressed = const GZipEncoder().encode(utf8.encode(_tgsJson()));
     final file = File(
-      '${Directory.systemTemp.path}/mithkax_sticker_playback_${DateTime.now().microsecondsSinceEpoch}.tgs',
+      '${Directory.systemTemp.path}/mithka_sticker_playback_${DateTime.now().microsecondsSinceEpoch}.tgs',
     );
     file.writeAsBytesSync(compressed);
     addTearDown(() {

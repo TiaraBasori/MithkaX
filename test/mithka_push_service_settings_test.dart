@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.byKey(const ValueKey('mithkax-push-battery-optimization')),
+      find.byKey(const ValueKey('mithka-push-battery-optimization')),
       findsOneWidget,
     );
     expect(find.text('Restricted'), findsOneWidget);
@@ -102,7 +102,7 @@ void main() {
 
     // Nothing left to ask for: the row is not part of the page any more.
     expect(
-      find.byKey(const ValueKey('mithkax-push-battery-optimization')),
+      find.byKey(const ValueKey('mithka-push-battery-optimization')),
       findsNothing,
     );
   });
@@ -125,7 +125,7 @@ void main() {
 
     expect(find.text('APP_PUSH_APIKEY_MISSING'), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('mithkax-push-service-detail')),
+      find.byKey(const ValueKey('mithka-push-service-detail')),
       findsOneWidget,
     );
   });
@@ -149,26 +149,26 @@ void main() {
     await _pumpSection(tester);
 
     expect(
-      find.byKey(const ValueKey('mithkax-push-service-mode')),
+      find.byKey(const ValueKey('mithka-push-service-mode')),
       findsOneWidget,
     );
     expect(find.text('Google FCM'), findsOneWidget);
-    expect(find.byKey(const ValueKey('mithkax-push-gateway')), findsNothing);
+    expect(find.byKey(const ValueKey('mithka-push-gateway')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('mithkax-push-service-mode')));
+    await tester.tap(find.byKey(const ValueKey('mithka-push-service-mode')));
     await tester.pumpAndSettle();
     expect(find.text('In-app'), findsOneWidget);
     expect(find.text('UnifiedPush'), findsOneWidget);
 
     await tester.tap(
-      find.byKey(const ValueKey('mithkax-push-kind-unifiedPush')),
+      find.byKey(const ValueKey('mithka-push-kind-unifiedPush')),
     );
     await tester.pumpAndSettle();
 
     expect(PushServiceSettings.shared.kind, PushServiceKind.unifiedPush);
-    expect(find.byKey(const ValueKey('mithkax-push-gateway')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mithka-push-gateway')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('mithkax-push-distributor')),
+      find.byKey(const ValueKey('mithka-push-distributor')),
       findsOneWidget,
     );
   });

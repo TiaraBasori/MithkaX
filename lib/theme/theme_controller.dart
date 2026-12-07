@@ -1227,11 +1227,21 @@ class ThemeController extends ChangeNotifier {
     _autoRevealRestrictedMedia =
         _prefs.getBool(_autoRevealRestrictedMediaKey) ?? false;
     _liquidGlassBottomBar = _prefs.getBool(_liquidGlassBottomBarKey) ?? false;
-    _replyQuoteSenderStyle = _prefs.getBool(_replyQuoteSenderStyleKey) ?? true;
-    _stickerMediaSize = (_prefs.getDouble(_stickerMediaSizeKey) ?? 14).clamp(
-      2.0,
-      20.0,
-    );
+    _replyQuoteSenderStyle =
+        _prefs.getBool(_replyQuoteSenderStyleKey) ??
+        _legacyReplyQuoteSenderStyleKeys
+            .map(_prefs.getBool)
+            .nonNulls
+            .firstOrNull ??
+        true;
+    _stickerMediaSize =
+        (_prefs.getDouble(_stickerMediaSizeKey) ??
+                _legacyStickerMediaSizeKeys
+                    .map(_prefs.getDouble)
+                    .nonNulls
+                    .firstOrNull ??
+                14)
+            .clamp(2.0, 20.0);
     _simpleMode = _prefs.getBool(_simpleModeKey) ?? false;
     _showChannelsTab = _prefs.getBool(_showChannelsTabKey) ?? false;
     _showContactsTab = _prefs.getBool(_showContactsTabKey) ?? true;
@@ -1356,8 +1366,18 @@ class ThemeController extends ChangeNotifier {
   static const _hideBlockedUserMessagesKey = 'hideBlockedUserMessages';
   static const _autoRevealRestrictedMediaKey = 'autoRevealRestrictedMedia';
   static const _liquidGlassBottomBarKey = 'liquidGlassBottomBar';
-  static const _replyQuoteSenderStyleKey = 'mithkax.replyQuoteSenderStyle.v1';
-  static const _stickerMediaSizeKey = 'mithkax.stickerMediaSize.v1';
+  static const _replyQuoteSenderStyleKey = 'replyQuoteSenderStyle';
+  static const _stickerMediaSizeKey = 'stickerMediaSize';
+  // Pre-rename spellings: read-only fallbacks so an existing install keeps
+  // its settings. Nothing writes them any more.
+  static const _legacyReplyQuoteSenderStyleKeys = [
+    'mithkax.replyQuoteSenderStyle.v1',
+    'mithka.replyQuoteSenderStyle.v1',
+  ];
+  static const _legacyStickerMediaSizeKeys = [
+    'mithkax.stickerMediaSize.v1',
+    'mithka.stickerMediaSize.v1',
+  ];
   static const _simpleModeKey = 'simpleMode';
   static const _showChannelsTabKey = 'showChannelsTab';
   static const _showContactsTabKey = 'showContactsTab';

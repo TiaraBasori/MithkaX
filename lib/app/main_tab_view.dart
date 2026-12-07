@@ -406,7 +406,7 @@ abstract class _MainRootViewState<T extends StatefulWidget> extends State<T>
 
   void _reportAndroidShareFailure(BuildContext context) {
     if (!context.mounted) return;
-    showToast(context, AppStringKeys.mithkaxAndroidShareFailed);
+    showToast(context, AppStringKeys.androidShareFailed);
   }
 
   void _runChatListHotkey(VoidCallback action) {

@@ -334,7 +334,7 @@ class _PrivacySecurityViewState extends State<PrivacySecurityView> {
             ),
             _Row(
               HeroAppIcons.clock,
-              AppStrings.t(AppStringKeys.mithkaxScheduledDeleteTitle),
+              AppStrings.t(AppStringKeys.scheduledDeleteTitle),
               _scheduledDeletionValue,
               () => _open(const ScheduledDeletionSettingsView()),
             ),

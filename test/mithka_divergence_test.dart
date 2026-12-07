@@ -1,5 +1,5 @@
 //
-//  mithkax divergence regression, consolidated: the chat surface's mirror
+//  fork divergence regression, consolidated: the chat surface's mirror
 //  lookups resolve the owning slot (r12 REG-1), content generations never
 //  fake revisions (r12 REG-3), the revision page resolves its snapshot
 //  directory on a cold start (r12 REG-7), and the production update wire
@@ -267,7 +267,7 @@ void main() {
       testWidgets('a persisted snapshot renders once the directory lands', (
         tester,
       ) async {
-        final root = Directory.systemTemp.createTempSync('mithkax-r12-rev-');
+        final root = Directory.systemTemp.createTempSync('mithka-r12-rev-');
         addTearDown(() => root.deleteSync(recursive: true));
         PathProviderPlatform.instance = _FakePathProvider(root.path);
         final snapshotDir = Directory(

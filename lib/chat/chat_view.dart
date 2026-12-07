@@ -934,11 +934,6 @@ class _ChatViewState extends State<ChatView> {
 
   // post-layout corrections can still be cancelled by a newer user intent.
 
-  /// Scroll offset when the drag that may abandon [_jumpOrigin] began. Null
-
-  /// outside such a drag, so programmatic scrolls cannot measure against it.
-  double? _jumpOriginDragBaseline;
-
   int _transcriptGestureGeneration = 0;
   int? _lastNewestMessageId;
   int? _lastOldestMessageId;
@@ -1074,6 +1069,14 @@ class _ChatViewState extends State<ChatView> {
   double _lastScrollPixels = 0;
 
   ScrollDirection _lastTranscriptUserScrollDirection = ScrollDirection.idle;
+
+  /// Whether the transcript is being moved by an actual finger drag.
+  ///
+  /// `ScrollNotification.dragDetails` is the only honest signal: a
+  /// `jumpTo`/`animateTo` (a jump landing, the bottom-follow, a pivot rebase)
+  /// emits the same `UserScrollNotification` stream as a drag, and treating
+  /// one as a drag claims the viewport for the hand that never touched it.
+  bool _transcriptDragInProgress = false;
 
   bool _backSwipePopping = false;
 
@@ -2501,7 +2504,12 @@ class _ChatViewState extends State<ChatView> {
       InternalChatLinkTarget(
         chatId: widget.chatId,
         accountSlot: _sessionKey.accountSlot,
-        openMessage: _scrollToMessage,
+        // A message link that names THIS chat is a jump like any other: it
+        // has to land with the same sweep a tapped reply marker paints, or the
+        // reader cannot tell which row the link picked. exteraless routes both
+        // through `scrollToMessageId(..., select = true)`; `_openReplyMessage`
+        // is this view's equivalent with no source row to return to.
+        openMessage: _openReplyMessage,
       );
 
   @override
@@ -3287,9 +3295,13 @@ class _ChatViewState extends State<ChatView> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: pointsDown
-          // The unread pill always means "go to the newest message", even
-          // while the arrow would return to a jump origin.
-          ? () => _requestReturnToLatest(userInitiated: true)
+          // This pill IS the page-down control while it is up: exteraless's
+          // pagedown button carries the unread counter and still returns to
+          // `returnToMessageId` before it considers the newest message. A tap
+          // that always went to the newest row dropped the return target a
+          // reply jump had just recorded — the reported "tap the reply marker,
+          // then the jump button, and it lands on the newest message".
+          ? _onReturnToLatestTapped
           : () => unawaited(_jumpToFirstUnread()),
       child: Container(
         padding: EdgeInsetsDirectional.fromSTEB(

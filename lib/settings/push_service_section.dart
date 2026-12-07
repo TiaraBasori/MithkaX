@@ -95,34 +95,34 @@ class _PushServiceSectionState extends State<PushServiceSection>
   String _label(PushServiceKind kind) => AppStrings.t(kind.l10nKey);
 
   String _description(PushServiceKind kind) => AppStrings.t(switch (kind) {
-    PushServiceKind.inApp => 'mithkaxPushServiceInAppDescription',
-    PushServiceKind.fcm => 'mithkaxPushServiceFcmDescription',
-    PushServiceKind.unifiedPush => 'mithkaxPushServiceUnifiedDescription',
-    PushServiceKind.microG => 'mithkaxPushServiceMicroGDescription',
+    PushServiceKind.inApp => 'pushServiceInAppDescription',
+    PushServiceKind.fcm => 'pushServiceFcmDescription',
+    PushServiceKind.unifiedPush => 'pushServiceUnifiedDescription',
+    PushServiceKind.microG => 'pushServiceMicroGDescription',
   });
 
   String get _statusText {
     if (_status.error == 'no_distributor' ||
         _status.error == 'unified_unavailable') {
-      return AppStrings.t('mithkaxPushServiceStatusNoDistributor');
+      return AppStrings.t('pushServiceStatusNoDistributor');
     }
     if (_status.error == 'notifications_disabled') {
-      return AppStrings.t('mithkaxPushServiceStatusNotificationsOff');
+      return AppStrings.t('pushServiceStatusNotificationsOff');
     }
     if (_status.error == 'fcm_unavailable' ||
         _status.error == 'registration_failed') {
-      return AppStrings.t('mithkaxPushServiceStatusUnavailable');
+      return AppStrings.t('pushServiceStatusUnavailable');
     }
     if (_settings.kind == PushServiceKind.inApp) {
-      return AppStrings.t('mithkaxPushServiceStatusActive');
+      return AppStrings.t('pushServiceStatusActive');
     }
     if (_status.registered) {
-      return AppStrings.t('mithkaxPushServiceStatusActive');
+      return AppStrings.t('pushServiceStatusActive');
     }
     if (_status.keepAlive) {
-      return AppStrings.t('mithkaxPushServiceStatusFallback');
+      return AppStrings.t('pushServiceStatusFallback');
     }
-    return AppStrings.t('mithkaxPushServiceStatusRegistering');
+    return AppStrings.t('pushServiceStatusRegistering');
   }
 
   bool get _hasError => _status.error != null;
@@ -141,7 +141,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
           children: [
             for (final kind in availablePushServiceKinds())
               SettingsRow(
-                key: ValueKey('mithkax-push-kind-${kind.name}'),
+                key: ValueKey('mithka-push-kind-${kind.name}'),
                 title: _label(kind),
                 subtitle: _description(kind),
                 subtitleMaxLines: null,
@@ -175,7 +175,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
     final value = await Navigator.of(context).push<String>(
       AppPageRoute<String>(
         pageBuilder: (_, _, _) => EditFieldView(
-          title: AppStrings.t('mithkaxPushServiceGateway'),
+          title: AppStrings.t('pushServiceGateway'),
           initial: _settings.gatewayDisplay,
           keyboardType: TextInputType.url,
         ),
@@ -189,15 +189,15 @@ class _PushServiceSectionState extends State<PushServiceSection>
   Widget build(BuildContext context) {
     final kind = _settings.kind;
     return Column(
-      key: const ValueKey('mithkax-push-service-section'),
+      key: const ValueKey('mithka-push-service-section'),
       mainAxisSize: MainAxisSize.min,
       children: [
         SettingsSection(
-          titleKey: 'mithkaxPushServiceTitle',
+          titleKey: 'pushServiceTitle',
           rows: [
             SettingsRow(
-              key: const ValueKey('mithkax-push-service-mode'),
-              title: AppStrings.t('mithkaxPushServiceMode'),
+              key: const ValueKey('mithka-push-service-mode'),
+              title: AppStrings.t('pushServiceMode'),
               value: _label(kind),
               leading: const SettingsLeadingIcon(
                 icon: HeroAppIcons.towerBroadcast,
@@ -206,33 +206,33 @@ class _PushServiceSectionState extends State<PushServiceSection>
             ),
             if (kind == PushServiceKind.unifiedPush) ...[
               SettingsRow(
-                key: const ValueKey('mithkax-push-gateway'),
-                title: AppStrings.t('mithkaxPushServiceGateway'),
+                key: const ValueKey('mithka-push-gateway'),
+                title: AppStrings.t('pushServiceGateway'),
                 value: _settings.gatewayDisplay,
                 leading: const SettingsLeadingIcon(icon: HeroAppIcons.link),
                 onTap: _editGateway,
               ),
               SettingsRow(
-                key: const ValueKey('mithkax-push-distributor'),
-                title: AppStrings.t('mithkaxPushServiceDistributor'),
+                key: const ValueKey('mithka-push-distributor'),
+                title: AppStrings.t('pushServiceDistributor'),
                 value:
                     _status.distributor ??
-                    AppStrings.t('mithkaxPushServiceDistributorUnset'),
+                    AppStrings.t('pushServiceDistributorUnset'),
                 leading: const SettingsLeadingIcon(icon: HeroAppIcons.server),
                 showChevron: false,
               ),
             ],
             SettingsRow(
-              key: const ValueKey('mithkax-push-service-status'),
-              title: AppStrings.t('mithkaxPushServiceStatus'),
+              key: const ValueKey('mithka-push-service-status'),
+              title: AppStrings.t('pushServiceStatus'),
               value: _statusText,
               leading: const SettingsLeadingIcon(icon: HeroAppIcons.circleInfo),
               showChevron: false,
             ),
             if (_status.detail != null)
               SettingsRow(
-                key: const ValueKey('mithkax-push-service-detail'),
-                title: AppStrings.t('mithkaxPushServiceErrorDetail'),
+                key: const ValueKey('mithka-push-service-detail'),
+                title: AppStrings.t('pushServiceErrorDetail'),
                 value: _status.detail!,
                 leading: const SettingsLeadingIcon(
                   icon: HeroAppIcons.triangleExclamation,
@@ -242,17 +242,15 @@ class _PushServiceSectionState extends State<PushServiceSection>
               ),
             if (!_notificationsOn || _status.error == 'notifications_disabled')
               SettingsRow(
-                key: const ValueKey('mithkax-push-open-notification-settings'),
-                title: AppStrings.t(
-                  'mithkaxPushServiceOpenNotificationSettings',
-                ),
+                key: const ValueKey('mithka-push-open-notification-settings'),
+                title: AppStrings.t('pushServiceOpenNotificationSettings'),
                 leading: const SettingsLeadingIcon(icon: HeroAppIcons.bell),
                 onTap: () => unawaited(openAppSettings()),
               ),
             if (_hasError)
               SettingsRow(
-                key: const ValueKey('mithkax-push-service-retry'),
-                title: AppStrings.t('mithkaxPushServiceRetry'),
+                key: const ValueKey('mithka-push-service-retry'),
+                title: AppStrings.t('pushServiceRetry'),
                 leading: const SettingsLeadingIcon(
                   icon: HeroAppIcons.arrowsRotate,
                 ),
@@ -261,24 +259,24 @@ class _PushServiceSectionState extends State<PushServiceSection>
               ),
           ],
         ),
-        SettingsNote(text: AppStrings.t('mithkaxPushServiceRestartNote')),
+        SettingsNote(text: AppStrings.t('pushServiceRestartNote')),
         // A device permission, not a transport option: it stays outside the
         // picker card, and once granted there is nothing left to do here.
         if (_battery.exempt == false) ...[
           const SizedBox(height: AppSpacing.md),
           SettingsSection(
-            titleKey: 'mithkaxPushServiceBatterySection',
+            titleKey: 'pushServiceBatterySection',
             rows: [
               SettingsRow(
-                key: const ValueKey('mithkax-push-battery-optimization'),
-                title: AppStrings.t('mithkaxPushServiceBattery'),
-                value: AppStrings.t('mithkaxPushServiceBatteryRestricted'),
+                key: const ValueKey('mithka-push-battery-optimization'),
+                title: AppStrings.t('pushServiceBattery'),
+                value: AppStrings.t('pushServiceBatteryRestricted'),
                 leading: const SettingsLeadingIcon(icon: HeroAppIcons.battery),
                 onTap: () => unawaited(_battery.request()),
               ),
             ],
           ),
-          SettingsNote(text: AppStrings.t('mithkaxPushServiceBatteryNote')),
+          SettingsNote(text: AppStrings.t('pushServiceBatteryNote')),
         ],
         // The vendor autostart switch: without it the system may refuse to
         // restart the process (or its keep-alive service) after the task is
@@ -286,22 +284,22 @@ class _PushServiceSectionState extends State<PushServiceSection>
         if (_autoStart.shouldOffer) ...[
           const SizedBox(height: AppSpacing.md),
           SettingsSection(
-            titleKey: 'mithkaxAutoStartSection',
+            titleKey: 'pushAutoStartSection',
             rows: [
               SettingsRow(
-                key: const ValueKey('mithkax-push-auto-start'),
-                title: AppStrings.t('mithkaxAutoStartTitle'),
+                key: const ValueKey('mithka-push-auto-start'),
+                title: AppStrings.t('pushAutoStartTitle'),
                 // Only a readable state can claim "not allowed"; on a ROM
                 // that cannot report it the row is just a pointer.
                 value: _autoStart.granted == false
-                    ? AppStrings.t('mithkaxAutoStartValue')
+                    ? AppStrings.t('pushAutoStartValue')
                     : '',
                 leading: const SettingsLeadingIcon(icon: HeroAppIcons.flash),
                 onTap: () => unawaited(_autoStart.request()),
               ),
             ],
           ),
-          SettingsNote(text: AppStrings.t('mithkaxAutoStartNote')),
+          SettingsNote(text: AppStrings.t('pushAutoStartNote')),
         ],
       ],
     );
@@ -313,7 +311,7 @@ class _PushServiceSectionState extends State<PushServiceSection>
     await Clipboard.setData(ClipboardData(text: detail));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppStrings.t('mithkaxPushServiceErrorCopied'))),
+      SnackBar(content: Text(AppStrings.t('pushServiceErrorCopied'))),
     );
   }
 }

@@ -24,20 +24,20 @@ class ScheduledDeletionSettingsView extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) => SettingsPageScaffold(
-        title: AppStrings.t(AppStringKeys.mithkaxScheduledDeleteTitle),
+        title: AppStrings.t(AppStringKeys.scheduledDeleteTitle),
         onBack: () => Navigator.of(context).pop(),
         child: SettingsListView(
           children: [
             SettingsSwitchRow(
               key: const ValueKey('scheduled-delete-master'),
-              title: AppStringKeys.mithkaxScheduledDeleteEnable,
-              subtitle: AppStringKeys.mithkaxScheduledDeleteDescription,
+              title: AppStringKeys.scheduledDeleteEnable,
+              subtitle: AppStringKeys.scheduledDeleteDescription,
               value: controller.enabled,
               leading: const SettingsLeadingIcon(icon: HeroAppIcons.stopwatch),
               onChanged: (value) => unawaited(controller.setEnabled(value)),
             ),
             SettingsSection(
-              titleKey: AppStringKeys.mithkaxScheduledDeleteDuration,
+              titleKey: AppStringKeys.scheduledDeleteDuration,
               rows: [
                 for (final seconds
                     in GroupScheduledDeletionController.durationOptionsSeconds)
@@ -55,7 +55,7 @@ class ScheduledDeletionSettingsView extends StatelessWidget {
                   ),
               ],
             ),
-            const SettingsNote(text: AppStringKeys.mithkaxScheduledDeleteNote),
+            const SettingsNote(text: AppStringKeys.scheduledDeleteNote),
           ],
         ),
       ),

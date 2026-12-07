@@ -138,14 +138,14 @@ class AppearanceView extends StatelessWidget {
           // itself: the page only watches ThemeController, so a plain
           // StatelessWidget row would paint the old state after a tap.
           SettingsSection(
-            titleKey: AppStringKeys.mithkaxHapticsSection,
+            titleKey: AppStringKeys.hapticsSection,
             rows: [
               ListenableBuilder(
                 listenable: AppHaptics.shared,
                 builder: (context, _) => SettingsSwitchRow(
                   key: const ValueKey('settings-haptics'),
-                  title: AppStringKeys.mithkaxHapticsTitle,
-                  subtitle: AppStringKeys.mithkaxHapticsHint,
+                  title: AppStringKeys.hapticsTitle,
+                  subtitle: AppStringKeys.hapticsHint,
                   value: AppHaptics.shared.enabled,
                   leading: const SettingsLeadingIcon(icon: HeroAppIcons.flash),
                   onChanged: AppHaptics.shared.setEnabled,
