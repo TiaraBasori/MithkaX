@@ -192,6 +192,18 @@ part 'chat_view_scroll_session.dart';
 part 'chat_view_transcript_overlay.dart';
 part 'chat_view_translation_summary.dart';
 
+/// The duration the most recent jump's main scroll pass asked for.
+///
+/// A jump's motion scales with the distance it covers; this lets a test assert
+/// the sweep it actually drove instead of guessing from frame counts.
+@visibleForTesting
+Duration debugChatJumpScrollDuration = Duration.zero;
+
+/// The distance that sweep covered, so a test can check the duration against
+/// the ground it actually travelled.
+@visibleForTesting
+double debugChatJumpScrollDistance = 0;
+
 @visibleForTesting
 bool chatTranscriptAllowsCommentAttachment({required bool isChannel}) =>
     isChannel;
@@ -1461,11 +1473,13 @@ class _ChatViewState extends State<ChatView> {
         widget.chatId,
       );
 
-  /// Where the topic tabs actually sit: only a bot topic chat offers the
-  /// position control (exteraless's bot forum), so every other topic chat
-  /// keeps the default top bar even if an older build stored another spot.
-  TopicTabsPlacement get _effectiveTopicTabsPlacement =>
-      _vm.isBotTopicChat ? _topicTabsPlacement : TopicTabsPlacement.top;
+  /// Where the topic tabs actually sit.
+  ///
+  /// Every chat with topic tabs owns its placement — a forum group moves its
+  /// bar just like a bot topic chat does. The stored value is returned as-is,
+  /// even before getChat answers: gating it on a flag that arrives async would
+  /// paint the top bar for a frame and then snap to the saved dock.
+  TopicTabsPlacement get _effectiveTopicTabsPlacement => _topicTabsPlacement;
 
   // The split shell's topic-list relay: while this transcript lives in a
 
