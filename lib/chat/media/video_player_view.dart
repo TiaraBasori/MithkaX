@@ -241,7 +241,6 @@ class VideoPlayerView extends StatefulWidget {
     this.thumbnailProvider,
     this.active = true,
     this.appChrome = false,
-    this.chromeTitleBar = true,
   });
 
   final TdFileRef video;
@@ -296,13 +295,6 @@ class VideoPlayerView extends StatefulWidget {
   /// player the chat opens, so it must look like it too; the split pane and
   /// the moments feed keep cineplay's own controls.
   final bool appChrome;
-
-  /// Whether that chrome paints its own title bar (close, name, inspector).
-  ///
-  /// The picture viewer already paints close / counter / more across the top,
-  /// so its video page keeps the player's transport and leaves the top row to
-  /// the host instead of stacking a second bar on it.
-  final bool chromeTitleBar;
 
   @override
   State<VideoPlayerView> createState() => _VideoPlayerViewState();
@@ -813,15 +805,25 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
 
   static const _videoZoomResetThreshold = 1.02;
 
+  /// Whether this player wears the full-screen player's chrome and layout.
+  ///
+  /// [VideoPlayerPresentation] decides who owns the touch gestures; a gallery
+  /// video page hands those to the pager and the viewer's dismiss drag, but it
+  /// is still the same player and must look and behave like it — chrome,
+  /// system UI, media volume, loading surface and all.
+  bool get _usesPlayerChrome =>
+      widget.presentation == VideoPlayerPresentation.fullscreen ||
+      widget.appChrome;
+
   bool get _canUseAndroidPlatformViewFallback =>
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
-      widget.presentation == VideoPlayerPresentation.fullscreen;
+      _usesPlayerChrome;
 
   bool get _usesAndroidSystemMediaVolume =>
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
-      widget.presentation == VideoPlayerPresentation.fullscreen;
+      _usesPlayerChrome;
 
   double get _controllerGainForCurrentVolume =>
       _usesAndroidSystemMediaVolume && _volume > 0.01 ? 1.0 : _volume;
@@ -999,9 +1001,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     final c = _controller;
     final ready = c != null && c.value.isInitialized;
     final player = FullscreenSystemUi(
-      enabled:
-          widget.presentation == VideoPlayerPresentation.fullscreen &&
-          !_systemPiPActive,
+      enabled: _usesPlayerChrome && !_systemPiPActive,
       child: ColoredBox(
         color: Colors.black,
         child: _playbackSurface(ready ? c : null),
@@ -1090,8 +1090,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     final player = controller == null
         ? _loadingSurface()
         : _reusablePlayer(controller);
-    if (widget.presentation != VideoPlayerPresentation.fullscreen ||
-        controller == null) {
+    if (!_usesPlayerChrome || controller == null) {
       return player;
     }
     return VideoStreamDebuggerOverlay(
@@ -1166,8 +1165,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
       lifecycleBehavior: FVideoLifecycleBehavior.delegateToController,
       controlsAutoHideDuration: const Duration(seconds: 5),
       positionUpdateInterval: const Duration(milliseconds: 200),
-      showScrubPreview:
-          widget.presentation != VideoPlayerPresentation.fullscreen,
+      showScrubPreview: !_usesPlayerChrome,
       enableKeyboardShortcuts:
           !_showCompletionPrompt && !_moreMenuVisible && !_modeMenuVisible,
       enableScrollVolume: _isDesktopPlatform,
@@ -1178,7 +1176,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
           ? _requestAndroidSystemVolume
           : null,
       labels: _playerLabels,
-      isFullscreen: widget.presentation == VideoPlayerPresentation.fullscreen,
+      isFullscreen: _usesPlayerChrome,
       isPictureInPicture:
           widget.presentation == VideoPlayerPresentation.pictureInPicture ||
           _systemPiPActive,
@@ -1186,11 +1184,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
       onError: _handleReusablePlayerError,
       loadingBuilder: (_) => _loadingState(),
       surfaceInteractionBuilder: _playerSurfaceInteraction,
-      chromeBuilder:
-          widget.presentation == VideoPlayerPresentation.fullscreen ||
-              widget.appChrome
-          ? _playerChrome
-          : null,
+      chromeBuilder: _usesPlayerChrome ? _playerChrome : null,
       overlayBuilder: _playerOverlay,
       topTrailingBuilder: _playerTopTrailing,
       bottomTrailingBuilder: _playerBottomTrailing,
@@ -1329,16 +1323,8 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
                   final wide =
                       MediaQuery.sizeOf(context).width >= 600 &&
                       constraints.maxWidth >= 600;
-                  // The bottom row carries the queue's prev/next only when
-                  // there is a queue to step through. A gallery page has none,
-                  // so it must not reserve their slots — those empty boxes also
-                  // pushed the speed step off a phone-width row.
                   final compactQueueNavigation =
-                      !wide &&
-                      MediaQuery.sizeOf(context).width >= 320 &&
-                      (scope.previous != null ||
-                          scope.next != null ||
-                          !widget.appChrome);
+                      !wide && MediaQuery.sizeOf(context).width >= 320;
                   final title = _videoChromeTitle();
                   final subtitle = _videoChromeSubtitle(
                     snapshot.value.duration,
@@ -1384,85 +1370,84 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
                           ),
                         ),
                       ),
-                      if (widget.chromeTitleBar)
-                        PositionedDirectional(
-                          top: safePadding.top + 12,
-                          start: safePadding.left + 14,
-                          end: safePadding.right + 14,
-                          child: Row(
-                            children: [
-                              if (!FVideoDesktopWindows.isCurrentWindow) ...[
-                                _playerChromeIconButton(
-                                  icon: HeroAppIcons.xmark,
-                                  label: scope.labels.close,
-                                  onTap: _close,
-                                  size: 48,
-                                  iconSize: 26,
-                                ),
-                                const SizedBox(width: 12),
-                              ],
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w400,
-                                        shadows: _videoChromeIconShadows,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.76,
-                                        ),
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w400,
-                                        shadows: _videoChromeIconShadows,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                      PositionedDirectional(
+                        top: safePadding.top + 12,
+                        start: safePadding.left + 14,
+                        end: safePadding.right + 14,
+                        child: Row(
+                          children: [
+                            if (!FVideoDesktopWindows.isCurrentWindow) ...[
+                              _playerChromeIconButton(
+                                icon: HeroAppIcons.xmark,
+                                label: scope.labels.close,
+                                onTap: _close,
+                                size: 48,
+                                iconSize: 26,
                               ),
                               const SizedBox(width: 12),
-                              _playerChromeIconButton(
-                                icon: HeroAppIcons.code,
-                                label: AppStrings.t(
-                                  AppStringKeys.videoPlayerStreamInspector,
-                                ),
-                                onTap: () {
-                                  _updateState(
-                                    () => _debuggerVisible = !_debuggerVisible,
-                                  );
-                                  scope.actions.showControls();
-                                },
-                                size: 44,
-                                iconSize: 21,
-                                iconColor: _debuggerVisible
-                                    ? const Color(0xFF24DDD9)
-                                    : Colors.white,
-                              ),
-                              const SizedBox(width: 8),
-                              _playerChromeIconButton(
-                                icon: HeroAppIcons.ellipsisVertical,
-                                label: AppStrings.t(AppStringKeys.momentsMore),
-                                onTap: _toggleMoreMenu,
-                                size: 44,
-                                iconSize: 23,
-                                focusNode: _moreButtonFocusNode,
-                              ),
                             ],
-                          ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w400,
+                                      shadows: _videoChromeIconShadows,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.76,
+                                      ),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w400,
+                                      shadows: _videoChromeIconShadows,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            _playerChromeIconButton(
+                              icon: HeroAppIcons.code,
+                              label: AppStrings.t(
+                                AppStringKeys.videoPlayerStreamInspector,
+                              ),
+                              onTap: () {
+                                _updateState(
+                                  () => _debuggerVisible = !_debuggerVisible,
+                                );
+                                scope.actions.showControls();
+                              },
+                              size: 44,
+                              iconSize: 21,
+                              iconColor: _debuggerVisible
+                                  ? const Color(0xFF24DDD9)
+                                  : Colors.white,
+                            ),
+                            const SizedBox(width: 8),
+                            _playerChromeIconButton(
+                              icon: HeroAppIcons.ellipsisVertical,
+                              label: AppStrings.t(AppStringKeys.momentsMore),
+                              onTap: _toggleMoreMenu,
+                              size: 44,
+                              iconSize: 23,
+                              focusNode: _moreButtonFocusNode,
+                            ),
+                          ],
                         ),
+                      ),
                       if (wide && scope.previous != null)
                         PositionedDirectional(
                           start: safePadding.left + 18,
@@ -1566,18 +1551,6 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
                                 onDemandButton: _hasOnDemandQueue
                                     ? _onDemandToggleButton()
                                     : null,
-                                moreButton: widget.chromeTitleBar
-                                    ? null
-                                    : _playerChromeIconButton(
-                                        icon: HeroAppIcons.ellipsisVertical,
-                                        label: AppStrings.t(
-                                          AppStringKeys.momentsMore,
-                                        ),
-                                        onTap: _toggleMoreMenu,
-                                        size: 44,
-                                        iconSize: 23,
-                                        focusNode: _moreButtonFocusNode,
-                                      ),
                                 fullscreenButton:
                                     widget.onToggleFullscreen == null ||
                                         (widget.onSwitchMode != null && !wide)
@@ -2154,7 +2127,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
 
   Widget _playerTopTrailing(BuildContext context, FVideoChromeScope scope) {
     _reusablePlayerActions = scope.actions;
-    if (widget.presentation != VideoPlayerPresentation.fullscreen) {
+    if (!_usesPlayerChrome) {
       return const SizedBox.shrink();
     }
     return _roundIconButton(
@@ -3667,7 +3640,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
   /// first frame decodes. Playback commands stay inert until the controller is
   /// initialized; close, the menus and the display mode already work.
   Widget _loadingSurface() {
-    if (widget.presentation != VideoPlayerPresentation.fullscreen || _failed) {
+    if (!_usesPlayerChrome || _failed) {
       return _loadingState();
     }
     final scope = _loadingChromeScope();
@@ -3755,9 +3728,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     );
   }
 
-  bool get _showsOrientationButton =>
-      widget.presentation == VideoPlayerPresentation.fullscreen &&
-      isMobilePlatform;
+  bool get _showsOrientationButton => _usesPlayerChrome && isMobilePlatform;
 
   bool get _canOfferPictureInPicture =>
       (widget.onSwitchMode != null ||
