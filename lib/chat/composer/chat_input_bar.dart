@@ -4545,7 +4545,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                       overlayChildBuilder: _desktopMediaPopover,
                       child: _desktopIcon(
                         key: const ValueKey('desktopComposerMediaAction'),
-                        icon: HeroAppIcons.solidFaceSmile,
+                        icon: HeroAppIcons.faceSmile,
                         semanticLabel: AppStrings.t(
                           AppStringKeys.composerMediaPicker,
                         ),
@@ -4860,10 +4860,11 @@ class _ChatInputBarState extends State<ChatInputBar>
             _pickPhotos,
           ),
           _icon(
-            HeroAppIcons.solidFaceSmile,
+            HeroAppIcons.faceSmile,
             AppStrings.t(AppStringKeys.composerMediaPicker),
             _panel == _Panel.emoji || _panel == _Panel.sticker,
             _toggleMediaPanel,
+            key: const ValueKey('composerEmojiButton'),
           ),
           _icon(
             _panel != _Panel.none
@@ -4886,13 +4887,15 @@ class _ChatInputBarState extends State<ChatInputBar>
     AppIconData icon,
     String semanticLabel,
     bool active,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    Key? key,
+  }) {
     return _iconStripButton(
       semanticLabel,
       active,
       onTap,
       (color) => AppIcon(icon, size: 24, color: color),
+      key: key,
     );
   }
 
@@ -4900,10 +4903,12 @@ class _ChatInputBarState extends State<ChatInputBar>
     String semanticLabel,
     bool active,
     VoidCallback onTap,
-    Widget Function(Color color) glyph,
-  ) {
+    Widget Function(Color color) glyph, {
+    Key? key,
+  }) {
     return Expanded(
       child: AppInteractiveSurface(
+        key: key,
         semanticLabel: semanticLabel,
         selected: active,
         onTap: onTap,
@@ -6065,7 +6070,7 @@ class _ChatInputBarState extends State<ChatInputBar>
       segments: [
         segment(
           _MediaKind.emoji,
-          HeroAppIcons.solidFaceSmile,
+          HeroAppIcons.faceSmile,
           AppStrings.t(AppStringKeys.composerEmoji),
         ),
         segment(
