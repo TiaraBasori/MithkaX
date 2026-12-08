@@ -68,6 +68,7 @@ import '../moments/story_viewer_view.dart';
 import '../notifications/notification_controller.dart';
 import '../platform/app_haptics.dart';
 import '../platform/desktop_clipboard_images.dart';
+import '../platform/ohos_support.dart';
 import '../profile/profile_detail_view.dart';
 import '../settings/ai_translation/ai_settings_controller.dart';
 import '../settings/ai_translation/apple_pcc_api.dart';
@@ -142,6 +143,7 @@ import 'media/media_download_service.dart';
 import 'media/media_library_saver.dart';
 import 'media/media_prefetch.dart';
 import 'media/music_player_controller.dart';
+import 'media/video_gallery_routing.dart';
 import 'media/video_playback_queue.dart';
 import 'media/video_player_view.dart';
 import 'message_navigation_glow.dart';
@@ -190,6 +192,26 @@ part 'chat_view_header_menu.dart';
 part 'chat_view_scroll_session.dart';
 part 'chat_view_transcript_overlay.dart';
 part 'chat_view_translation_summary.dart';
+
+/// The duration the most recent jump's main scroll pass asked for.
+///
+/// A jump's motion scales with the distance it covers; this lets a test assert
+/// the sweep it actually drove instead of guessing from frame counts.
+@visibleForTesting
+Duration debugChatJumpScrollDuration = Duration.zero;
+
+/// The distance that sweep covered, so a test can check the duration against
+/// the ground it actually travelled.
+@visibleForTesting
+double debugChatJumpScrollDistance = 0;
+
+/// How far the landed row moved on screen during the sweep, in viewport
+/// pixels. Negative means the row rose, i.e. the viewport travelled down toward
+/// newer messages; positive means it sank, i.e. the viewport travelled up
+/// toward older ones. Raw scroll pixels are not comparable across a re-pivot,
+/// so the direction is read from the row's own motion.
+@visibleForTesting
+double debugChatJumpRowTravel = 0;
 
 @visibleForTesting
 bool chatTranscriptAllowsCommentAttachment({required bool isChannel}) =>
@@ -1460,11 +1482,13 @@ class _ChatViewState extends State<ChatView> {
         widget.chatId,
       );
 
-  /// Where the topic tabs actually sit: only a bot topic chat offers the
-  /// position control (exteraless's bot forum), so every other topic chat
-  /// keeps the default top bar even if an older build stored another spot.
-  TopicTabsPlacement get _effectiveTopicTabsPlacement =>
-      _vm.isBotTopicChat ? _topicTabsPlacement : TopicTabsPlacement.top;
+  /// Where the topic tabs actually sit.
+  ///
+  /// Every chat with topic tabs owns its placement — a forum group moves its
+  /// bar just like a bot topic chat does. The stored value is returned as-is,
+  /// even before getChat answers: gating it on a flag that arrives async would
+  /// paint the top bar for a frame and then snap to the saved dock.
+  TopicTabsPlacement get _effectiveTopicTabsPlacement => _topicTabsPlacement;
 
   // The split shell's topic-list relay: while this transcript lives in a
 
@@ -2320,7 +2344,7 @@ class _ChatViewState extends State<ChatView> {
       hasCustomChatTheme: _hasCustomChatTheme,
       onToggleReaction: (r) => unawaited(_toggleMessageReaction(message, r)),
       onShowReactionUsers: _vm.isChannel ? null : _showReactionUsers,
-      onRedial: _startCall,
+      onRedial: isOhos ? null : _startCall,
       onOpenContact: _openSharedContact,
       onVotePoll: (message, optionIndex) =>
           unawaited(_votePoll(message, optionIndex)),
@@ -3603,7 +3627,7 @@ class _ChatViewState extends State<ChatView> {
     final requestInitialFocus = widget.requestComposerFocusOnReady;
     final enterToSend = themeController.enterToSend;
     final quickRepliesEnabled = themeController.quickRepliesEnabled;
-    final showCallAction = !_usesWideGroupHeader;
+    final showCallAction = !isOhos && !_usesWideGroupHeader;
     final simpleMode = themeController.simpleMode;
     final mediaSegment = themeController.mediaPanelSegment;
     final cached = _composerBarCache;
@@ -3969,6 +3993,7 @@ class _ChatViewState extends State<ChatView> {
                     WideGroupChatHeaderActions(
                       onStartCall: (isVideo) => unawaited(_startCall(isVideo)),
                       showCallActions:
+                          !isOhos &&
                           Theme.of(context).platform != TargetPlatform.macOS,
                       isChannel: _vm.isChannel,
                       onToggleContext: widget.onInfoPressed == null

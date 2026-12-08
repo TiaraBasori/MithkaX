@@ -160,7 +160,7 @@
     <string name="aiEndpointStyleOpenAiChatCompletions">OpenAI Chat Completions</string>
     <string name="aiEndpointStyleOpenAiResponses">OpenAI Responses</string>
     <string name="aiEnterModelManually">Enter Model Manually</string>
-    <string name="aiInvalidEndpoint">Enter the full HTTPS API URL, including the request path for the selected API style. HTTP is allowed only for localhost.</string>
+    <string name="aiInvalidEndpoint">Enter the full HTTP or HTTPS API URL, including the request path for the selected API style.</string>
     <string name="aiInvalidModel">Enter a model name and a valid context token count.</string>
     <string name="aiModelCandidatesDescription">Apple Private Cloud Compute, the Apple on-device model, and saved server models can each be selected for translation or summaries.</string>
     <string name="aiModelConfiguration">Model Configuration</string>
@@ -1673,8 +1673,11 @@
     <string name="emojiStatusSetRequiresPremiumFailed">Failed to set status (Premium required)</string>
     <string name="emojiStatusSetTitle">Set status</string>
     <string name="featureBottomTabs">Bottom tabs</string>
+    <string name="featureChatFolders">Chat folders</string>
     <string name="featureCommunitiesEnabled">Enable Communities</string>
     <string name="featureDisableSafetyNotice">Disable safety notice popup</string>
+    <string name="featureHidePlaylistFolder">Hide playlist folder</string>
+    <string name="featureHidePlaylistFolderHint">Playlists are kept in a dedicated folder. Hide it from the chat list tabs.</string>
     <string name="featureLiquidGlassBottomBar">Liquid glass bottom bar</string>
     <string name="featureLiquidGlassBottomBarHint">Use a translucent, rounded bottom bar on phones and tablets.</string>
     <string name="featureSafety">Safety</string>
@@ -4350,4 +4353,7 @@
     <string name="videoNotePreparing">Preparing…</string>
     <string name="channelDeleteTopic">Delete topic</string>
     <string name="channelMarkAllReadFailed">Couldn't mark all as read</string>
+    <string name="vipBadgeLabel">VIP</string>
+    <string name="supporterIconAccess">Without Supporter, choose today's free penguin or any standard icon. With Supporter, choose any penguin. Your selected icon stays until you change it.</string>
+    <string name="pushServiceResident">Show resident notification</string>
 </resources>

@@ -160,7 +160,7 @@
     <string name="aiEndpointStyleOpenAiChatCompletions">OpenAI Chat Completions</string>
     <string name="aiEndpointStyleOpenAiResponses">OpenAI Responses</string>
     <string name="aiEnterModelManually">モデルを手動入力</string>
-    <string name="aiInvalidEndpoint">選択した API 形式のリクエストパスを含む完全な HTTPS API URL を入力してください。HTTP は localhost でのみ使用できます。</string>
+    <string name="aiInvalidEndpoint">選択した API 形式のリクエストパスを含む完全な HTTP または HTTPS API URL を入力してください。</string>
     <string name="aiInvalidModel">モデル名と有効なコンテキストトークン数を入力してください。</string>
     <string name="aiModelCandidatesDescription">Apple Private Cloud Compute、Apple オンデバイスモデル、保存済みサーバーモデルを翻訳または要約用に個別選択できます。</string>
     <string name="aiModelConfiguration">モデル設定</string>
@@ -1666,8 +1666,11 @@
     <string name="emojiStatusSetRequiresPremiumFailed">ステータスを設定できませんでした（Premium が必要）</string>
     <string name="emojiStatusSetTitle">ステータスを設定</string>
     <string name="featureBottomTabs">下部タブ</string>
+    <string name="featureChatFolders">チャットフォルダ</string>
     <string name="featureCommunitiesEnabled">コミュニティを有効にする</string>
     <string name="featureDisableSafetyNotice">安全通知のポップアップを無効にする</string>
+    <string name="featureHidePlaylistFolder">プレイリストフォルダを非表示</string>
+    <string name="featureHidePlaylistFolderHint">プレイリストは専用フォルダに保存されます。チャットリストのタブから隠します。</string>
     <string name="featureLiquidGlassBottomBar">リキッドグラスのボトムバー</string>
     <string name="featureLiquidGlassBottomBarHint">スマートフォンとタブレットで、半透明の角丸ボトムバーを使用します。</string>
     <string name="featureSafety">安全</string>
@@ -4332,4 +4335,7 @@
     <string name="videoNotePreparing">準備中…</string>
     <string name="channelDeleteTopic">トピックを削除</string>
     <string name="channelMarkAllReadFailed">すべてを既読にできませんでした</string>
+    <string name="vipBadgeLabel">VIP</string>
+    <string name="supporterIconAccess">Supporterでなくても、今日の無料ペンギンや標準アイコンを選べます。Supporterなら、すべてのペンギンから自由に選べます。選んだアイコンは、自分で変更するまでそのまま使えます。</string>
+    <string name="pushServiceResident">常駐通知を表示</string>
 </resources>

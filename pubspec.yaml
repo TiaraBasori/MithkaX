@@ -1,7 +1,7 @@
 name: mithka
 description: "Mithka — a cross-platform Telegram client (Flutter), built on TDLib."
 publish_to: 'none'
-version: 1.15.422+421
+version: 1.15.428+427
 
 environment:
   sdk: ^3.12.2
@@ -14,6 +14,11 @@ dependencies:
 
   # State management — mirrors SwiftUI's ObservableObject / @Published.
   provider: ^6.1.2
+
+  # Injectable wall clock. Widget tests run inside FakeAsync, which installs a
+  # fake `clock`; anything that measures an interval between two input events
+  # must read this instead of DateTime.now() or it can never be tested.
+  clock: ^1.1.1
 
   # Persisted preferences (UserDefaults equivalent).
   shared_preferences: ^2.3.2

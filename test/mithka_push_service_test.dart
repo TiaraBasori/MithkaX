@@ -150,11 +150,13 @@ void main() {
     final source = File(
       'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
     ).readAsStringSync();
-    // One silent channel; the entry only exists while the service is in the
-    // foreground, and the service leaves the foreground while a window is up.
+    // The visible channel is the one the user may choose to see; the entry
+    // only exists while the service is in the foreground, and the service
+    // leaves the foreground while a window is up. A non-resident run is silent
+    // and lands on the hidden channel instead.
     expect(source, contains('CHANNEL_VISIBLE'));
     expect(source, contains('IMPORTANCE_LOW'));
-    expect(source, contains('setSilent(true)'));
+    expect(source, contains('setSilent(!resident)'));
     expect(source, isNot(contains('CHANNEL_QUIET')));
     expect(source, contains('applyWindowVisibility()'));
   });

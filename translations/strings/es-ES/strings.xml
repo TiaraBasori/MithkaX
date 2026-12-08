@@ -160,7 +160,7 @@
     <string name="aiEndpointStyleOpenAiChatCompletions">Chat Completions de OpenAI</string>
     <string name="aiEndpointStyleOpenAiResponses">Responses de OpenAI</string>
     <string name="aiEnterModelManually">Introducir modelo manualmente</string>
-    <string name="aiInvalidEndpoint">Introduce la URL HTTPS completa de la API, incluida la ruta de la solicitud para el estilo de API seleccionado. HTTP solo se permite para localhost.</string>
+    <string name="aiInvalidEndpoint">Introduce la URL HTTP o HTTPS completa de la API, incluida la ruta de la solicitud para el estilo de API seleccionado.</string>
     <string name="aiInvalidModel">Introduce un modelo y una cantidad válida de tokens de contexto.</string>
     <string name="aiModelCandidatesDescription">Apple Private Cloud Compute, el modelo local de Apple y los modelos de servidor guardados se pueden elegir por separado para traducir o resumir.</string>
     <string name="aiModelConfiguration">Configuración de modelos</string>
@@ -1673,8 +1673,11 @@
     <string name="emojiStatusSetRequiresPremiumFailed">No se pudo definir el estado (requiere Premium)</string>
     <string name="emojiStatusSetTitle">Definir estado</string>
     <string name="featureBottomTabs">Pestañas inferiores</string>
+    <string name="featureChatFolders">Carpetas de chats</string>
     <string name="featureCommunitiesEnabled">Activar comunidades</string>
     <string name="featureDisableSafetyNotice">Desactivar aviso de seguridad</string>
+    <string name="featureHidePlaylistFolder">Ocultar carpeta de listas de reproducción</string>
+    <string name="featureHidePlaylistFolderHint">Las listas de reproducción se guardan en una carpeta dedicada. Ocúltala de las pestañas de la lista de chats.</string>
     <string name="featureLiquidGlassBottomBar">Barra inferior de cristal líquido</string>
     <string name="featureLiquidGlassBottomBarHint">Usar una barra inferior translúcida y redondeada en teléfonos y tabletas.</string>
     <string name="featureSafety">Seguridad</string>
@@ -4350,4 +4353,7 @@
     <string name="videoNotePreparing">Preparando…</string>
     <string name="channelDeleteTopic">Eliminar tema</string>
     <string name="channelMarkAllReadFailed">No se pudo marcar todo como leído</string>
+    <string name="vipBadgeLabel">VIP</string>
+    <string name="supporterIconAccess">Sin Supporter, elige el pingüino gratis de hoy o cualquier icono estándar. Con Supporter, elige cualquier pingüino. Tu icono se mantiene hasta que lo cambies.</string>
+    <string name="pushServiceResident">Mostrar notificación permanente</string>
 </resources>

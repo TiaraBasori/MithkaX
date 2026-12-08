@@ -160,7 +160,7 @@
     <string name="aiEndpointStyleOpenAiChatCompletions">OpenAI Chat Completions</string>
     <string name="aiEndpointStyleOpenAiResponses">OpenAI Responses</string>
     <string name="aiEnterModelManually">手动输入模型</string>
-    <string name="aiInvalidEndpoint">请输入完整的 HTTPS API URL，包含所选 API 格式对应的请求路径。只有 localhost 可使用 HTTP。</string>
+    <string name="aiInvalidEndpoint">请输入完整的 HTTP 或 HTTPS API URL，包含所选 API 格式对应的请求路径。</string>
     <string name="aiInvalidModel">请输入模型名称和有效的上下文 Token 数量。</string>
     <string name="aiModelCandidatesDescription">Apple 私有云计算、Apple 本机模型和已保存的服务商模型均可分别用于翻译或总结。</string>
     <string name="aiModelConfiguration">模型配置</string>
@@ -1666,8 +1666,11 @@
     <string name="emojiStatusSetRequiresPremiumFailed">设置状态失败（需要 Premium）</string>
     <string name="emojiStatusSetTitle">设置状态</string>
     <string name="featureBottomTabs">底部标签</string>
+    <string name="featureChatFolders">聊天分组</string>
     <string name="featureCommunitiesEnabled">启用社群</string>
     <string name="featureDisableSafetyNotice">停用安全提示弹窗</string>
+    <string name="featureHidePlaylistFolder">隐藏歌单分组</string>
+    <string name="featureHidePlaylistFolderHint">歌单存放在专用分组里。在聊天列表标签中隐藏它。</string>
     <string name="featureLiquidGlassBottomBar">液态玻璃底栏</string>
     <string name="featureLiquidGlassBottomBarHint">在手机和平板上使用半透明圆角底栏。</string>
     <string name="featureSafety">安全</string>
@@ -4332,4 +4335,7 @@
     <string name="videoNotePreparing">正在准备…</string>
     <string name="channelDeleteTopic">删除话题</string>
     <string name="channelMarkAllReadFailed">无法全部标为已读</string>
+    <string name="vipBadgeLabel">VIP</string>
+    <string name="supporterIconAccess">无需订阅 Supporter，即可选择今日免费企鹅或任意标准图标。订阅 Supporter 后，可自由选择所有企鹅图标。已选图标会保持不变，直到你更换。</string>
+    <string name="pushServiceResident">显示常驻通知</string>
 </resources>

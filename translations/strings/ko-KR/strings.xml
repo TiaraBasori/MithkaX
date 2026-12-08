@@ -160,7 +160,7 @@
     <string name="aiEndpointStyleOpenAiChatCompletions">OpenAI Chat Completions</string>
     <string name="aiEndpointStyleOpenAiResponses">OpenAI Responses</string>
     <string name="aiEnterModelManually">모델 직접 입력</string>
-    <string name="aiInvalidEndpoint">선택한 API 형식의 요청 경로를 포함한 전체 HTTPS API URL을 입력하세요. HTTP는 localhost에서만 허용됩니다.</string>
+    <string name="aiInvalidEndpoint">선택한 API 형식의 요청 경로를 포함한 전체 HTTP 또는 HTTPS API URL을 입력하세요.</string>
     <string name="aiInvalidModel">모델 이름과 올바른 컨텍스트 토큰 수를 입력하세요.</string>
     <string name="aiModelCandidatesDescription">Apple Private Cloud Compute, Apple 온디바이스 모델 및 저장된 서버 모델을 번역이나 요약에 각각 선택할 수 있습니다.</string>
     <string name="aiModelConfiguration">모델 설정</string>
@@ -1666,8 +1666,11 @@
     <string name="emojiStatusSetRequiresPremiumFailed">상태 설정 실패(Premium 필요)</string>
     <string name="emojiStatusSetTitle">상태 설정</string>
     <string name="featureBottomTabs">하단 탭</string>
+    <string name="featureChatFolders">채팅 폴더</string>
     <string name="featureCommunitiesEnabled">커뮤니티 사용</string>
     <string name="featureDisableSafetyNotice">안전 안내 팝업 사용 안 함</string>
+    <string name="featureHidePlaylistFolder">재생 목록 폴더 숨기기</string>
+    <string name="featureHidePlaylistFolderHint">재생 목록은 전용 폴더에 저장됩니다. 채팅 목록 탭에서 숨깁니다.</string>
     <string name="featureLiquidGlassBottomBar">리퀴드 글라스 하단 바</string>
     <string name="featureLiquidGlassBottomBarHint">휴대폰과 태블릿에서 반투명한 둥근 하단 바를 사용합니다.</string>
     <string name="featureSafety">안전</string>
@@ -4332,4 +4335,7 @@
     <string name="videoNotePreparing">준비 중…</string>
     <string name="channelDeleteTopic">토픽 삭제</string>
     <string name="channelMarkAllReadFailed">모두 읽음으로 표시하지 못했습니다</string>
+    <string name="vipBadgeLabel">VIP</string>
+    <string name="supporterIconAccess">Supporter가 아니어도 오늘의 무료 펭귄이나 기본 아이콘을 선택할 수 있어요. Supporter는 모든 펭귄 중 원하는 것을 선택할 수 있어요. 선택한 아이콘은 직접 바꾸기 전까지 유지돼요.</string>
+    <string name="pushServiceResident">상주 알림 표시</string>
 </resources>

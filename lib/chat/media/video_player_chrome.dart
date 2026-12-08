@@ -1561,6 +1561,7 @@ class _MithkaVideoBottomChrome extends StatelessWidget {
   final Widget? nextButton;
   final Widget? modeButton;
   final Widget? onDemandButton;
+
   final Widget? fullscreenButton;
 
   @override

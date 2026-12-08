@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app_navigator.dart';
 import 'app/app_performance_controller.dart';
+import 'app/app_presence_controller.dart';
 import 'app/app_version.dart';
 import 'app/chat_deep_link_controller.dart';
 import 'app/content_view.dart';
@@ -62,6 +63,7 @@ import 'chat/stickers/animated_sticker_view.dart';
 import 'chats/chat_folder_tag_controller.dart';
 import 'chats/local_folder_order_store.dart';
 import 'chats/local_pin_store.dart';
+import 'chats/playlist_folder_visibility.dart';
 import 'components/drawer_controller.dart' as dc;
 import 'config/build_flags.dart';
 import 'history/message_history_settings.dart';
@@ -309,6 +311,9 @@ Future<void> _bootstrapAndRunApp() async {
   if (allowTelegramTosViolations) {
     GhostModeController.shared.initialize(prefs);
   }
+  // Ordinary presence: online in the foreground, offline in the background.
+  // After the ghost controller so an opted-in hold is seen from the start.
+  AppPresenceController.shared.start();
   unawaited(SensitiveContentController.shared.initialize());
   MusicPlayerController.shared.initialize(prefs);
   GiftTintCache.shared.initialize(prefs);
@@ -317,6 +322,7 @@ Future<void> _bootstrapAndRunApp() async {
   // every account — build flag or not — can move All chats on its own device.
   ForumTopicIndex.shared.initialize(prefs);
   LocalFolderOrderStore.shared.initialize(prefs);
+  PlaylistFolderVisibility.shared.initialize(prefs);
   // Telegram §1.4 exception: the deleted/edited message mirror exists only in
   // opted-in self-builds — with the flag off nothing is subscribed, read or
   // written, and old saved state stays inert.
@@ -950,6 +956,9 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _appLock),
         ChangeNotifierProvider.value(value: _calls),
         ChangeNotifierProvider<dc.DrawerController>.value(value: _drawer),
+        ChangeNotifierProvider<PlaylistFolderVisibility>.value(
+          value: PlaylistFolderVisibility.shared,
+        ),
       ],
       child: _MithkaAppConsumer(
         builder: (context, theme, accounts, locale, _) {

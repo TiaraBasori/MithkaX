@@ -239,6 +239,8 @@ class VideoPlayerView extends StatefulWidget {
     this.onToggleFullscreen,
     this.streamQuery,
     this.thumbnailProvider,
+    this.active = true,
+    this.appChrome = false,
   });
 
   final TdFileRef video;
@@ -277,6 +279,22 @@ class VideoPlayerView extends StatefulWidget {
   /// Overrides native thumbnail generation for deterministic host tests.
   @visibleForTesting
   final FVideoThumbnailProvider? thumbnailProvider;
+
+  /// Whether the reader is actually looking at this player.
+  ///
+  /// A gallery keeps its neighbouring pages mounted, so a video page that the
+  /// reader has swiped away from must hand its decoder back — otherwise the
+  /// previous clip keeps decoding (and keeps its soundtrack going) underneath
+  /// the next picture. The position is remembered, so coming back reloads at
+  /// the frame the reader left.
+  final bool active;
+
+  /// Paints the app's own player chrome instead of the package's controls.
+  ///
+  /// The full-screen player always uses it. A gallery video page is the same
+  /// player the chat opens, so it must look like it too; the split pane and
+  /// the moments feed keep cineplay's own controls.
+  final bool appChrome;
 
   @override
   State<VideoPlayerView> createState() => _VideoPlayerViewState();
@@ -787,15 +805,25 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
 
   static const _videoZoomResetThreshold = 1.02;
 
+  /// Whether this player wears the full-screen player's chrome and layout.
+  ///
+  /// [VideoPlayerPresentation] decides who owns the touch gestures; a gallery
+  /// video page hands those to the pager and the viewer's dismiss drag, but it
+  /// is still the same player and must look and behave like it — chrome,
+  /// system UI, media volume, loading surface and all.
+  bool get _usesPlayerChrome =>
+      widget.presentation == VideoPlayerPresentation.fullscreen ||
+      widget.appChrome;
+
   bool get _canUseAndroidPlatformViewFallback =>
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
-      widget.presentation == VideoPlayerPresentation.fullscreen;
+      _usesPlayerChrome;
 
   bool get _usesAndroidSystemMediaVolume =>
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
-      widget.presentation == VideoPlayerPresentation.fullscreen;
+      _usesPlayerChrome;
 
   double get _controllerGainForCurrentVolume =>
       _usesAndroidSystemMediaVolume && _volume > 0.01 ? 1.0 : _volume;
@@ -820,6 +848,69 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     unawaited(_loadPlaybackPreferences());
     _load();
   }
+
+  @override
+  void didUpdateWidget(covariant VideoPlayerView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) {
+      _applyActiveGate(resume: widget.active);
+    }
+  }
+
+  /// Releases the player of a page the reader has swiped away from, and picks
+  /// the clip up again when its page comes back.
+  ///
+  /// The gallery keeps a neighbour page mounted, so without this the clip that
+  /// was left behind keeps its decoder (and its soundtrack) alive under the
+  /// next picture — the same regression the off-screen gallery release fixed
+  /// for the old looping preview. The position is kept, so a swipe back
+  /// reloads at the frame the reader left.
+  void _applyActiveGate({required bool resume}) {
+    if (!widget.active) {
+      if (_controller != null) _unloadInactivePage();
+      return;
+    }
+    if (_controller == null) {
+      if (resume) unawaited(_load(resumeOverride: _inactiveResume));
+      return;
+    }
+    final controller = _controller!;
+    if (resume &&
+        !controller.value.isPlaying &&
+        !controller.value.isCompleted) {
+      unawaited(controller.play());
+    }
+  }
+
+  /// Drops the native player of an off-screen page but remembers where it was.
+  void _unloadInactivePage() {
+    final controller = _controller;
+    if (controller == null) return;
+    _controller = null;
+    controller.removeListener(_onTick);
+    _inactiveResume = controller.value.isInitialized
+        ? controller.value.position
+        : _lastKnownPlaybackPosition;
+    _lastKnownPlaybackWasPlaying = false;
+    _progressSub?.cancel();
+    _progressSub = null;
+    final server = _streamServer;
+    _streamServer = null;
+    unawaited(
+      _releasePlaybackResources(
+        controller: controller,
+        disposeController: true,
+        preparedPiPId: _systemPiPHandoff ? null : _systemPiPId,
+        pendingPiPPreparation: _systemPiPPrepareOperation,
+        pendingPiPStart: _systemPiPStartOperation,
+        streamServer: server,
+      ),
+    );
+    if (mounted) _updateState(() {});
+  }
+
+  /// Where an off-screen page left off, so coming back resumes there.
+  Duration? _inactiveResume;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -910,9 +1001,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     final c = _controller;
     final ready = c != null && c.value.isInitialized;
     final player = FullscreenSystemUi(
-      enabled:
-          widget.presentation == VideoPlayerPresentation.fullscreen &&
-          !_systemPiPActive,
+      enabled: _usesPlayerChrome && !_systemPiPActive,
       child: ColoredBox(
         color: Colors.black,
         child: _playbackSurface(ready ? c : null),
@@ -1001,8 +1090,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     final player = controller == null
         ? _loadingSurface()
         : _reusablePlayer(controller);
-    if (widget.presentation != VideoPlayerPresentation.fullscreen ||
-        controller == null) {
+    if (!_usesPlayerChrome || controller == null) {
       return player;
     }
     return VideoStreamDebuggerOverlay(
@@ -1077,8 +1165,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
       lifecycleBehavior: FVideoLifecycleBehavior.delegateToController,
       controlsAutoHideDuration: const Duration(seconds: 5),
       positionUpdateInterval: const Duration(milliseconds: 200),
-      showScrubPreview:
-          widget.presentation != VideoPlayerPresentation.fullscreen,
+      showScrubPreview: !_usesPlayerChrome,
       enableKeyboardShortcuts:
           !_showCompletionPrompt && !_moreMenuVisible && !_modeMenuVisible,
       enableScrollVolume: _isDesktopPlatform,
@@ -1089,7 +1176,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
           ? _requestAndroidSystemVolume
           : null,
       labels: _playerLabels,
-      isFullscreen: widget.presentation == VideoPlayerPresentation.fullscreen,
+      isFullscreen: _usesPlayerChrome,
       isPictureInPicture:
           widget.presentation == VideoPlayerPresentation.pictureInPicture ||
           _systemPiPActive,
@@ -1097,9 +1184,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
       onError: _handleReusablePlayerError,
       loadingBuilder: (_) => _loadingState(),
       surfaceInteractionBuilder: _playerSurfaceInteraction,
-      chromeBuilder: widget.presentation == VideoPlayerPresentation.fullscreen
-          ? _playerChrome
-          : null,
+      chromeBuilder: _usesPlayerChrome ? _playerChrome : null,
       overlayBuilder: _playerOverlay,
       topTrailingBuilder: _playerTopTrailing,
       bottomTrailingBuilder: _playerBottomTrailing,
@@ -1238,8 +1323,13 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
                   final wide =
                       MediaQuery.sizeOf(context).width >= 600 &&
                       constraints.maxWidth >= 600;
+                  // The compact row flanks play with the queue's prev/next.
+                  // With no queue (a gallery page) those slots must collapse,
+                  // or an empty box pushes play away from the bottom-left.
                   final compactQueueNavigation =
-                      !wide && MediaQuery.sizeOf(context).width >= 320;
+                      !wide &&
+                      MediaQuery.sizeOf(context).width >= 320 &&
+                      (scope.previous != null || scope.next != null);
                   final title = _videoChromeTitle();
                   final subtitle = _videoChromeSubtitle(
                     snapshot.value.duration,
@@ -2042,7 +2132,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
 
   Widget _playerTopTrailing(BuildContext context, FVideoChromeScope scope) {
     _reusablePlayerActions = scope.actions;
-    if (widget.presentation != VideoPlayerPresentation.fullscreen) {
+    if (!_usesPlayerChrome) {
       return const SizedBox.shrink();
     }
     return _roundIconButton(
@@ -3555,7 +3645,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
   /// first frame decodes. Playback commands stay inert until the controller is
   /// initialized; close, the menus and the display mode already work.
   Widget _loadingSurface() {
-    if (widget.presentation != VideoPlayerPresentation.fullscreen || _failed) {
+    if (!_usesPlayerChrome || _failed) {
       return _loadingState();
     }
     final scope = _loadingChromeScope();
@@ -3643,9 +3733,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     );
   }
 
-  bool get _showsOrientationButton =>
-      widget.presentation == VideoPlayerPresentation.fullscreen &&
-      isMobilePlatform;
+  bool get _showsOrientationButton => _usesPlayerChrome && isMobilePlatform;
 
   bool get _canOfferPictureInPicture =>
       (widget.onSwitchMode != null ||
@@ -3656,7 +3744,10 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
       widget.onSwitchMode != null || _canOfferPictureInPicture;
 
   AppIconData get _displayModeIcon => switch (widget.currentMode) {
-    VideoDisplayMode.fullscreen => HeroAppIcons.expand,
+    // Not `expand`: the fullscreen toggle next to it already owns that glyph,
+    // and two identical arrows side by side read as the same control twice.
+    // The stacked rectangles say "window layout", which is what this menu is.
+    VideoDisplayMode.fullscreen => HeroAppIcons.pictureInPicture,
     VideoDisplayMode.pictureInPicture => HeroAppIcons.pictureInPicture,
     VideoDisplayMode.split => HeroAppIcons.tableColumns,
   };

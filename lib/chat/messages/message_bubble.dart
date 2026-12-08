@@ -36,6 +36,7 @@ import '../../history/message_history_settings.dart';
 import '../../history/message_media_snapshot_view.dart';
 import '../../media/media_metadata.dart';
 import '../../platform/adaptive_platform.dart';
+import '../../platform/ohos_support.dart';
 import '../../profile/profile_detail_view.dart';
 import '../../settings/ai_translation/translation_controller.dart';
 import '../../settings/privacy_security/sensitive_content_controller.dart';
@@ -62,6 +63,7 @@ import '../stickers/animated_sticker_view.dart';
 import '../stickers/custom_emoji.dart';
 import '../stickers/video_sticker_view.dart';
 import '../widgets/message_widget_view.dart';
+import 'bot_button_pending.dart';
 import 'bot_button_presentation.dart';
 import 'desktop_message_quote_source.dart';
 import 'desktop_message_text_selection.dart';
@@ -303,7 +305,11 @@ class MessageBubble extends StatelessWidget {
   final ValueChanged<ChatMessage>? onOpenAnimation;
   final ValueChanged<ChatMessage>? onPlayVideo;
   final ValueChanged<ChatMessage>? onPlayMusic;
-  final void Function(ChatMessage message, MessageButton button)? onButtonTap;
+
+  /// Runs the button's action. A callback button resolves only once the
+  /// bot's answer arrives, which is what the pending rail waits on.
+  final Future<void> Function(ChatMessage message, MessageButton button)?
+  onButtonTap;
   final ValueChanged<String>? onBotCommandTap;
   final ValueChanged<String>? onHashtagTap;
   final ValueChanged<ChatMessage>? onOpenComments;
@@ -388,6 +394,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   Offset? _tapDownPosition;
 
   void _updateState(VoidCallback fn) => setState(fn);
+
+  /// One stable key per file in a document album. A key created during build
+  /// fails `canUpdate` on every rebuild, which tears down each file row and
+  /// its [TDImage] (reloading the file and restarting a GIF).
+  final Map<int, GlobalKey> _fileItemKeys = {};
 
   final VoicePlayer _voice = VoicePlayer();
 
@@ -2086,7 +2097,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         foreground: specialForeground,
         secondary: specialSecondary,
         borderRadius: _messageBorderRadius(9),
-        onVote: message.poll!.isClosed
+        onVote:
+            message.poll!.isClosed ||
+                (isOhos && message.poll!.allowsMultipleAnswers)
             ? null
             : (index) => widget.bubble.onVotePoll?.call(message, index),
         onStop: message.isOutgoing && !message.poll!.isClosed
@@ -3079,46 +3092,47 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             : c.divider,
       ),
     );
-    return Material(
+    final badgeIcon = botButtonBadgeIcon(button);
+    return BotAnswerPendingButton(
       key: ValueKey('message-button-${button.text}'),
-      color: colors.background,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: () => widget.bubble.onButtonTap?.call(message, button),
-        child: Container(
-          height: 36,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.border, width: 0.5),
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: botButtonBadgeIcon(button) != null ? 18 : 8,
-                ),
-                child: BotButtonLabel(
-                  button: button,
-                  color: colors.foreground,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+      editToken: message.contentFlashToken,
+      keyboardToken: message.keyboardRevision,
+      background: colors.background,
+      foreground: colors.foreground,
+      border: colors.border,
+      borderRadius: AppRadius.md,
+      height: 36,
+      awaitsAnswer: button.isCallback,
+      onTap: widget.bubble.onButtonTap == null
+          ? null
+          : () => widget.bubble.onButtonTap!(message, button),
+      child: SizedBox.expand(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: badgeIcon != null ? 18 : 8,
+              ),
+              child: BotButtonLabel(
+                button: button,
+                color: colors.foreground,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            if (badgeIcon != null)
+              Positioned(
+                top: 4,
+                right: 5,
+                child: AppIcon(
+                  badgeIcon,
+                  key: ValueKey('message-button-badge-${button.text}'),
+                  size: 11,
+                  color: colors.foreground.withValues(alpha: 0.72),
                 ),
               ),
-              if (botButtonBadgeIcon(button) case final badgeIcon?)
-                Positioned(
-                  top: 4,
-                  right: 5,
-                  child: AppIcon(
-                    badgeIcon,
-                    key: ValueKey('message-button-badge-${button.text}'),
-                    size: 11,
-                    color: colors.foreground.withValues(alpha: 0.72),
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -3620,31 +3634,33 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         border: Colors.transparent,
       ),
     );
-    return SizedBox(
+    return BotAnswerPendingButton(
       key: ValueKey('rich-message-button-${button.text}'),
+      editToken: message.contentFlashToken,
+      keyboardToken: message.keyboardRevision,
       width: width,
       height: height,
-      child: Material(
-        color: palette.background,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () => widget.bubble.onButtonTap?.call(message, button),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: button.iconCustomEmojiId != 0 ? 10 : 8,
-            ),
-            child: Center(
-              child: BotButtonLabel(
-                button: button,
-                color: palette.foreground,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w600,
-                iconSize: fontSize + 2,
-                badgeIcon: botButtonBadgeIcon(button),
-              ),
-            ),
+      stadium: true,
+      background: palette.background,
+      foreground: palette.foreground,
+      border: palette.border,
+      borderRadius: height / 2,
+      awaitsAnswer: button.isCallback,
+      onTap: widget.bubble.onButtonTap == null
+          ? null
+          : () => widget.bubble.onButtonTap!(message, button),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: button.iconCustomEmojiId != 0 ? 10 : 8,
+        ),
+        child: Center(
+          child: BotButtonLabel(
+            button: button,
+            color: palette.foreground,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w600,
+            iconSize: fontSize + 2,
+            badgeIcon: botButtonBadgeIcon(button),
           ),
         ),
       ),
@@ -5289,7 +5305,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => widget.bubble.onRedial?.call(isVideo),
+      onTap: widget.bubble.onRedial == null
+          ? null
+          : () => widget.bubble.onRedial!(isVideo),
       child: _bubbleBackground(
         outgoing: outgoing,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -7001,7 +7019,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   }) {
     final doc = source.document!;
     final isGif = _isGifDocument(doc);
-    final itemKey = GlobalKey();
+    final itemKey = _fileItemKeys.putIfAbsent(source.id, GlobalKey.new);
     final layoutKey =
         source.id == widget.bubble.targetMediaMessageId &&
             widget.bubble.targetMediaKey != null

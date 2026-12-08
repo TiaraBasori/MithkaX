@@ -31,7 +31,10 @@ extension _ChatViewScrollSession on _ChatViewState {
     if (_selectionAnchorId != null && scrollingUp != _selectionScrollingUp) {
       _updateState(() => _selectionScrollingUp = scrollingUp);
     }
-    if (pos.userScrollDirection == ScrollDirection.forward &&
+    // Sweeping toward an older target passes the oldest edge on the way; a
+    // page load there merges a new window and re-pivots under the animation.
+    if (_scrollTargetId == null &&
+        pos.userScrollDirection == ScrollDirection.forward &&
         isNearOldest(pos, threshold: 500)) {
       unawaited(_loadOlderFromScroll());
     }
@@ -1104,6 +1107,19 @@ extension _ChatViewScrollSession on _ChatViewState {
         offset == null || viewportHeight == null || viewportHeight <= 0
         ? null
         : (offset / viewportHeight).clamp(0.0, 1.0);
+    // A short jump inside one window can leave the source row exactly where
+    // the reader left it. Forcing an alignment and then correcting it was
+    // motion for nothing.
+    if (offset != null) {
+      final alreadyThere = _messageViewportOffsetDelta(
+        origin.messageId,
+        offset,
+      );
+      if (alreadyThere != null && alreadyThere.abs() <= 2) {
+        _saveSessionScrollSnapshot();
+        return true;
+      }
+    }
     await _scrollToMessageAndReport(
       origin.messageId,
       alignment: alignment,
@@ -1112,7 +1128,10 @@ extension _ChatViewScrollSession on _ChatViewState {
     if (!mounted) return false;
     if (offset != null) {
       // The requested top is the reader's own frame, so put the row back there
-      // rather than wherever the alignment fraction landed it.
+      // rather than wherever the alignment fraction landed it. The correction
+      // is a measurement snap, not a second animation: a row can still grow
+      // after the landing (sender, media, preview hydration), and an animated
+      // correction chased that growth instead of pinning the frame.
       _restoreMessageViewportOffset(origin.messageId, offset);
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return false;
@@ -1120,6 +1139,33 @@ extension _ChatViewScrollSession on _ChatViewState {
     }
     _saveSessionScrollSnapshot();
     return _isMessageRowVisible(origin.messageId);
+  }
+
+  /// How far the row sits from the viewport offset the reader left it at, or
+  /// null when either the row or the viewport is not laid out.
+  double? _messageViewportOffsetDelta(int messageId, double desiredOffset) {
+    if (!_scroll.hasClients) return null;
+    final viewportRenderObject = _transcriptViewportKey.currentContext
+        ?.findRenderObject();
+    final itemRenderObject = _entryVisibilityKeys[messageId]?.currentContext
+        ?.findRenderObject();
+    if (viewportRenderObject is! RenderBox ||
+        !viewportRenderObject.attached ||
+        itemRenderObject is! RenderBox ||
+        !itemRenderObject.attached) {
+      return null;
+    }
+    final viewportTop = viewportRenderObject.localToGlobal(Offset.zero).dy;
+    final itemTop = itemRenderObject.localToGlobal(Offset.zero).dy;
+    final position = _scroll.position;
+    final target = correctedChatSessionScrollOffset(
+      currentPixels: position.pixels,
+      currentAnchorViewportOffset: itemTop - viewportTop,
+      savedAnchorViewportOffset: desiredOffset,
+      minScrollExtent: position.minScrollExtent,
+      maxScrollExtent: position.maxScrollExtent,
+    );
+    return target - position.pixels;
   }
 
   /// Whether the row is mounted and at least half of it lies inside the
@@ -1645,7 +1691,10 @@ extension _ChatViewScrollSession on _ChatViewState {
             hasSavedPivot: _sessionScrollSnapshot?.pivotMessageId != null,
             historyWindowInvalidated: historyWindowInvalidated,
           );
-      if (!preservesSavedCoordinate) {
+      // A jump in flight owns the viewport: it stages the target itself once
+      // the window lands. Resetting the pivot here as well flashed the whole
+      // transcript and stopped the driven scroll mid-jump.
+      if (!preservesSavedCoordinate && _scrollTargetId == null) {
         _cancelSessionScrollAnchorMaintenance();
         _cancelBottomFollow();
         _stopActiveTranscriptScroll();
@@ -1930,6 +1979,34 @@ extension _ChatViewScrollSession on _ChatViewState {
     _scrollTargetId = messageId;
   }
 
+  /// The message nearest the top of the viewport, i.e. the place a jump leaves.
+  ///
+  /// Message ids order the transcript, so comparing the target with this row
+  /// tells the jump which way the reader is travelling: toward newer messages
+  /// (down the transcript) or toward older ones (up it).
+  int? _topmostVisibleMessageId() {
+    final viewport = _transcriptViewportKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || !viewport.attached) return null;
+    int? best;
+    double? bestTop;
+    for (final entry in _mountedTranscriptEntries.entries) {
+      final render = entry.value;
+      if (!render.attached) continue;
+      final top = render.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      if (top + render.size.height <= 0) continue;
+      if (bestTop == null || top < bestTop) {
+        bestTop = top;
+        best = entry.key;
+      }
+    }
+    return best;
+  }
+
+  /// Re-pivots the transcript onto the target row and puts it at the top.
+  ///
+  /// Offset 0 of the fresh pivot is the row's own leading edge, which is what
+  /// guarantees Flutter builds it however far away it was. The directional
+  /// pre-position happens afterwards, once the row's extent is measurable.
   bool _stageMessageAtTranscriptCenter(int messageId) {
     if (!_scroll.hasClients) return false;
     ChatMessage? target;
@@ -1953,6 +2030,38 @@ extension _ChatViewScrollSession on _ChatViewState {
     }
     _scroll.jumpTo(clampScrollOffset(_scroll.position, 0));
     return true;
+  }
+
+  /// Moves a freshly staged row to the far side of its landing spot, so the
+  /// animated pass sweeps the way the messages order it.
+  ///
+  /// The transcript is reversed: the row's viewport top is `-pixels`, and
+  /// `ensureVisible(alignment: a)` rests it at `a * (viewport - row)`. A larger
+  /// alignment therefore sits LOWER on screen, and the row rising during the
+  /// pass is the viewport travelling down toward newer messages. Staging above
+  /// the target (a larger alignment) makes a return to a newer message sweep
+  /// down; staging below it makes a jump to an older one sweep up.
+  void _prePositionStagedTarget(
+    GlobalKey targetKey,
+    double targetAlignment, {
+    required bool towardNewer,
+  }) {
+    if (!_scroll.hasClients) return;
+    final render = targetKey.currentContext?.findRenderObject();
+    final viewport = _transcriptViewportKey.currentContext?.findRenderObject();
+    if (render is! RenderBox ||
+        !render.attached ||
+        viewport is! RenderBox ||
+        !viewport.attached) {
+      return;
+    }
+    final extent = viewport.size.height - render.size.height;
+    if (extent <= 0) return;
+    final stage = (targetAlignment + (towardNewer ? 0.3 : -0.3)).clamp(
+      0.0,
+      1.0,
+    );
+    _scroll.jumpTo(clampScrollOffset(_scroll.position, -stage * extent));
   }
 
   void _cancelSessionScrollAnchorMaintenance() {

@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show showDialog;
@@ -32,6 +33,7 @@ import '../../theme/app_theme.dart';
 import 'looping_video_view.dart';
 import 'media_download_service.dart';
 import 'media_library_saver.dart';
+import 'video_player_view.dart';
 
 /// Per-item actions for the viewer's own `…` menu, supplied by entry points
 /// that know which message each image belongs to.
@@ -41,7 +43,12 @@ class ImageViewerMessageActions {
     required this.onViewInChat,
     this.onReply,
     this.albumMemberIds = const {},
+    this.chatId,
   });
+
+  /// The chat the items came from. A video page hands it to its player so the
+  /// resume position is keyed to the message, exactly like the player route.
+  final int? chatId;
 
   /// The message id behind each gallery item, aligned with [FullImageViewer.items].
   final List<int?> messageIds;
@@ -73,6 +80,9 @@ class FullImageViewer extends StatefulWidget {
     this.messageActions,
     this.metadata = const [],
     this.animations = const [],
+    this.videoPages = const [],
+    this.onOpenPlayer,
+    this.videoStreamQuery,
   });
 
   final List<TdFileRef> items;
@@ -81,6 +91,14 @@ class FullImageViewer extends StatefulWidget {
   /// list) keeps that page still; an animated page plays [animations] over its
   /// still, which remains the fallback and the file the `…` menu saves.
   final List<TdFileRef?> animations;
+
+  /// Which animated pages are real VIDEOS (a chat's video message) rather than
+  /// a looping motion clip (an animated profile photo or a GIF).
+  ///
+  /// Both arrive through [animations]; only a video is a player page, with
+  /// sound and a transport. A looping clip stays the silent, control-free
+  /// surface it has always been.
+  final List<bool> videoPages;
   final int startIndex;
   final String? primaryActionLabel;
   final Future<void> Function(int index)? onPrimaryAction;
@@ -92,6 +110,18 @@ class FullImageViewer extends StatefulWidget {
   /// Media facts per item, aligned with [items]. Empty (or a null entry) hides
   /// the metadata row.
   final List<MediaMetadata?> metadata;
+
+  /// Opens the item at that index in the full-screen video player.
+  ///
+  /// A video page plays right here, with its own transport; this is the way to
+  /// the player's speed control, PiP handoff and queue, so the gallery never
+  /// has to send the reader somewhere else to reach them.
+  final Future<void> Function(int index)? onOpenPlayer;
+
+  /// Overrides the TDLib file queries a video page's player issues, so a widget
+  /// test can feed it a file instead of a signed-in client.
+  @visibleForTesting
+  final TdVideoStreamQuery? videoStreamQuery;
 
   @override
   State<FullImageViewer> createState() => _FullImageViewerState();
@@ -108,6 +138,27 @@ class _FullImageViewerState extends State<FullImageViewer> {
   int? _gesturePage;
   bool _runningAction = false;
   bool _menuVisible = false;
+
+  /// The pointer whose press may become a tap, and how it has moved so far.
+  ///
+  /// Taps are resolved here, not through `GestureDetector.onTap`/`onDoubleTap`:
+  /// a double-tap recognizer holds every single tap for its 300 ms window, and
+  /// a tap recognizer loses the arena to any pan/zoom recognizer above it as
+  /// soon as the finger drifts. A viewer that answers the first tap
+  /// immediately is the whole point of this path.
+  int? _tapPointer;
+  Offset? _tapOrigin;
+  bool _tapMoved = false;
+  DateTime? _lastTapAt;
+
+  /// Whether the raw pointer path owns touch gestures.
+  ///
+  /// On a phone the page's zoom/pan transform, the dismiss drag, the pager and
+  /// the chrome tap all come from one finger, so they are arbitrated here and
+  /// in [_ViewerPageState]. Desktop keeps the framework's pan/zoom recognizers
+  /// for mouse and trackpad input.
+  static bool get _touchDrivesGestures =>
+      !isDesktopTargetPlatform(defaultTargetPlatform);
 
   /// The viewer's own chrome (close, counter, `…`, the primary action) hides
   /// on a tap and comes back on the next one, like the video player's.
@@ -263,13 +314,38 @@ class _FullImageViewerState extends State<FullImageViewer> {
   _ViewerPageState? get _gesturePageState =>
       _pageKeys[_gesturePage]?.currentState;
 
+  static bool _isTouch(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.touch ||
+      kind == PointerDeviceKind.stylus ||
+      kind == PointerDeviceKind.invertedStylus;
+
   void _onPointerDown(PointerDownEvent event) {
-    if (event.kind != PointerDeviceKind.touch) return;
+    // Touch only, and only where the raw path owns the gestures: desktop
+    // keeps the framework's own pan/zoom/tap recognizers.
+    if (!_touchDrivesGestures || !_isTouch(event.kind)) return;
+    // Only the first finger of a touch sequence can be a tap; a second finger
+    // means a pinch and cancels the pending tap.
+    if (_tapPointer == null) {
+      _tapPointer = event.pointer;
+      _tapOrigin = event.position;
+      _tapMoved = false;
+    } else if (_tapPointer != event.pointer) {
+      // A second finger is a pinch, never half of a double tap.
+      _tapMoved = true;
+      _lastTapAt = null;
+    }
     _gesturePage ??= _index;
     _gesturePageState?._onPointerDown(event);
   }
 
   void _onPointerMove(PointerMoveEvent event) {
+    final origin = _tapOrigin;
+    if (origin != null && event.pointer == _tapPointer) {
+      if (!_tapMoved && (event.position - origin).distance > kTouchSlop) {
+        _tapMoved = true;
+        _lastTapAt = null;
+      }
+    }
     final page = _gesturePageState;
     final viewport = context.size;
     if (page != null && viewport != null) {
@@ -281,11 +357,64 @@ class _FullImageViewerState extends State<FullImageViewer> {
     final page = _gesturePageState;
     page?._onPointerEnd(event);
     if (page == null || page._touches.isEmpty) _gesturePage = null;
+    if (event.pointer == _tapPointer) {
+      // A press that never drifted is a tap however long it was held — the
+      // viewer has no long-press action, and a slow tap must not be ignored.
+      // The 320 ms window only decides whether two taps are a double tap.
+      final wasTap = !_tapMoved;
+      _tapPointer = null;
+      _tapOrigin = null;
+      if (wasTap && event is! PointerCancelEvent) {
+        _resolveTap(page, event.position);
+      }
+    }
+  }
+
+  /// A press that never drifted is either the chrome toggle or a zoom.
+  ///
+  /// The first tap of a pair toggles the chrome straight away — waiting out a
+  /// double-tap window makes every tap feel lost — and the second one zooms,
+  /// the way the video player's double tap does.
+  void _resolveTap(_ViewerPageState? page, Offset position) {
+    // A video page's taps open its transport controls; the viewer's chrome
+    // would otherwise flicker on every play/pause tap.
+    if (page == null || page.isVideoPage) return;
+    final now = clock.now();
+    final last = _lastTapAt;
+    final doubleTap = last != null && now.difference(last) <= _doubleTapWindow;
+    _lastTapAt = doubleTap ? null : now;
+    if (doubleTap) {
+      // The first tap of the pair already toggled the chrome (waiting out the
+      // window makes every single tap feel lost). A double tap is a zoom, not
+      // a chrome toggle, so put the chrome back the way it was.
+      setState(() => _chromeVisible = !_chromeVisible);
+      page._toggleZoomAt(position);
+      return;
+    }
+    if (!_chromeVisible) _menuVisible = false;
+    setState(() => _chromeVisible = !_chromeVisible);
+  }
+
+  static const _doubleTapWindow = Duration(milliseconds: 320);
+
+  void _onPageChanged(int index) {
+    setState(() {
+      _index = index;
+      // Every page owns its own transform; a page that arrives at fit scale
+      // must not inherit the previous page's zoom flag, or the pager stays
+      // locked and the dismiss drag stays disabled.
+      _zoomed = _pageKeys[index]?.currentState?.isZoomed ?? false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final progress = (_dragY.abs() / 260).clamp(0.0, 1.0);
+    // A video page is the player itself: it paints its own title bar and
+    // transport, so the viewer's chrome steps aside instead of stacking a
+    // second close/counter row on top of it.
+    final playerOwnsChrome =
+        _pageKeys[_index]?.currentState?.isVideoPage ?? false;
     return ColoredBox(
       color: const Color(0xFF000000).withValues(alpha: 1 - progress * 0.85),
       child: Stack(
@@ -297,12 +426,15 @@ class _FullImageViewerState extends State<FullImageViewer> {
             onPointerUp: _onPointerEnd,
             onPointerCancel: _onPointerEnd,
             child: GestureDetector(
-              // A tap shows or hides the chrome; the zoom/paging recognisers
-              // still win a real drag, so this only fires on a still finger.
-              onTap: () => setState(() {
-                _chromeVisible = !_chromeVisible;
-                if (!_chromeVisible) _menuVisible = false;
-              }),
+              // A tap shows or hides the chrome; touch taps are resolved in
+              // the raw pointer path above (instant, and never stolen by the
+              // zoom transform), so this only covers mouse input.
+              onTap: _touchDrivesGestures
+                  ? null
+                  : () => setState(() {
+                      _chromeVisible = !_chromeVisible;
+                      if (!_chromeVisible) _menuVisible = false;
+                    }),
               onVerticalDragUpdate: _zoomed
                   ? null
                   : (d) => setState(() => _dragY += d.delta.dy),
@@ -322,7 +454,7 @@ class _FullImageViewerState extends State<FullImageViewer> {
                   physics: _zoomed
                       ? const NeverScrollableScrollPhysics()
                       : const PageScrollPhysics(),
-                  onPageChanged: (i) => setState(() => _index = i),
+                  onPageChanged: _onPageChanged,
                   itemCount: widget.items.length,
                   itemBuilder: (context, i) => _ViewerPage(
                     key: _pageKeys.putIfAbsent(
@@ -335,9 +467,24 @@ class _FullImageViewerState extends State<FullImageViewer> {
                     // previous video keeps its player (and its soundtrack)
                     // running while the swipe settles on the next picture.
                     active: i == _index,
+                    touchGestures: _touchDrivesGestures,
                     animation: i < widget.animations.length
                         ? widget.animations[i]
                         : null,
+                    playerPage:
+                        i < widget.videoPages.length && widget.videoPages[i],
+                    metadata: i < widget.metadata.length
+                        ? widget.metadata[i]
+                        : null,
+                    chatId: widget.messageActions?.chatId,
+                    messageId:
+                        i < (widget.messageActions?.messageIds.length ?? 0)
+                        ? widget.messageActions!.messageIds[i]
+                        : null,
+                    onOpenPlayer: widget.onOpenPlayer == null
+                        ? null
+                        : () => unawaited(widget.onOpenPlayer!(i)),
+                    videoStreamQuery: widget.videoStreamQuery,
                     onPinchStart: () {
                       setState(() {
                         _dragY = 0;
@@ -353,82 +500,83 @@ class _FullImageViewerState extends State<FullImageViewer> {
               ),
             ),
           ),
-          Positioned(
-            top: topChromeInsetOf(context) + 8,
-            // The viewer covers the whole window, so on macOS the row would
-            // otherwise sit under the traffic lights. Both sides move in by the
-            // same clearance to keep the counter centred on the window.
-            left: 16 + _chromeInset,
-            right: 16 + _chromeInset,
-            child: Opacity(
-              opacity: _chromeVisible ? 1 - progress : 0,
-              child: IgnorePointer(
-                ignoring: !_chromeVisible,
-                child: Row(
-                  children: [
-                    _circleAppIcon(
-                      HeroAppIcons.xmark,
-                      () => Navigator.of(context).pop(),
-                      key: const ValueKey('image-viewer-close'),
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: widget.items.length > 1
-                            ? Container(
-                                key: const ValueKey('image-viewer-counter'),
-                                height: 32,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFFFFFFFF,
-                                  ).withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.lg,
+          if (!playerOwnsChrome)
+            Positioned(
+              top: topChromeInsetOf(context) + 8,
+              // The viewer covers the whole window, so on macOS the row would
+              // otherwise sit under the traffic lights. Both sides move in by the
+              // same clearance to keep the counter centred on the window.
+              left: 16 + _chromeInset,
+              right: 16 + _chromeInset,
+              child: Opacity(
+                opacity: _chromeVisible ? 1 - progress : 0,
+                child: IgnorePointer(
+                  ignoring: !_chromeVisible,
+                  child: Row(
+                    children: [
+                      _circleAppIcon(
+                        HeroAppIcons.xmark,
+                        () => Navigator.of(context).pop(),
+                        key: const ValueKey('image-viewer-close'),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: widget.items.length > 1
+                              ? Container(
+                                  key: const ValueKey('image-viewer-counter'),
+                                  height: 32,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
                                   ),
-                                ),
-                                // A Container given an alignment grows to its
-                                // constraints, which here is the whole width
-                                // between the buttons: the counter rendered as a
-                                // bar across the window. Centring with a width
-                                // factor keeps the pill around its text.
-                                child: Center(
-                                  widthFactor: 1,
-                                  child: Text(
-                                    '${_index + 1} / ${widget.items.length}',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w500,
-                                      foreground: Paint()
-                                        ..color = const Color(0xFFFFFFFF)
-                                        ..blendMode = BlendMode.difference,
+                                  decoration: BoxDecoration(
+                                    color: const Color(
+                                      0xFFFFFFFF,
+                                    ).withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.lg,
                                     ),
                                   ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+                                  // A Container given an alignment grows to its
+                                  // constraints, which here is the whole width
+                                  // between the buttons: the counter rendered as a
+                                  // bar across the window. Centring with a width
+                                  // factor keeps the pill around its text.
+                                  child: Center(
+                                    widthFactor: 1,
+                                    child: Text(
+                                      '${_index + 1} / ${widget.items.length}',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w500,
+                                        foreground: Paint()
+                                          ..color = const Color(0xFFFFFFFF)
+                                          ..blendMode = BlendMode.difference,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ),
-                    ),
-                    _circleAppIcon(
-                      HeroAppIcons.ellipsis,
-                      _runningAction
-                          ? null
-                          : () {
-                              if (widget.onMore != null) {
-                                unawaited(_runAction(widget.onMore!));
-                              } else {
-                                setState(() => _menuVisible = !_menuVisible);
-                              }
-                            },
-                      key: const ValueKey('image-viewer-more'),
-                    ),
-                  ],
+                      _circleAppIcon(
+                        HeroAppIcons.ellipsis,
+                        _runningAction
+                            ? null
+                            : () {
+                                if (widget.onMore != null) {
+                                  unawaited(_runAction(widget.onMore!));
+                                } else {
+                                  setState(() => _menuVisible = !_menuVisible);
+                                }
+                              },
+                        key: const ValueKey('image-viewer-more'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (_menuVisible)
+          if (_menuVisible && !playerOwnsChrome)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -458,7 +606,8 @@ class _FullImageViewerState extends State<FullImageViewer> {
               ),
             ),
           if (widget.primaryActionLabel != null &&
-              widget.onPrimaryAction != null)
+              widget.onPrimaryAction != null &&
+              !playerOwnsChrome)
             Positioned(
               left: 22 + _chromeInset,
               right: 22 + _chromeInset,
@@ -648,9 +797,43 @@ class _ViewerPage extends StatefulWidget {
     required this.onPinchStart,
     this.animation,
     this.active = true,
+    this.touchGestures = true,
+    this.playerPage = false,
+    this.metadata,
+    this.chatId,
+    this.messageId,
+    this.onOpenPlayer,
+    this.videoStreamQuery,
   });
   final TdFileRef ref;
   final TdFileRef? animation;
+
+  /// Whether [animation] is a video to play, rather than a looping clip to
+  /// preview silently.
+  final bool playerPage;
+
+  /// Facts about this page's media (size, duration), from the gallery entry
+  /// point. A video page uses them for its poster ratio and scrubber labels
+  /// while the stream is still resolving them.
+  final MediaMetadata? metadata;
+
+  /// Where this page's message lives, so the player can store and restore a
+  /// resume position exactly like it does from the player route.
+  final int? chatId;
+  final int? messageId;
+
+  /// Opens this page in the full-screen player.
+  final VoidCallback? onOpenPlayer;
+
+  /// Test hook: the player's TDLib query source.
+  final TdVideoStreamQuery? videoStreamQuery;
+
+  /// Whether the host's raw pointer path owns pinch, pan and double tap.
+  ///
+  /// When true the page's own framework recognizers are switched off, so a
+  /// drag at fit scale reaches the pager and the dismiss gesture instead of
+  /// being consumed as a pan.
+  final bool touchGestures;
 
   /// Whether this page is the one on screen; a PageView keeps its neighbours
   /// mounted and TickerMode stays enabled for them.
@@ -662,8 +845,10 @@ class _ViewerPage extends StatefulWidget {
   State<_ViewerPage> createState() => _ViewerPageState();
 }
 
-class _ViewerPageState extends State<_ViewerPage> {
+class _ViewerPageState extends State<_ViewerPage>
+    with TickerProviderStateMixin {
   final _controller = TransformationController();
+  AnimationController? _zoomAnimation;
   final _touches = <int, Offset>{};
   bool _touchZoomActive = false;
   double _pinchStartSpan = 1;
@@ -672,6 +857,16 @@ class _ViewerPageState extends State<_ViewerPage> {
   File? _file;
   File? _thumbnailFile;
   int _resolutionGeneration = 0;
+
+  double get _scale => _controller.value.getMaxScaleOnAxis();
+
+  /// Whether the picture is zoomed in, so the host must stop paging and
+  /// dismissing and let this page pan instead.
+  bool get isZoomed => _touchZoomActive || _scale > 1.01;
+
+  /// A video page plays its own surface: it does not zoom, and taps belong to
+  /// the player's controls rather than to the viewer's chrome.
+  bool get isVideoPage => widget.playerPage && widget.animation != null;
 
   @override
   void initState() {
@@ -719,22 +914,21 @@ class _ViewerPageState extends State<_ViewerPage> {
   }
 
   void _onTransform() {
-    widget.onZoomChanged(
-      _touchZoomActive || _controller.value.getMaxScaleOnAxis() > 1.01,
-    );
+    widget.onZoomChanged(isZoomed);
   }
 
   // A second finger can take over even when a gallery swipe or dismiss drag
   // has already won the gesture arena before the scale recognizer starts.
   void _onPointerDown(PointerDownEvent event) {
-    if (event.kind != PointerDeviceKind.touch) return;
+    if (isVideoPage) return;
+    _zoomAnimation?.stop();
     _touches[event.pointer] = event.localPosition;
     if (_touches.length != 2) return;
     setState(() => _touchZoomActive = true);
     widget.onPinchStart();
-    final points = _touches.values.toList();
+    final points = _touches.values.take(2).toList();
     _pinchStartSpan = math.max(1, (points[1] - points[0]).distance);
-    _pinchStartScale = _controller.value.getMaxScaleOnAxis();
+    _pinchStartScale = _scale;
     _pinchScenePoint = _controller.toScene((points[0] + points[1]) / 2);
   }
 
@@ -742,23 +936,35 @@ class _ViewerPageState extends State<_ViewerPage> {
     final previous = _touches[event.pointer];
     if (previous == null) return;
     _touches[event.pointer] = event.localPosition;
-    if (!_touchZoomActive) return;
-    if (_touches.length >= 2) {
-      final points = _touches.values.take(2).toList();
-      final scale =
-          (_pinchStartScale *
-                  (points[1] - points[0]).distance /
-                  _pinchStartSpan)
-              .clamp(1.0, 5.0);
-      _setTouchTransform(
-        scale,
-        (points[0] + points[1]) / 2 - _pinchScenePoint * scale,
-        viewport,
-      );
-    } else {
+    if (_touchZoomActive) {
+      if (_touches.length >= 2) {
+        final points = _touches.values.take(2).toList();
+        final scale =
+            (_pinchStartScale *
+                    (points[1] - points[0]).distance /
+                    _pinchStartSpan)
+                .clamp(1.0, 5.0);
+        _setTouchTransform(
+          scale,
+          (points[0] + points[1]) / 2 - _pinchScenePoint * scale,
+          viewport,
+        );
+      } else {
+        final translation = _controller.value.getTranslation();
+        _setTouchTransform(
+          _scale,
+          Offset(translation.x, translation.y) + event.localPosition - previous,
+          viewport,
+        );
+      }
+      return;
+    }
+    // One finger pans a zoomed picture. At fit scale the drag belongs to the
+    // host (pager or dismiss), so it is left alone here.
+    if (_touches.length == 1 && _scale > 1.01) {
       final translation = _controller.value.getTranslation();
       _setTouchTransform(
-        _controller.value.getMaxScaleOnAxis(),
+        _scale,
         Offset(translation.x, translation.y) + event.localPosition - previous,
         viewport,
       );
@@ -783,14 +989,52 @@ class _ViewerPageState extends State<_ViewerPage> {
     }
   }
 
-  void _toggleZoom() {
-    final current = _controller.value.getMaxScaleOnAxis();
-    final next = current > 1.01 ? 1.0 : 2.0;
-    _controller.value = Matrix4.diagonal3Values(next, next, 1);
+  /// The double-tap zoom Nagram uses: 3x about the point under the finger,
+  /// animated, and back to fit on the next one.
+  static const _doubleTapScale = 3.0;
+  static const _zoomDuration = Duration(milliseconds: 250);
+
+  void _toggleZoomAt(Offset globalFocal) {
+    final render = context.findRenderObject();
+    final viewport = context.size;
+    if (render is! RenderBox || !render.hasSize || viewport == null) return;
+    _animateZoom(render.globalToLocal(globalFocal), viewport);
+  }
+
+  /// Keeps the scene point under [focal] where the finger put it.
+  ///
+  /// Scaling about the origin (the old behaviour) dragged the tapped detail
+  /// off towards the top-left corner, so the zoom never landed on what the
+  /// reader pointed at. The translation that holds the focal point still is
+  /// `focal - scene * scale`, clamped so the picture keeps covering the page.
+  void _animateZoom(Offset focal, Size viewport) {
+    final zooming = _scale <= 1.01;
+    final next = zooming ? _doubleTapScale : 1.0;
+    final scene = _controller.toScene(focal);
+    final target = zooming ? focal - scene * next : Offset.zero;
+    final startScale = _scale;
+    final translation = _controller.value.getTranslation();
+    final start = Offset(translation.x, translation.y);
+    _zoomAnimation?.dispose();
+    final animation = AnimationController(vsync: this, duration: _zoomDuration);
+    _zoomAnimation = animation;
+    animation.addListener(() {
+      final t = Curves.easeOutCubic.transform(animation.value);
+      _setTouchTransform(
+        startScale + (next - startScale) * t,
+        Offset.lerp(start, target, t)!,
+        viewport,
+      );
+    });
+    animation.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _onTransform();
+    });
+    unawaited(animation.forward());
   }
 
   @override
   void dispose() {
+    _zoomAnimation?.dispose();
     _controller.removeListener(_onTransform);
     _controller.dispose();
     super.dispose();
@@ -814,27 +1058,76 @@ class _ViewerPageState extends State<_ViewerPage> {
       height: size.height,
       child: Image(image: image, fit: BoxFit.contain),
     );
-    Widget interactive(Widget child) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onDoubleTap: _toggleZoom,
-      child: InteractiveViewer(
-        transformationController: _controller,
-        minScale: 1,
-        maxScale: 5,
-        panEnabled: !_touchZoomActive,
-        scaleEnabled: !_touchZoomActive,
-        trackpadScrollCausesScale: true,
-        // Keep a finite viewport-sized child for both the real image and its
-        // full image and every thumbnail. Previously only a fully downloaded
-        // file or an in-memory mini-thumbnail was put in InteractiveViewer,
-        // so images still resolving from TDLib could not be zoomed at all.
-        child: child,
-      ),
-    );
+    Widget interactive(Widget child) {
+      if (widget.touchGestures) {
+        // A plain transform: pinch, pan and double tap are driven by the raw
+        // pointer path. InteractiveViewer installs a ScaleGestureRecognizer
+        // unconditionally — even with pan/scale disabled — and that recogniser
+        // accepts any move past 36 px before the dismiss drag's 18 px slop can
+        // claim it, which is what made a flick down (and a drifted tap) do
+        // nothing at all.
+        return AnimatedBuilder(
+          animation: _controller,
+          child: child,
+          builder: (context, child) =>
+              Transform(transform: _controller.value, child: child),
+        );
+      }
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onDoubleTapDown: (details) => _toggleZoomAt(details.globalPosition),
+        child: InteractiveViewer(
+          transformationController: _controller,
+          minScale: 1,
+          maxScale: 5,
+          trackpadScrollCausesScale: true,
+          // Keep a finite viewport-sized child for both the real image and its
+          // full image and every thumbnail. Previously only a fully downloaded
+          // file or an in-memory mini-thumbnail was put in InteractiveViewer,
+          // so images still resolving from TDLib could not be zoomed at all.
+          child: child,
+        ),
+      );
+    }
+
     if (widget.animation case final animation?) {
-      // The player sits inside the same InteractiveViewer as a still, so
-      // pinch, double-tap and pan stay on one gesture arena. The still stays
-      // underneath as the poster while the file downloads or if it fails.
+      if (widget.playerPage) {
+        // A video page is the real player, not a silent loop: it streams from
+        // TDLib, plays with its own transport, and keeps the still as the
+        // poster until the first frame is on screen. The page lives inside the
+        // pager, so the player is told whether it is the one being watched — a
+        // neighbour page off screen must not keep decoding or keep playing
+        // sound.
+        //
+        // It is NOT wrapped in the zoom surface: a native video surface does
+        // not survive an arbitrary matrix transform, and pinching is not what
+        // the reader opened a video for.
+        return SizedBox(
+          width: size.width,
+          height: size.height,
+          child: VideoPlayerView(
+            key: ValueKey('gallery-video-${animation.id}'),
+            video: animation,
+            thumb: widget.ref,
+            width: widget.metadata?.width,
+            height: widget.metadata?.height,
+            durationSeconds: widget.metadata?.durationSeconds,
+            title: widget.metadata?.fileName ?? '',
+            presentation: VideoPlayerPresentation.embedded,
+            // The same player the chat opens, chrome and all; only the
+            // horizontal swipe belongs to the pager instead of the queue.
+            appChrome: true,
+            compactControls: true,
+            active: widget.active,
+            sourceChatId: widget.chatId,
+            messageId: widget.messageId,
+            streamQuery: widget.videoStreamQuery,
+            onToggleFullscreen: widget.onOpenPlayer,
+          ),
+        );
+      }
+      // A looping clip (animated avatar, GIF) keeps its silent preview inside
+      // the same zoom surface as a still, exactly as before.
       return interactive(
         SizedBox(
           width: size.width,

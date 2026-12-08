@@ -160,7 +160,7 @@
     <string name="aiEndpointStyleOpenAiChatCompletions">OpenAI Chat Completions</string>
     <string name="aiEndpointStyleOpenAiResponses">OpenAI Responses</string>
     <string name="aiEnterModelManually">Modell manuell eingeben</string>
-    <string name="aiInvalidEndpoint">Gib die vollständige HTTPS-API-URL einschließlich des Anfragepfads für den ausgewählten API-Stil ein. HTTP ist nur für localhost erlaubt.</string>
+    <string name="aiInvalidEndpoint">Gib die vollständige HTTP- oder HTTPS-API-URL einschließlich des Anfragepfads für den ausgewählten API-Stil ein.</string>
     <string name="aiInvalidModel">Modellname und gültige Kontext-Tokenanzahl eingeben.</string>
     <string name="aiModelCandidatesDescription">Apple Private Cloud Compute, das Apple-On-Device-Modell und gespeicherte Servermodelle können jeweils für Übersetzungen oder Zusammenfassungen ausgewählt werden.</string>
     <string name="aiModelConfiguration">Modellkonfiguration</string>
@@ -1673,8 +1673,11 @@
     <string name="emojiStatusSetRequiresPremiumFailed">Status konnte nicht gesetzt werden (Premium erforderlich)</string>
     <string name="emojiStatusSetTitle">Status festlegen</string>
     <string name="featureBottomTabs">Untere Tabs</string>
+    <string name="featureChatFolders">Chat-Ordner</string>
     <string name="featureCommunitiesEnabled">Communities aktivieren</string>
     <string name="featureDisableSafetyNotice">Sicherheitshinweis deaktivieren</string>
+    <string name="featureHidePlaylistFolder">Wiedergabelisten-Ordner ausblenden</string>
+    <string name="featureHidePlaylistFolderHint">Wiedergabelisten liegen in einem eigenen Ordner. Blende ihn in den Tabs der Chat-Liste aus.</string>
     <string name="featureLiquidGlassBottomBar">Untere Leiste aus Flüssigglas</string>
     <string name="featureLiquidGlassBottomBarHint">Eine durchscheinende, abgerundete untere Leiste auf Smartphones und Tablets verwenden.</string>
     <string name="featureSafety">Sicherheit</string>
@@ -4350,4 +4353,7 @@
     <string name="videoNotePreparing">Vorbereitung…</string>
     <string name="channelDeleteTopic">Thema löschen</string>
     <string name="channelMarkAllReadFailed">Konnte nicht alles als gelesen markieren</string>
+    <string name="vipBadgeLabel">VIP</string>
+    <string name="supporterIconAccess">Ohne Supporter kannst du den heutigen kostenlosen Pinguin oder ein Standard-App-Symbol auswählen. Mit Supporter kannst du jeden Pinguin auswählen. Dein App-Symbol bleibt, bis du es änderst.</string>
+    <string name="pushServiceResident">Dauerhafte Benachrichtigung anzeigen</string>
 </resources>

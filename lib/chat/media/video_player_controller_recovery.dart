@@ -848,6 +848,8 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
         debugVideoPlayerBaseSpeed = _speed;
       }
     }
+    // A load that lands after the reader swiped away must not start talking.
+    _applyActiveGate(resume: false);
     _storePlaybackPositionIfNeeded();
     _syncFVideoPictureInPictureIfNeeded();
     _updateWakelock();
@@ -1070,13 +1072,22 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
       case VideoCompletionAction.autoplayNext:
         if (widget.nextVideo != null && widget.onNavigate != null) {
           widget.onNavigate!(1);
-        } else {
+        } else if (widget.presentation == VideoPlayerPresentation.fullscreen) {
           _close();
+        } else {
+          // An embedded player (a gallery page, the split pane, moments) has
+          // no queue to advance and does not own the route: ending a clip must
+          // not dismiss the host the reader is paging through.
+          _updateState(() => _showCompletionPrompt = true);
         }
       case VideoCompletionAction.replay:
         await _replayFromBeginning();
       case VideoCompletionAction.returnToChat:
-        _close();
+        if (widget.presentation == VideoPlayerPresentation.fullscreen) {
+          _close();
+        } else {
+          _updateState(() => _showCompletionPrompt = true);
+        }
     }
   }
 
