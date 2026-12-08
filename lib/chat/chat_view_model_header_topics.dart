@@ -663,6 +663,8 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
         forumTopics = [for (final entry in stored) _optionFromIndex(entry)];
       } else if (previous.isNotEmpty) {
         forumTopics = previous;
+      } else {
+        forumTopics = const [];
       }
     } finally {
       forumTopicsLoading = false;

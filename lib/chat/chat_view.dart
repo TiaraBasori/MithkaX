@@ -68,6 +68,7 @@ import '../moments/story_viewer_view.dart';
 import '../notifications/notification_controller.dart';
 import '../platform/app_haptics.dart';
 import '../platform/desktop_clipboard_images.dart';
+import '../platform/ohos_support.dart';
 import '../profile/profile_detail_view.dart';
 import '../settings/ai_translation/ai_settings_controller.dart';
 import '../settings/ai_translation/apple_pcc_api.dart';
@@ -2343,7 +2344,7 @@ class _ChatViewState extends State<ChatView> {
       hasCustomChatTheme: _hasCustomChatTheme,
       onToggleReaction: (r) => unawaited(_toggleMessageReaction(message, r)),
       onShowReactionUsers: _vm.isChannel ? null : _showReactionUsers,
-      onRedial: _startCall,
+      onRedial: isOhos ? null : _startCall,
       onOpenContact: _openSharedContact,
       onVotePoll: (message, optionIndex) =>
           unawaited(_votePoll(message, optionIndex)),
@@ -3626,7 +3627,7 @@ class _ChatViewState extends State<ChatView> {
     final requestInitialFocus = widget.requestComposerFocusOnReady;
     final enterToSend = themeController.enterToSend;
     final quickRepliesEnabled = themeController.quickRepliesEnabled;
-    final showCallAction = !_usesWideGroupHeader;
+    final showCallAction = !isOhos && !_usesWideGroupHeader;
     final simpleMode = themeController.simpleMode;
     final mediaSegment = themeController.mediaPanelSegment;
     final cached = _composerBarCache;
@@ -3992,6 +3993,7 @@ class _ChatViewState extends State<ChatView> {
                     WideGroupChatHeaderActions(
                       onStartCall: (isVideo) => unawaited(_startCall(isVideo)),
                       showCallActions:
+                          !isOhos &&
                           Theme.of(context).platform != TargetPlatform.macOS,
                       isChannel: _vm.isChannel,
                       onToggleContext: widget.onInfoPressed == null

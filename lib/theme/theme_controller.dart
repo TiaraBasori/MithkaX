@@ -1203,7 +1203,7 @@ class ThemeController extends ChangeNotifier {
         _prefs.getBool(_preserveSenderWhenRepeatingKey) ?? true;
     // Markdown detection is heuristic, so rich-text forwarding stays opt-in.
     _forwardRichMarkdown = _prefs.getBool(_forwardRichMarkdownKey) ?? false;
-    // Viewer media facts are on by default, like the Swift Nagram setting.
+    // Viewer media facts are on by default, like the Swift reference setting.
     _mediaMetadataEnabled = _prefs.getBool(_mediaMetadataEnabledKey) ?? true;
     // 盘古之白 changes how text reads, never what a message says, so all three
     // directions stay opt-in.
@@ -2560,16 +2560,28 @@ class ThemeController extends ChangeNotifier {
       if (theme.slug.isEmpty || theme.slug.startsWith('builtin:')) continue;
       refreshed[theme.slug] = theme;
     }
+    final light = _lightCloudTheme;
+    final nextLight = light != null && refreshed.containsKey(light.slug)
+        ? refreshed[light.slug]
+        : light;
+    final dark = _darkCloudTheme;
+    final nextDark = dark != null && refreshed.containsKey(dark.slug)
+        ? refreshed[dark.slug]
+        : dark;
+    // Every shell mount (launch and each account switch) hydrates the same
+    // themes again. Every row and the open chat watch this controller, so an
+    // unchanged sync must not rebuild the whole UI or rewrite three prefs.
+    String encode(Iterable<TelegramCloudTheme?> themes) =>
+        jsonEncode([for (final theme in themes) theme?.toJson()]);
+    if (encode(refreshed.values) == encode(_installedCloudThemes) &&
+        encode([nextLight, nextDark]) ==
+            encode([_lightCloudTheme, _darkCloudTheme])) {
+      return;
+    }
     _installedCloudThemes = refreshed.values.toList(growable: true);
     _installedCloudThemeRevision += 1;
-    final light = _lightCloudTheme;
-    if (light != null && refreshed.containsKey(light.slug)) {
-      _lightCloudTheme = refreshed[light.slug];
-    }
-    final dark = _darkCloudTheme;
-    if (dark != null && refreshed.containsKey(dark.slug)) {
-      _darkCloudTheme = refreshed[dark.slug];
-    }
+    _lightCloudTheme = nextLight;
+    _darkCloudTheme = nextDark;
     _persistCloudThemes();
     notifyListeners();
   }

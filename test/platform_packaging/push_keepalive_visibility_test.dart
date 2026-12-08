@@ -2,23 +2,48 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The keep-alive notification is not a preference: it is visible exactly
-/// while the app is in the background, and gone while a window is resumed.
+/// The keep-alive entry lives exactly while the app is in the background, and
+/// is only *seen* when the user asked for it. A fallback keep-alive — one that
+/// runs only because FCM failed — never surfaces the resident notification,
+/// even with that switch on.
 void main() {
   test('the entry exists only while no window is resumed', () {
     final service = File(
       'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
     ).readAsStringSync();
 
-    // One channel, one entry. The service drops out of the foreground while a
-    // window is resumed (which removes the entry) and re-promotes itself in
-    // the background.
+    // The service drops out of the foreground while a window is resumed (which
+    // removes the entry) and re-promotes itself in the background.
     expect(service, contains('PushServiceStore.foreground(this)'));
     expect(service, contains('stopForegroundCompat()'));
     expect(service, contains('NotificationManager.IMPORTANCE_LOW'));
-    expect(service, contains('buildNotification(CHANNEL_VISIBLE)'));
-    expect(service, isNot(contains('CHANNEL_HIDDEN')));
-    expect(service, isNot(contains('PushServiceStore.resident(this)')));
+    expect(service, contains('buildNotification(channelId, resident)'));
+  });
+
+  test('the resident switch decides whether the entry is seen', () {
+    final service = File(
+      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
+    ).readAsStringSync();
+
+    // Android never allows a foreground service without a notification. The
+    // switch is about seeing it: off means a channel created at
+    // IMPORTANCE_NONE, which the platform accepts but never renders.
+    expect(service, contains('PushServiceStore.resident(this)'));
+    expect(
+      service,
+      contains('if (resident) CHANNEL_VISIBLE else CHANNEL_HIDDEN'),
+    );
+    expect(service, contains('NotificationManager.IMPORTANCE_NONE'));
+  });
+
+  test('a fallback keep-alive never renders the resident notification', () {
+    final service = File(
+      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
+    ).readAsStringSync();
+
+    expect(service, contains('!PushServiceStore.keepAliveFallback(this)'));
+    expect(service, contains('CHANNEL_HIDDEN'));
+    expect(service, contains('NotificationManager.IMPORTANCE_NONE'));
   });
 
   test('resume and pause re-post the entry', () {
@@ -59,11 +84,19 @@ void main() {
     // never leaves the connection entry behind.
     expect(service, contains('if (quiet) {'));
     expect(service, contains('stopForegroundCompat()'));
-    // Channel importance is immutable once created: the old hidden ids are
-    // deleted so they can never surface again.
+    // Channel importance is immutable once created: the old ids are deleted so
+    // they can never surface again, and the live ones are fresh.
     expect(
       service,
       contains('deleteNotificationChannel("mithka_push_keepalive")'),
+    );
+    expect(
+      service,
+      contains('CHANNEL_VISIBLE = "mithka_push_keepalive_visible_v2"'),
+    );
+    expect(
+      service,
+      contains('CHANNEL_HIDDEN = "mithka_push_keepalive_hidden_v3"'),
     );
     expect(service, contains('cancel(NOTIFICATION_ID)'));
 

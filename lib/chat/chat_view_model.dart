@@ -438,6 +438,7 @@ class ChatViewModel extends ChangeNotifier {
     if (id == null) return;
     final entry = ForumTopicIndex.shared.entryFor(_accountSlot, chatId, id);
     if (entry == null) return;
+    if (entry.name.isNotEmpty) forumTopicName = entry.name;
     chat['unread_count'] = entry.unreadCount;
     chat['last_read_inbox_message_id'] = entry.lastReadInboxMessageId;
   }
@@ -5272,10 +5273,16 @@ class ChatViewModel extends ChangeNotifier {
   final Map<int, List<ChatMessage>> _pendingViaBotUsers = {};
 
   /// Collapses any open composer panel without touching the draft or caret.
+  ///
+  /// Runs on the first frame of every transcript drag. Like
+  /// [requestComposerFocus] it leaves [fullViewRevision] and
+  /// [composerRevision] alone: the composer reads the tick and closes its own
+  /// panel, so a full sync would only rebuild every visible bubble and the
+  /// composer as a fling starts.
   void dismissComposerPanels() {
     if (_isDisposed) return;
     _composerDismissTick++;
-    notifyListeners();
+    super.notifyListeners();
   }
 
   /// Set once a getForumTopics round-trip has landed (success or failure).

@@ -584,7 +584,7 @@ void main() {
 
       // ...then long press the SAME selected pinned row again and lift
       // without dragging: the gesture belongs to reorder only, so it must
-      // NOT toggle the membership off (exteraless onItemLongClick returns
+      // NOT toggle the membership off (the reference client onItemLongClick returns
       // early for a pinned row while the action mode is showing).
       final second = await tester.startGesture(rowBodyCenter(tester, 'Keep A'));
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 30));
