@@ -2275,6 +2275,8 @@ class _ChatViewState extends State<ChatView> {
       peerTitle: _vm.peerTitle,
       peerPhoto: _vm.peerPhoto,
       isGroup: _vm.isGroup,
+      isChannel: _vm.isChannel,
+      channelShowsAuthors: _vm.channelSignsMessages,
       showSenderName: showSenderName,
       showAvatar: showAvatar,
       meName: _vm.meName,
@@ -5204,6 +5206,7 @@ class _ChatViewState extends State<ChatView> {
             _vm.isChannel &&
             context.read<ThemeController>().showChannelPostStats,
         isChannelPost: _vm.isChannel,
+        channelShowsAuthors: _vm.channelSignsMessages,
         selecting: _isSelecting,
         selectedMessageIds: _selectedMessageIds,
         outgoingBubbleColor: _effectiveOutgoingColor(),
