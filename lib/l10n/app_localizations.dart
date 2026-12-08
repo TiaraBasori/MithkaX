@@ -2022,6 +2022,9 @@ abstract final class AppStringKeys {
   static const emojiStatusSetRequiresPremiumFailed =
       'emojiStatusSetRequiresPremiumFailed';
   static const emojiStatusSetTitle = 'emojiStatusSetTitle';
+  static const featureChatFolders = 'featureChatFolders';
+  static const featureHidePlaylistFolder = 'featureHidePlaylistFolder';
+  static const featureHidePlaylistFolderHint = 'featureHidePlaylistFolderHint';
   static const featureLiquidGlassBottomBar = 'featureLiquidGlassBottomBar';
   static const featureLiquidGlassBottomBarHint =
       'featureLiquidGlassBottomBarHint';
