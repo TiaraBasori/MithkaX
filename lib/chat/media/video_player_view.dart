@@ -131,11 +131,8 @@ bool videoPlaybackSurfaceUsesPanGestures({
   required VideoPlayerPresentation presentation,
   required TargetPlatform platform,
   bool isWeb = false,
-  bool hostOwnsGestures = false,
 }) {
   if (presentation != VideoPlayerPresentation.fullscreen) return false;
-  // The pager owns the drag: a pan recogniser here would compete with it.
-  if (hostOwnsGestures) return false;
   if (isWeb) return true;
   return platform != TargetPlatform.macOS &&
       platform != TargetPlatform.windows &&
@@ -244,7 +241,7 @@ class VideoPlayerView extends StatefulWidget {
     this.thumbnailProvider,
     this.active = true,
     this.hostOwnsRoute = false,
-    this.hostOwnsGestures = false,
+    this.canNavigate,
   });
 
   final TdFileRef video;
@@ -301,14 +298,13 @@ class VideoPlayerView extends StatefulWidget {
   /// explicit close button still does: that is the reader asking to leave.
   final bool hostOwnsRoute;
 
-  /// The host owns the surface's drag, so the player installs no pan of its own.
+  /// Whether a horizontal navigation step has somewhere to go, answered by the
+  /// host instead of the video queue.
   ///
-  /// The gallery's horizontal swipe steps across its objects — pictures and
-  /// videos alike — with the pager's own follow-the-finger settle. A pan
-  /// recogniser here would compete with it for the same drag, so the player
-  /// leaves the surface to the pager. Everything else about the player (its
-  /// chrome, layout, system UI, media volume, loading surface) is unchanged.
-  final bool hostOwnsGestures;
+  /// The gallery's neighbouring object is the next picture or video in the
+  /// pager, not the next video in a queue, so it supplies this alongside
+  /// [onNavigate]. Null keeps the queue's own answer.
+  final bool Function(int delta)? canNavigate;
 
   @override
   State<VideoPlayerView> createState() => _VideoPlayerViewState();
@@ -2167,7 +2163,6 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     presentation: widget.presentation,
     platform: defaultTargetPlatform,
     isWeb: kIsWeb,
-    hostOwnsGestures: widget.hostOwnsGestures,
   );
 
   bool get _isDesktopPlatform =>
@@ -2983,11 +2978,17 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     });
   }
 
-  bool _canNavigate(int delta) => delta > 0
-      ? widget.nextVideo != null
-      : delta < 0
-      ? widget.previousVideo != null
-      : false;
+  bool _canNavigate(int delta) {
+    // A host that navigates something other than the video queue answers for
+    // itself: the gallery's horizontal swipe steps across its own objects.
+    final host = widget.canNavigate;
+    if (host != null) return host(delta);
+    return delta > 0
+        ? widget.nextVideo != null
+        : delta < 0
+        ? widget.previousVideo != null
+        : false;
+  }
 
   Widget _videoZoomIndicator() {
     final percentage = (_videoZoomScale * 100).round();
