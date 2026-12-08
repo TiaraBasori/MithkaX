@@ -130,18 +130,30 @@ void main() {
   });
 
   test('manual Android plugin registry includes firebase_messaging', () {
-    final source = File(
-      'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
-    ).readAsStringSync();
     // The app registers plugins by hand instead of calling
-    // GeneratedPluginRegistrant. Without this entry FirebaseMessaging's method
-    // channel has no handler, so getToken() fails before it reaches FCM.
+    // GeneratedPluginRegistrant; the fork keeps that list in its own object
+    // rather than inline in the activity. Without this entry
+    // FirebaseMessaging's method channel has no handler, so getToken() fails
+    // before it reaches FCM.
+    final registry = File(
+      'android/app/src/main/kotlin/x/empty/mithka/AppPluginRegistrant.kt',
+    ).readAsStringSync();
     expect(
-      source,
+      registry,
       contains(
         'io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingPlugin',
       ),
     );
+    for (final path in [
+      'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/CachedEngine.kt',
+    ]) {
+      expect(
+        File(path).readAsStringSync(),
+        contains('AppPluginRegistrant.register('),
+        reason: '$path has to reach the manual registry',
+      );
+    }
   });
 
   test('the keep-alive keeps one silent foreground notification', () {
