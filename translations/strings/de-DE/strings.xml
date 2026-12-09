@@ -4360,4 +4360,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Ohne Supporter kannst du den heutigen kostenlosen Pinguin oder ein Standard-App-Symbol auswählen. Mit Supporter kannst du jeden Pinguin auswählen. Dein App-Symbol bleibt, bis du es änderst.</string>
     <string name="pushServiceResident">Dauerhafte Benachrichtigung anzeigen</string>
+    <string name="datacenterStatus">Rechenzentrum-Status</string>
+    <string name="datacenterStatusDetail">Netzwerklatenz zu jedem Rechenzentrum testen</string>
+    <string name="datacenterStatusIntro">Die Latenz wird über eine TCP-Verbindung zu jedem Telegram-Rechenzentrum auf Port 443 gemessen. Tippe auf eine Zeile, um sie erneut zu prüfen.</string>
+    <string name="datacenterChecking">Wird geprüft</string>
+    <string name="datacenterAvailable">Verfügbar</string>
+    <string name="datacenterSlow">Langsam</string>
+    <string name="datacenterUnavailable">Nicht verfügbar</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">Miami</string>
+    <string name="datacenterAmsterdam">Amsterdam</string>
+    <string name="datacenterSingapore">Singapur</string>
+    <string name="datacenterDocs">Über Rechenzentren</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

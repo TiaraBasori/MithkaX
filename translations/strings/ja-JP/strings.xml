@@ -4342,4 +4342,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Supporterでなくても、今日の無料ペンギンや標準アイコンを選べます。Supporterなら、すべてのペンギンから自由に選べます。選んだアイコンは、自分で変更するまでそのまま使えます。</string>
     <string name="pushServiceResident">常駐通知を表示</string>
+    <string name="datacenterStatus">データセンターの状態</string>
+    <string name="datacenterStatusDetail">各データセンターへのネットワーク遅延をテスト</string>
+    <string name="datacenterStatusIntro">各 Telegram データセンターへの 443 ポートの TCP 接続で遅延を測定します。行をタップすると再測定できます。</string>
+    <string name="datacenterChecking">確認中</string>
+    <string name="datacenterAvailable">利用可能</string>
+    <string name="datacenterSlow">低速</string>
+    <string name="datacenterUnavailable">利用不可</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">マイアミ</string>
+    <string name="datacenterAmsterdam">アムステルダム</string>
+    <string name="datacenterSingapore">シンガポール</string>
+    <string name="datacenterDocs">データセンターについて</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>
