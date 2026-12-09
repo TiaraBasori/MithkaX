@@ -281,7 +281,7 @@ class _DirectMessagesTopicRow extends StatelessWidget {
                     children: [
                       if (topic.canSendUnpaidMessages) ...[
                         AppIcon(
-                          HeroAppIcons.solidStar,
+                          HeroAppIcons.star,
                           size: 13,
                           color: AppTheme.brand,
                         ),
@@ -661,7 +661,7 @@ class _ChannelDirectMessageTopicViewState
                             color: Colors.white,
                           )
                         : const AppIcon(
-                            HeroAppIcons.solidPaperPlane,
+                            HeroAppIcons.paperPlane,
                             size: 18,
                             color: Colors.white,
                           ),
@@ -1613,7 +1613,7 @@ class _DirectMessagesTopicSettingsSheetState
               label: widget.topic.canSendUnpaidMessages
                   ? AppStringKeys.channelDirectMessagesRequirePayment
                   : AppStringKeys.channelDirectMessagesAllowFree,
-              icon: HeroAppIcons.solidStar,
+              icon: HeroAppIcons.star,
               onTap: _toggleFreeMessages,
             ),
             _sheetRow(

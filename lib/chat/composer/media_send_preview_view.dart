@@ -474,7 +474,7 @@ class _MediaSendPreviewViewState extends State<MediaSendPreviewView> {
               top: 8,
               child: _mediaAction(
                 key: const ValueKey('mediaPreviewVideoMetadata'),
-                icon: HeroAppIcons.solidFileVideo,
+                icon: HeroAppIcons.video,
                 semanticLabel: AppStrings.t(
                   AppStringKeys.mediaSendPreviewVideoPresentation,
                 ),
@@ -676,7 +676,7 @@ class _MediaSendPreviewViewState extends State<MediaSendPreviewView> {
                 borderRadius: BorderRadius.circular(9),
               ),
               child: AppIcon(
-                _sendAsFile ? HeroAppIcons.check : HeroAppIcons.solidFolder,
+                _sendAsFile ? HeroAppIcons.check : HeroAppIcons.folder,
                 size: 18,
                 color: _sendAsFile ? Colors.white : AppTheme.brand,
               ),

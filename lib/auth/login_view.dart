@@ -1965,7 +1965,7 @@ class _LoginViewState extends State<LoginView> {
                 : AppStrings.t(AppStringKeys.loginPremiumPurchaseRequired),
           )
         else ...[
-          AppIcon(HeroAppIcons.solidStar, size: 54, color: AppTheme.brand),
+          AppIcon(HeroAppIcons.star, size: 54, color: AppTheme.brand),
           const SizedBox(height: 16),
           Text(
             AppStrings.t(AppStringKeys.loginTelegramPremiumIsRequired),
@@ -2591,7 +2591,7 @@ class _LoginViewState extends State<LoginView> {
           const SizedBox(height: 16),
         ],
         InputField(
-          systemImage: HeroAppIcons.solidCircleUser.data,
+          systemImage: HeroAppIcons.circleUser.data,
           placeholder: AppStrings.t(AppStringKeys.loginFirstName),
           controller: _firstName,
           textInputAction: TextInputAction.next,

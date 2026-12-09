@@ -1482,6 +1482,8 @@ abstract final class AppStringKeys {
       'chatWallpaperThemesSharedWithChat';
   static const chatWallpaperTitle = 'chatWallpaperTitle';
   static const chatYouAreMuted = 'chatYouAreMuted';
+  static const chatYouAreMutedDaysClock = 'chatYouAreMutedDaysClock';
+  static const chatYouAreMutedRemaining = 'chatYouAreMutedRemaining';
   static const chatYouWereRemovedFromChannel = 'chatYouWereRemovedFromChannel';
   static const chatYouWereRemovedFromGroup = 'chatYouWereRemovedFromGroup';
   static const checklistComposerAddTask = 'checklistComposerAddTask';

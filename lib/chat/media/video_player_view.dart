@@ -31,6 +31,7 @@ import '../../app/video_split_controller.dart';
 import '../../components/app_icons.dart';
 import '../../components/app_interactive_surface.dart';
 import '../../components/photo_avatar.dart';
+import '../../components/settings_window_chrome.dart';
 import '../../components/toast.dart';
 import '../../media/media_metadata.dart';
 import '../../media/media_metadata_dialog.dart';
@@ -1515,6 +1516,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
                               iconSize: 23,
                               focusNode: _moreButtonFocusNode,
                             ),
+                            // The settings window has no title bar, so its
+                            // caption buttons float over this corner.
+                            SizedBox(width: settingsWindowChromeInset(context)),
                           ],
                         ),
                       ),
@@ -1799,6 +1803,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
                       iconSize: 23,
                       focusNode: _moreButtonFocusNode,
                     ),
+                    // The settings window has no title bar, so its caption
+                    // buttons float over this corner.
+                    SizedBox(width: settingsWindowChromeInset(context)),
                   ],
                 ),
               ),
