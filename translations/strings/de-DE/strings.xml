@@ -467,7 +467,7 @@
     <string name="appearanceOpenLastFolder">Letzten Ordner beim Start öffnen</string>
     <string name="appearanceOpenLastFolderHint">Beim Start zum zuletzt verwendeten Ordner statt zum ersten zurückkehren</string>
     <string name="appearanceRoundUnreadCounts">Ungelesen-Zahlen runden</string>
-    <string name="appearanceRoundUnreadCountsHint">4777 als 4.7K anzeigen</string>
+    <string name="appearanceRoundUnreadCountsHint">4777 als 4K anzeigen</string>
     <string name="appearanceChatFolders">Chatordner</string>
     <string name="appearanceChatFoldersHidden">Nicht anzeigen</string>
     <string name="appearanceChatFoldersMenu">Ordner oben rechts</string>
@@ -1359,6 +1359,8 @@
     <string name="chatWallpaperThemesSharedWithChat">Themen sind für alle im Chat sichtbar</string>
     <string name="chatWallpaperTitle">Hintergrund</string>
     <string name="chatYouAreMuted">Du bist stummgeschaltet</string>
+    <string name="chatYouAreMutedDaysClock">{value1} T. {value2}</string>
+    <string name="chatYouAreMutedRemaining">Von Admins stummgeschaltet · noch {value1}</string>
     <string name="chatYouWereRemovedFromChannel">Du wurdest aus diesem Kanal entfernt</string>
     <string name="chatYouWereRemovedFromGroup">Du wurdest aus dieser Gruppe entfernt</string>
     <string name="chatsSearchBots">Bots</string>
@@ -1727,6 +1729,8 @@
     <string name="generalKeepChatContextPaneClosedHint">Auf Tablets und dem Desktop öffnet eine Gruppe oder ein Kanal nicht automatisch das Mitglieder- und Ankündigungsfeld rechts. Die Schaltfläche im Chat-Kopf öffnet es weiterhin</string>
     <string name="generalMediaMetadata">Medien-Metadaten anzeigen</string>
     <string name="generalMediaMetadataHint">Zeigt im Menü der Bild- und Videoansicht einen Eintrag mit Auflösung, Größe, Dauer, Codec, Bildrate und MIME-Typ.</string>
+    <string name="generalWideChannelPosts">Breite Kanalbeiträge</string>
+    <string name="generalWideChannelPostsHint">Beiträge in Kanälen nutzen die volle Breite statt der üblichen schmaleren Sprechblase. Gruppen, private Chats und Kanäle mit Autorenprofil bleiben unverändert.</string>
     <string name="generalSaveCapturedPhotos">Aufgenommene Fotos im System-Album speichern</string>
     <string name="generalSaveCapturedPhotosHint">Aus: Fotos werden mit der App-Kamera aufgenommen und gelangen nie ins Album.</string>
     <string name="generalSendMessageWithEnter">Nachricht mit Eingabetaste senden</string>
@@ -4356,4 +4360,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Ohne Supporter kannst du den heutigen kostenlosen Pinguin oder ein Standard-App-Symbol auswählen. Mit Supporter kannst du jeden Pinguin auswählen. Dein App-Symbol bleibt, bis du es änderst.</string>
     <string name="pushServiceResident">Dauerhafte Benachrichtigung anzeigen</string>
+    <string name="datacenterStatus">Rechenzentrum-Status</string>
+    <string name="datacenterStatusDetail">Netzwerklatenz zu jedem Rechenzentrum testen</string>
+    <string name="datacenterStatusIntro">Die Latenz wird über eine TCP-Verbindung zu jedem Telegram-Rechenzentrum auf Port 443 gemessen. Tippe auf eine Zeile, um sie erneut zu prüfen.</string>
+    <string name="datacenterChecking">Wird geprüft</string>
+    <string name="datacenterAvailable">Verfügbar</string>
+    <string name="datacenterSlow">Langsam</string>
+    <string name="datacenterUnavailable">Nicht verfügbar</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">Miami</string>
+    <string name="datacenterAmsterdam">Amsterdam</string>
+    <string name="datacenterSingapore">Singapur</string>
+    <string name="datacenterDocs">Über Rechenzentren</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

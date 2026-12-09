@@ -75,7 +75,7 @@ void main() {
     tester,
   ) async {
     final vm = await _pumpComposer(tester);
-    final icon = find.byKey(const ValueKey('composerEmojiButton'));
+    final icon = find.byKey(const ValueKey('composerMediaAction'));
 
     expect(find.byKey(const ValueKey('mediaKindSegments')), findsNothing);
     await tester.tap(icon);
@@ -99,7 +99,7 @@ void main() {
     // before it the single 280ms deliberate curve kept the bar moving at
     // 240ms.
     final vm = await _pumpComposer(tester);
-    final icon = find.byKey(const ValueKey('composerEmojiButton'));
+    final icon = find.byKey(const ValueKey('composerMediaAction'));
     await tester.tap(icon);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

@@ -467,7 +467,7 @@
     <string name="appearanceOpenLastFolder">起動時に前回のフォルダーを開く</string>
     <string name="appearanceOpenLastFolderHint">最初のフォルダーではなく、前回いたフォルダーに戻ります</string>
     <string name="appearanceRoundUnreadCounts">未読数の数字を丸める</string>
-    <string name="appearanceRoundUnreadCountsHint">4777 を 4.7K と表示</string>
+    <string name="appearanceRoundUnreadCountsHint">4777 を 4K と表示</string>
     <string name="appearanceChatFolders">チャットフォルダ</string>
     <string name="appearanceChatFoldersHidden">表示しない</string>
     <string name="appearanceChatFoldersMenu">右上のフォルダ</string>
@@ -1353,6 +1353,8 @@
     <string name="chatWallpaperThemesSharedWithChat">テーマはチャットの全員に表示されます</string>
     <string name="chatWallpaperTitle">壁紙</string>
     <string name="chatYouAreMuted">発言が制限されています</string>
+    <string name="chatYouAreMutedDaysClock">{value1}日 {value2}</string>
+    <string name="chatYouAreMutedRemaining">管理者により発言制限中・残り {value1}</string>
     <string name="chatYouWereRemovedFromChannel">このチャンネルから削除されました</string>
     <string name="chatYouWereRemovedFromGroup">このグループから削除されました</string>
     <string name="chatsSearchBots">ボット</string>
@@ -1720,6 +1722,8 @@
     <string name="generalKeepChatContextPaneClosedHint">タブレットやデスクトップでグループやチャンネルを開いたとき、右側のメンバーと告知のパネルを自動では開きません。チャット上部のボタンからは開けます</string>
     <string name="generalMediaMetadata">メディアのメタデータを表示</string>
     <string name="generalMediaMetadataHint">画像・動画ビューアのメニューに、解像度・サイズ・長さ・コーデック・フレームレート・MIME タイプを表示する項目を追加します。</string>
+    <string name="generalWideChannelPosts">チャンネル投稿をワイド表示</string>
+    <string name="generalWideChannelPostsHint">チャンネルの投稿を通常の狭い吹き出しではなく全幅で表示します。グループ、個人チャット、作成者プロフィールを表示するチャンネルは変わりません。</string>
     <string name="generalSaveCapturedPhotos">撮影した写真をシステムのアルバムに保存</string>
     <string name="generalSaveCapturedPhotosHint">オフにするとアプリ内カメラで撮影し、写真はアルバムに保存されません。</string>
     <string name="generalSendMessageWithEnter">Enterキーでメッセージを送信</string>
@@ -4338,4 +4342,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Supporterでなくても、今日の無料ペンギンや標準アイコンを選べます。Supporterなら、すべてのペンギンから自由に選べます。選んだアイコンは、自分で変更するまでそのまま使えます。</string>
     <string name="pushServiceResident">常駐通知を表示</string>
+    <string name="datacenterStatus">データセンターの状態</string>
+    <string name="datacenterStatusDetail">各データセンターへのネットワーク遅延をテスト</string>
+    <string name="datacenterStatusIntro">各 Telegram データセンターへの 443 ポートの TCP 接続で遅延を測定します。行をタップすると再測定できます。</string>
+    <string name="datacenterChecking">確認中</string>
+    <string name="datacenterAvailable">利用可能</string>
+    <string name="datacenterSlow">低速</string>
+    <string name="datacenterUnavailable">利用不可</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">マイアミ</string>
+    <string name="datacenterAmsterdam">アムステルダム</string>
+    <string name="datacenterSingapore">シンガポール</string>
+    <string name="datacenterDocs">データセンターについて</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

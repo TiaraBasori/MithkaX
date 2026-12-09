@@ -2739,7 +2739,7 @@ class _TopicSearchViewState extends State<_TopicSearchView> {
                               ? null
                               : IconButton(
                                   icon: AppIcon(
-                                    HeroAppIcons.solidCircleXmark,
+                                    HeroAppIcons.circleXmark,
                                     color: c.textTertiary,
                                   ),
                                   onPressed: () {

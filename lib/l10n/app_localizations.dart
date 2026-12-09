@@ -1482,6 +1482,8 @@ abstract final class AppStringKeys {
       'chatWallpaperThemesSharedWithChat';
   static const chatWallpaperTitle = 'chatWallpaperTitle';
   static const chatYouAreMuted = 'chatYouAreMuted';
+  static const chatYouAreMutedDaysClock = 'chatYouAreMutedDaysClock';
+  static const chatYouAreMutedRemaining = 'chatYouAreMutedRemaining';
   static const chatYouWereRemovedFromChannel = 'chatYouWereRemovedFromChannel';
   static const chatYouWereRemovedFromGroup = 'chatYouWereRemovedFromGroup';
   static const checklistComposerAddTask = 'checklistComposerAddTask';
@@ -2077,6 +2079,8 @@ abstract final class AppStringKeys {
       'generalKeepChatContextPaneClosedHint';
   static const generalMediaMetadata = 'generalMediaMetadata';
   static const generalMediaMetadataHint = 'generalMediaMetadataHint';
+  static const generalWideChannelPosts = 'generalWideChannelPosts';
+  static const generalWideChannelPostsHint = 'generalWideChannelPostsHint';
   static const generalSaveCapturedPhotos = 'generalSaveCapturedPhotos';
   static const generalSaveCapturedPhotosHint = 'generalSaveCapturedPhotosHint';
   static const generalSystemPhotoPicker = 'generalSystemPhotoPicker';
@@ -5716,6 +5720,19 @@ abstract final class AppStringKeys {
   static const memberListOwnershipUnavailable =
       'memberListOwnershipUnavailable';
   static const videoNotePreparing = 'videoNotePreparing';
+  static const datacenterStatus = 'datacenterStatus';
+  static const datacenterRowTitle = 'datacenterRowTitle';
+  static const datacenterStatusDetail = 'datacenterStatusDetail';
+  static const datacenterStatusIntro = 'datacenterStatusIntro';
+  static const datacenterChecking = 'datacenterChecking';
+  static const datacenterAvailable = 'datacenterAvailable';
+  static const datacenterSlow = 'datacenterSlow';
+  static const datacenterUnavailable = 'datacenterUnavailable';
+  static const datacenterPing = 'datacenterPing';
+  static const datacenterMiami = 'datacenterMiami';
+  static const datacenterAmsterdam = 'datacenterAmsterdam';
+  static const datacenterSingapore = 'datacenterSingapore';
+  static const datacenterDocs = 'datacenterDocs';
 }
 
 abstract final class AppStrings {

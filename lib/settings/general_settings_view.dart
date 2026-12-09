@@ -138,7 +138,7 @@ class _GeneralSettingsViewState extends State<GeneralSettingsView> {
         SettingsRow(
           title: AppStrings.t(AppStringKeys.generalCacheSize),
           value: _loadingCache ? '' : _cacheSize,
-          leading: const SettingsLeadingIcon(icon: HeroAppIcons.solidFolder),
+          leading: const SettingsLeadingIcon(icon: HeroAppIcons.folder),
           trailing: _loadingCache
               ? const AppActivityIndicator(size: AppIconSize.md)
               : null,
@@ -290,6 +290,14 @@ class _ChatBehaviorSettingsViewState extends State<ChatBehaviorSettingsView>
                 ),
                 onChanged: (value) => theme.mediaMetadataEnabled = value,
               ),
+              SettingsSwitchRow(
+                key: const ValueKey('chat-behavior-wide-channel-posts'),
+                title: AppStringKeys.generalWideChannelPosts,
+                subtitle: AppStringKeys.generalWideChannelPostsHint,
+                value: theme.wideChannelPosts,
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.expand),
+                onChanged: (value) => theme.wideChannelPosts = value,
+              ),
               // Reads its own preference store, so the row rebuilds when the
               // switch is flipped from another surface.
               ListenableBuilder(
@@ -330,9 +338,7 @@ class _ChatBehaviorSettingsViewState extends State<ChatBehaviorSettingsView>
                 key: const ValueKey('chat-behavior-quick-replies'),
                 title: AppStringKeys.businessToolsQuickReplies,
                 value: theme.quickRepliesEnabled,
-                leading: const SettingsLeadingIcon(
-                  icon: HeroAppIcons.solidMessage,
-                ),
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.message),
                 onChanged: (value) => theme.quickRepliesEnabled = value,
               ),
               SettingsSelectionRow<LinkOpenMode>(

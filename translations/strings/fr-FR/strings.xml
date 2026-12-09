@@ -467,7 +467,7 @@
     <string name="appearanceOpenLastFolder">Ouvrir le dernier dossier au démarrage</string>
     <string name="appearanceOpenLastFolderHint">Revenir au dossier quitté au lieu du premier dossier</string>
     <string name="appearanceRoundUnreadCounts">Arrondir les nombres de non-lus</string>
-    <string name="appearanceRoundUnreadCountsHint">Afficher 4777 comme 4.7K</string>
+    <string name="appearanceRoundUnreadCountsHint">Afficher 4777 comme 4K</string>
     <string name="appearanceChatFolders">Dossiers de discussions</string>
     <string name="appearanceChatFoldersHidden">Ne pas afficher</string>
     <string name="appearanceChatFoldersMenu">Dossier en haut à droite</string>
@@ -1359,6 +1359,8 @@
     <string name="chatWallpaperThemesSharedWithChat">Les thèmes sont visibles par tout le monde dans la discussion</string>
     <string name="chatWallpaperTitle">Fond d’écran</string>
     <string name="chatYouAreMuted">Vous ne pouvez pas envoyer de messages</string>
+    <string name="chatYouAreMutedDaysClock">{value1} j {value2}</string>
+    <string name="chatYouAreMutedRemaining">Mis en sourdine par les admins · encore {value1}</string>
     <string name="chatYouWereRemovedFromChannel">Vous avez été retiré de cette chaîne</string>
     <string name="chatYouWereRemovedFromGroup">Vous avez été retiré de ce groupe</string>
     <string name="chatsSearchBots">Bots</string>
@@ -1727,6 +1729,8 @@
     <string name="generalKeepChatContextPaneClosedHint">Sur tablette et ordinateur, un groupe ou un canal s’ouvre sans le panneau des membres et de l’annonce à droite. Le bouton de l’en-tête du chat l’ouvre toujours</string>
     <string name="generalMediaMetadata">Afficher les métadonnées des médias</string>
     <string name="generalMediaMetadataHint">Ajoute dans le menu de la visionneuse d'images et de vidéos une entrée listant résolution, taille, durée, codec, fréquence d'images et type MIME.</string>
+    <string name="generalWideChannelPosts">Publications de canal larges</string>
+    <string name="generalWideChannelPostsHint">Les publications des canaux utilisent toute la largeur au lieu de la bulle plus étroite habituelle. Les groupes, les discussions privées et les canaux qui affichent le profil de auteur ne changent pas.</string>
     <string name="generalSaveCapturedPhotos">Enregistrer les photos prises dans l’album système</string>
     <string name="generalSaveCapturedPhotosHint">Désactivé, les photos sont prises avec l’appareil photo intégré et n’arrivent jamais dans l’album.</string>
     <string name="generalSendMessageWithEnter">Envoyer avec Entrée</string>
@@ -4356,4 +4360,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Sans Supporter, choisissez le pingouin gratuit du jour ou une icône standard. Avec Supporter, choisissez n’importe quel pingouin. Votre icône reste en place jusqu’à ce que vous en changiez.</string>
     <string name="pushServiceResident">Afficher une notification permanente</string>
+    <string name="datacenterStatus">État des centres de données</string>
+    <string name="datacenterStatusDetail">Tester la latence réseau vers chaque centre de données</string>
+    <string name="datacenterStatusIntro">La latence est mesurée par une connexion TCP vers chaque centre de données Telegram sur le port 443. Touchez une ligne pour la revérifier.</string>
+    <string name="datacenterChecking">Vérification</string>
+    <string name="datacenterAvailable">Disponible</string>
+    <string name="datacenterSlow">Lent</string>
+    <string name="datacenterUnavailable">Indisponible</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">Miami</string>
+    <string name="datacenterAmsterdam">Amsterdam</string>
+    <string name="datacenterSingapore">Singapour</string>
+    <string name="datacenterDocs">À propos des centres de données</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

@@ -467,7 +467,7 @@
     <string name="appearanceOpenLastFolder">启动时打开上次的分组</string>
     <string name="appearanceOpenLastFolderHint">回到上次离开时所在的分组，而不是第一个分组</string>
     <string name="appearanceRoundUnreadCounts">未读数字舍入</string>
-    <string name="appearanceRoundUnreadCountsHint">将 4777 显示为 4.7K</string>
+    <string name="appearanceRoundUnreadCountsHint">将 4777 显示为 4K</string>
     <string name="appearanceChatFolders">聊天分组</string>
     <string name="appearanceChatFoldersHidden">不显示</string>
     <string name="appearanceChatFoldersMenu">右上角文件夹</string>
@@ -1353,6 +1353,8 @@
     <string name="chatWallpaperThemesSharedWithChat">主题对聊天中的所有人可见</string>
     <string name="chatWallpaperTitle">壁纸</string>
     <string name="chatYouAreMuted">您已被禁言</string>
+    <string name="chatYouAreMutedDaysClock">{value1}天 {value2}</string>
+    <string name="chatYouAreMutedRemaining">被群主/管理员禁言，剩余 {value1}</string>
     <string name="chatYouWereRemovedFromChannel">您已被移出该频道</string>
     <string name="chatYouWereRemovedFromGroup">您已被移出该群组</string>
     <string name="chatsSearchBots">机器人</string>
@@ -1720,6 +1722,8 @@
     <string name="generalKeepChatContextPaneClosedHint">平板和桌面端进入群组或频道时，不再自动展开右侧的成员与公告面板，聊天顶栏按钮仍可手动打开</string>
     <string name="generalMediaMetadata">显示媒体信息</string>
     <string name="generalMediaMetadataHint">在图片和视频查看器的菜单里加入一项，显示分辨率、大小、时长、编码、帧率和 MIME 类型。</string>
+    <string name="generalWideChannelPosts">频道帖子宽版</string>
+    <string name="generalWideChannelPostsHint">让频道里的帖子占满整个宽度，而不是通常较窄的气泡。群聊、私聊和开启了显示作者资料的频道不受影响。</string>
     <string name="generalSaveCapturedPhotos">拍摄的照片保存到系统相册</string>
     <string name="generalSaveCapturedPhotosHint">关闭后改用应用内相机拍摄，照片不会进入系统相册。</string>
     <string name="generalSendMessageWithEnter">回车键发送消息</string>
@@ -4338,4 +4342,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">无需订阅 Supporter，即可选择今日免费企鹅或任意标准图标。订阅 Supporter 后，可自由选择所有企鹅图标。已选图标会保持不变，直到你更换。</string>
     <string name="pushServiceResident">显示常驻通知</string>
+    <string name="datacenterStatus">数据中心状态</string>
+    <string name="datacenterStatusDetail">测试本机到各数据中心的网络延迟</string>
+    <string name="datacenterStatusIntro">通过 443 端口的 TCP 连接测量本机到 Telegram 各数据中心的延迟。点按任意一行可重新检测。</string>
+    <string name="datacenterChecking">检测中</string>
+    <string name="datacenterAvailable">可用</string>
+    <string name="datacenterSlow">延迟较高</string>
+    <string name="datacenterUnavailable">不可用</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">迈阿密</string>
+    <string name="datacenterAmsterdam">阿姆斯特丹</string>
+    <string name="datacenterSingapore">新加坡</string>
+    <string name="datacenterDocs">数据中心说明</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

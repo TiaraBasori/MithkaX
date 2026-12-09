@@ -115,12 +115,14 @@ class _FakeVideoPlatform extends VideoPlayerPlatform {
 }
 
 /// TDLib's answer for a file that is already on disk, so the player opens it
-/// directly instead of asking an unregistered client to download it.
+/// directly instead of asking an unregistered client to download it. The
+/// response echoes the requested id: the player rejects a mismatched file and
+/// would fall back to a real loopback stream server inside the test.
 Future<Map<String, dynamic>> _completedVideoQuery(
   Map<String, dynamic> request,
 ) async => {
   '@type': 'file',
-  'id': 77,
+  'id': request['file_id'] ?? 77,
   'size': 1024,
   'expected_size': 1024,
   'local': {
@@ -142,8 +144,10 @@ Future<void> _openViewer(
   required List<TdFileRef?> animations,
   required List<bool> videoPages,
   int itemCount = 3,
-  Future<void> Function(int index)? onOpenPlayer,
   TdVideoStreamQuery? videoStreamQuery,
+  Future<void> Function(int index)? onOpenPlayer,
+  int? accountSlot,
+  List<String?> videoTitles = const [],
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -163,8 +167,10 @@ Future<void> _openViewer(
                     ],
                     animations: animations,
                     videoPages: videoPages,
-                    onOpenPlayer: onOpenPlayer,
                     videoStreamQuery: videoStreamQuery,
+                    accountSlot: accountSlot,
+                    videoTitles: videoTitles,
+                    onOpenPlayer: onOpenPlayer,
                   ),
                 ),
               ),
@@ -193,6 +199,23 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
   await tester.pump();
+}
+
+/// Pumps until the player's chrome is on screen (the loading placeholder also
+/// carries the key, so this waits for the real transport row).
+Future<void> _awaitChrome(WidgetTester tester) async {
+  for (var attempt = 0; attempt < 60; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 25));
+    if (find
+        .byKey(const ValueKey('mithka-video-player-chrome'))
+        .evaluate()
+        .isNotEmpty) {
+      break;
+    }
+  }
 }
 
 Future<void> _toSecondPage(WidgetTester tester) async {
@@ -244,11 +267,14 @@ void main() {
     expect(pager.controller!.page, 1);
     final player = tester.widget<VideoPlayerView>(find.byType(VideoPlayerView));
     expect(player.video.id, 77);
-    expect(player.presentation, VideoPlayerPresentation.embedded);
+    // One player: the gallery page is the full-screen presentation itself,
+    // not a compact embedded variant wearing its chrome.
+    expect(player.presentation, VideoPlayerPresentation.fullscreen);
+    expect(player.compactControls, isFalse);
     expect(
-      player.appChrome,
+      player.hostOwnsRoute,
       isTrue,
-      reason: 'the gallery page wears the same chrome as the player route',
+      reason: 'the pager and the dismiss drag own the surface, not the player',
     );
     expect(
       player.active,
@@ -315,8 +341,232 @@ void main() {
 
     // Back on a photo the viewer owns the chrome again.
     await tester.fling(find.byType(PageView), const Offset(600, 0), 1200);
-    await tester.pumpAndSettle();
+    // The video page is kept alive as a neighbour now, and its loading surface
+    // animates off stage, so the tree never "settles"; pump the fling out.
+    for (var frame = 0; frame < 40; frame++) {
+      await tester.pump(const Duration(milliseconds: 25));
+    }
     expect(find.byKey(const ValueKey('image-viewer-close')), findsOneWidget);
+    await disposeViewer(tester);
+  });
+
+  testWidgets('a swipe on the video surface pages the gallery', (tester) async {
+    // One player, but the viewer owns the horizontal swipe: a drag that starts
+    // on the video itself pages to the neighbouring picture instead of seeking
+    // or jumping the player's queue.
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        null,
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        null,
+      ],
+      videoPages: [false, true, false],
+      videoStreamQuery: _completedVideoQuery,
+    );
+    await _toSecondPage(tester);
+    await _awaitChrome(tester);
+    // 1:1 with the full-screen player: it keeps every gesture, including the
+    // pan that carries vertical brightness/volume and hold-to-speed. The swipe
+    // belongs to the pager; the queue keys answer for the gallery's VIDEOS,
+    // and this gallery carries only one, so neither key has a target.
+    expect(
+      videoPlaybackSurfaceUsesPanGestures(
+        presentation: VideoPlayerPresentation.fullscreen,
+        platform: TargetPlatform.android,
+      ),
+      isTrue,
+    );
+    final player = tester.widget<VideoPlayerView>(find.byType(VideoPlayerView));
+    expect(player.hostOwnsRoute, isTrue);
+    expect(player.onNavigate, isNotNull);
+    expect(player.canNavigate, isNotNull);
+    expect(player.canNavigate!(-1), isFalse);
+    expect(player.canNavigate!(1), isFalse);
+    expect(player.previousVideo, isNull);
+    expect(player.nextVideo, isNull);
+
+    final surface = find.byKey(const ValueKey('gallery-video-77'));
+    expect(surface, findsOneWidget);
+    await tester.timedDrag(
+      surface,
+      const Offset(300, 0),
+      const Duration(milliseconds: 400),
+    );
+    await _settle(tester);
+    expect(
+      tester.widget<PageView>(find.byType(PageView)).controller!.page,
+      0,
+      reason: 'the swipe moved the gallery, not the playback position',
+    );
+    expect(find.byKey(const ValueKey('image-viewer-close')), findsOneWidget);
+    await disposeViewer(tester);
+  });
+
+  testWidgets('the queue keys step the gallery\'s videos, skipping pictures', (
+    tester,
+  ) async {
+    // The player's prev/next keys are the video list's, not the pager's: they
+    // jump from one video page to the next over any pictures between them,
+    // exactly as they step the queue on the player route.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        null,
+        TdFileRef(id: 78, localPath: _mediaPath, mimeType: 'video/mp4'),
+      ],
+      videoPages: [true, false, true],
+      videoStreamQuery: _completedVideoQuery,
+    );
+    await _awaitChrome(tester);
+
+    final player = tester.widget<VideoPlayerView>(
+      find.byKey(const ValueKey('gallery-video-77')),
+    );
+    expect(player.previousVideo, isNull);
+    expect(player.nextVideo, isNotNull);
+    expect(player.canNavigate!(-1), isFalse);
+    expect(player.canNavigate!(1), isTrue);
+    expect(player.onDemandQueue?.items.length, 2);
+    expect(player.onDemandQueue?.index, 0);
+
+    final chrome = find.byKey(const ValueKey('mithka-video-player-chrome'));
+    final nextKey = find.descendant(
+      of: chrome,
+      matching: find.byIcon(HeroAppIcons.chevronRight.data),
+    );
+    expect(nextKey, findsOneWidget);
+    expect(
+      find.descendant(
+        of: chrome,
+        matching: find.byIcon(HeroAppIcons.chevronLeft.data),
+      ),
+      findsNothing,
+      reason: 'the first video has no previous key',
+    );
+
+    await tester.tap(nextKey);
+    await _settle(tester);
+    expect(
+      tester.widget<PageView>(find.byType(PageView)).controller!.page,
+      2,
+      reason: 'the next key jumps over the picture to the next video',
+    );
+
+    final arrived = tester.widget<VideoPlayerView>(
+      find.byKey(const ValueKey('gallery-video-78')),
+    );
+    expect(arrived.previousVideo, isNotNull);
+    expect(arrived.nextVideo, isNull);
+    expect(arrived.onDemandQueue?.index, 1);
+    final prevKey = find.descendant(
+      of: chrome,
+      matching: find.byIcon(HeroAppIcons.chevronLeft.data),
+    );
+    expect(prevKey, findsOneWidget);
+    await tester.tap(prevKey);
+    await _settle(tester);
+    expect(
+      tester.widget<PageView>(find.byType(PageView)).controller!.page,
+      0,
+      reason: 'the previous key steps back to the first video',
+    );
+    await disposeViewer(tester);
+  });
+
+  testWidgets('the episode list lists the gallery\'s videos and jumps', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        null,
+        TdFileRef(id: 78, localPath: _mediaPath, mimeType: 'video/mp4'),
+      ],
+      videoPages: [true, false, true],
+      videoStreamQuery: _completedVideoQuery,
+    );
+    await _awaitChrome(tester);
+
+    final toggle = find.byKey(const ValueKey('video-on-demand-toggle'));
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('video-on-demand-panel')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('video-on-demand-item-77')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('video-on-demand-item-78')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('video-on-demand-item-78')));
+    await _settle(tester);
+    expect(
+      tester.widget<PageView>(find.byType(PageView)).controller!.page,
+      2,
+      reason: 'picking an episode lands on that video page',
+    );
+    await disposeViewer(tester);
+  });
+
+  testWidgets('the video page wears the player route\'s title and account', (
+    tester,
+  ) async {
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        null,
+        TdFileRef(id: 78, localPath: _mediaPath, mimeType: 'video/mp4'),
+      ],
+      videoPages: [true, false, true],
+      videoStreamQuery: _completedVideoQuery,
+      accountSlot: 7,
+      videoTitles: ['The caption', null, ''],
+    );
+    await _awaitChrome(tester);
+
+    final player = tester.widget<VideoPlayerView>(
+      find.byKey(const ValueKey('gallery-video-77')),
+    );
+    // The caption the player route shows, not the file name, and the account
+    // the queue items stream from.
+    expect(player.title, 'The caption');
+    expect(player.accountSlot, 7);
+    expect(player.onDemandQueue?.items.first.title, 'The caption');
+    expect(player.onDemandQueue?.items.first.accountSlot, 7);
+    // An empty explicit title falls back to the file name (none here).
+    expect(player.onDemandQueue?.items[1].title, '');
+    expect(player.onDemandQueue?.items[1].accountSlot, 7);
     await disposeViewer(tester);
   });
 
@@ -340,6 +590,7 @@ void main() {
       ],
       videoPages: [false, true, false],
       videoStreamQuery: _completedVideoQuery,
+      onOpenPlayer: (_) async {},
     );
     await tester.timedDrag(
       find.byType(PageView),
@@ -398,6 +649,109 @@ void main() {
     await disposeViewer(tester);
   });
 
+  testWidgets('the bottom row keeps its action buttons on screen', (
+    tester,
+  ) async {
+    // A 360dp phone with a video queue: the fixed-width row used to overflow
+    // by 72px here, pushing the right-hand buttons to — and past — the edge.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        null,
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        TdFileRef(id: 78, localPath: _mediaPath, mimeType: 'video/mp4'),
+      ],
+      videoPages: [false, true, true],
+      videoStreamQuery: _completedVideoQuery,
+      onOpenPlayer: (_) async {},
+    );
+    await tester.timedDrag(
+      find.byType(PageView),
+      const Offset(-250, 0),
+      const Duration(milliseconds: 400),
+    );
+    await _settle(tester);
+    await _awaitChrome(tester);
+    final chrome = find.byKey(const ValueKey('mithka-video-player-chrome'));
+    final bottomIcons = find
+        .descendant(of: chrome, matching: find.byType(Icon))
+        .evaluate()
+        .map((e) {
+          final box = e.renderObject as RenderBox;
+          return box.localToGlobal(Offset.zero) & box.size;
+        })
+        .where((r) => r.top > 600)
+        .toList();
+    expect(bottomIcons, isNotEmpty);
+    for (final rect in bottomIcons) {
+      expect(
+        rect.right,
+        lessThanOrEqualTo(360 - 16 + 0.01),
+        reason: 'every bottom-row control stays inside the edge clearance',
+      );
+      expect(rect.left, greaterThanOrEqualTo(16 - 0.01));
+    }
+    expect(tester.takeException(), isNull);
+    await disposeViewer(tester);
+  });
+
+  testWidgets('the bottom row keeps edge clearance on a 390dp phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        null,
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        TdFileRef(id: 78, localPath: _mediaPath, mimeType: 'video/mp4'),
+      ],
+      videoPages: [false, true, true],
+      videoStreamQuery: _completedVideoQuery,
+      onOpenPlayer: (_) async {},
+    );
+    await tester.timedDrag(
+      find.byType(PageView),
+      const Offset(-250, 0),
+      const Duration(milliseconds: 400),
+    );
+    await _settle(tester);
+    await _awaitChrome(tester);
+    final chrome = find.byKey(const ValueKey('mithka-video-player-chrome'));
+    final bottomIcons = find
+        .descendant(of: chrome, matching: find.byType(Icon))
+        .evaluate()
+        .map((e) {
+          final box = e.renderObject as RenderBox;
+          return box.localToGlobal(Offset.zero) & box.size;
+        })
+        .where((r) => r.top > 600)
+        .toList();
+    expect(bottomIcons, isNotEmpty);
+    for (final rect in bottomIcons) {
+      // The 44dp button ends 16dp from the edge; its 21dp glyph sits another
+      // 11.5dp inside that.
+      expect(rect.right, lessThanOrEqualTo(390 - 16 - 11 + 0.01));
+    }
+    expect(tester.takeException(), isNull);
+    await disposeViewer(tester);
+  });
+
   testWidgets('the display mode button is not a second expand', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -440,13 +794,46 @@ void main() {
     expect(
       find.byIcon(HeroAppIcons.expand.data),
       findsOneWidget,
-      reason: 'only the fullscreen toggle owns the expand glyph',
+      reason: 'the hand-over to the player route keeps its expand glyph',
+    );
+    await disposeViewer(tester);
+  });
+
+  testWidgets('the player keeps the vertical drag on a video page', (
+    tester,
+  ) async {
+    // 1:1 with the full-screen player: vertical is brightness / volume, so the
+    // viewer's dismiss drag must step aside on a video page and come back on a
+    // photo. Nulling the callback is safe mid-animation; scroll physics is not.
+    await _openViewer(
+      tester,
+      animations: [null, TdFileRef(id: 77), null],
+      videoPages: [false, true, false],
+    );
+    GestureDetector dismissDrag() => tester.widget<GestureDetector>(
+      find.ancestor(
+        of: find.byType(PageView),
+        matching: find.byType(GestureDetector),
+      ),
+    );
+    expect(dismissDrag().onVerticalDragUpdate, isNotNull);
+
+    await _toSecondPage(tester);
+    expect(
+      dismissDrag().onVerticalDragUpdate,
+      isNull,
+      reason: 'the player owns vertical on its own page',
     );
     expect(
-      find.byIcon(HeroAppIcons.pictureInPicture.data),
-      findsOneWidget,
-      reason: 'the display mode menu wears the window-layout glyph instead',
+      videoPlaybackSurfaceUsesPanGestures(
+        presentation: VideoPlayerPresentation.fullscreen,
+        platform: TargetPlatform.android,
+      ),
+      isTrue,
     );
+
+    await _toSecondPage(tester);
+    expect(dismissDrag().onVerticalDragUpdate, isNotNull);
     await disposeViewer(tester);
   });
 
@@ -494,9 +881,11 @@ void main() {
     await disposeViewer(tester);
   });
 
-  testWidgets('the page can hand over to the full-screen player', (
+  testWidgets('the page can still hand over to the player route', (
     tester,
   ) async {
+    // Only the swipe changed. The expand key and the queue's episode list and
+    // prev/next keys on the player route are exactly where they were.
     var opened = -1;
     await _openViewer(
       tester,
@@ -571,6 +960,233 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a swipe stops the video before the page settles', (
+    tester,
+  ) async {
+    // onPageChanged only fires past the halfway point; gating on it let the
+    // clip being swiped away keep sounding under the arriving picture. The
+    // live page value deviates the moment the finger moves.
+    await _openViewer(
+      tester,
+      animations: [null, TdFileRef(id: 77), null],
+      videoPages: [false, true, false],
+    );
+    await _toSecondPage(tester);
+    expect(
+      tester.widget<VideoPlayerView>(find.byType(VideoPlayerView)).active,
+      isTrue,
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    for (var step = 0; step < 6; step++) {
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(
+      tester.widget<VideoPlayerView>(find.byType(VideoPlayerView)).active,
+      isFalse,
+      reason: 'the clip stops as the swipe starts, not half a swipe later',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await disposeViewer(tester);
+  });
+
+  testWidgets('a player another route covered hands its decoder back', (
+    tester,
+  ) async {
+    // Flutter mutes the tickers of every route below an opaque one. A gallery
+    // clip that handed over to the player route must stop with them.
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    Widget host({required bool ticking}) => MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: const [AppLocalizations.delegate],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: TickerMode(
+        enabled: ticking,
+        child: VideoPlayerView(
+          video: TdFileRef(
+            id: 78,
+            localPath: _mediaPath,
+            mimeType: 'video/mp4',
+          ),
+          streamQuery: (request) async => {
+            '@type': 'file',
+            'id': 78,
+            'size': 1024,
+            'expected_size': 1024,
+            'local': {
+              '@type': 'localFile',
+              'path': _mediaPath,
+              'download_offset': 0,
+              'downloaded_prefix_size': 1024,
+              'downloaded_size': 1024,
+              'is_downloading_active': false,
+              'is_downloading_completed': true,
+            },
+          },
+        ),
+      ),
+    );
+    await tester.pumpWidget(host(ticking: true));
+    for (var attempt = 0; attempt < 60 && platform.playCalls == 0; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(platform.createCalls, greaterThan(0));
+    final live = platform.pauseCalls + platform.disposeCalls;
+
+    await tester.pumpWidget(host(ticking: false));
+    for (var attempt = 0; attempt < 20; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+      if (platform.pauseCalls + platform.disposeCalls > live) break;
+    }
+    expect(
+      platform.pauseCalls + platform.disposeCalls,
+      greaterThan(live),
+      reason: 'a covered player must not keep sounding under the new route',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('leaving the app pauses the clip and returning resumes it', (
+    tester,
+  ) async {
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: const [AppLocalizations.delegate],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: VideoPlayerView(
+          video: TdFileRef(
+            id: 78,
+            localPath: _mediaPath,
+            mimeType: 'video/mp4',
+          ),
+          streamQuery: (request) async => {
+            '@type': 'file',
+            'id': 78,
+            'size': 1024,
+            'expected_size': 1024,
+            'local': {
+              '@type': 'localFile',
+              'path': _mediaPath,
+              'download_offset': 0,
+              'downloaded_prefix_size': 1024,
+              'downloaded_size': 1024,
+              'is_downloading_active': false,
+              'is_downloading_completed': true,
+            },
+          },
+        ),
+      ),
+    );
+    for (var attempt = 0; attempt < 60 && platform.playCalls == 0; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(platform.playCalls, greaterThan(0));
+    final before = platform.pauseCalls;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(
+      platform.pauseCalls,
+      greaterThan(before),
+      reason: 'a video must not keep sounding under the home screen',
+    );
+
+    final paused = platform.playCalls;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    for (var attempt = 0; attempt < 20; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+      if (platform.playCalls > paused) break;
+    }
+    expect(platform.playCalls, greaterThan(paused));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a swipe back reuses the player instead of opening another', (
+    tester,
+  ) async {
+    // The pager keeps its neighbours mounted. Rebuilding the player on every
+    // page change stuttered; a neighbour keeps its paused decoder so the swipe
+    // back resumes the same one.
+    final previous = VideoPlayerPlatform.instance;
+    final platform = _FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await _openViewer(
+      tester,
+      animations: [
+        null,
+        TdFileRef(id: 77, localPath: _mediaPath, mimeType: 'video/mp4'),
+        null,
+      ],
+      videoPages: [false, true, false],
+      videoStreamQuery: _completedVideoQuery,
+    );
+    await _toSecondPage(tester);
+    for (
+      var attempt = 0;
+      attempt < 60 && platform.createCalls == 0;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(platform.createCalls, 1);
+    final paused = platform.pauseCalls;
+
+    // Away to the picture, then straight back.
+    await _toSecondPage(tester);
+    expect(
+      platform.pauseCalls,
+      greaterThan(paused),
+      reason: 'the clip stops as the swipe starts',
+    );
+    await tester.fling(find.byType(PageView), const Offset(600, 0), 1200);
+    for (var attempt = 0; attempt < 40; attempt++) {
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    for (var attempt = 0; attempt < 30; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(
+      platform.createCalls,
+      1,
+      reason:
+          'the swipe back resumes the same player, it does not open a second',
+    );
+    await disposeViewer(tester);
   });
 
   group('tapping a video decides where it plays', () {

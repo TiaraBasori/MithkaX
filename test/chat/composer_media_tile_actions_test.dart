@@ -242,7 +242,7 @@ void main() {
     // its sticker loads: no local extras, switch off — the section must
     // still render from the server list alone.
     await _pumpComposer(tester);
-    await tester.tap(find.byKey(const ValueKey('composerEmojiButton')));
+    await tester.tap(find.byKey(const ValueKey('composerMediaAction')));
     await tester.pumpAndSettle();
     _seedStickerPacks();
     await tester.pump();
@@ -390,7 +390,7 @@ Future<void> _openPanelAndScrollToSticker(
   WidgetTester tester,
   String tileKey,
 ) async {
-  await tester.tap(find.byKey(const ValueKey('composerEmojiButton')));
+  await tester.tap(find.byKey(const ValueKey('composerMediaAction')));
   await tester.pumpAndSettle();
   _seedStickerPacks();
   await tester.pump();

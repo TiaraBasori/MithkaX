@@ -326,6 +326,7 @@ class _PublicDiscoveryViewState extends State<PublicDiscoveryView> {
           NavHeader(
             title: AppStrings.t(AppStringKeys.publicDiscoveryDiscover),
             onBack: () => Navigator.of(context).pop(),
+            captionSizedBackButton: true,
           ),
           _tabs(),
           _searchField(),
@@ -671,7 +672,7 @@ class _PublicDiscoveryViewState extends State<PublicDiscoveryView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AppIcon(HeroAppIcons.solidStar, size: 38),
+              const AppIcon(HeroAppIcons.star, size: 38),
               const SizedBox(height: 12),
               Text(
                 AppStrings.t(

@@ -467,7 +467,7 @@
     <string name="appearanceOpenLastFolder">Open Last Folder on Launch</string>
     <string name="appearanceOpenLastFolderHint">Return to the folder you left instead of the first folder</string>
     <string name="appearanceRoundUnreadCounts">Round Unread Numbers</string>
-    <string name="appearanceRoundUnreadCountsHint">Show 4777 as 4.7K</string>
+    <string name="appearanceRoundUnreadCountsHint">Show 4777 as 4K</string>
     <string name="appearanceChatFolders">Chat Folders</string>
     <string name="appearanceChatFoldersHidden">Do Not Display</string>
     <string name="appearanceChatFoldersMenu">Top-right Folder</string>
@@ -1359,6 +1359,8 @@
     <string name="chatWallpaperThemesSharedWithChat">Themes are visible to everyone in the chat</string>
     <string name="chatWallpaperTitle">Wallpaper</string>
     <string name="chatYouAreMuted">You are muted</string>
+    <string name="chatYouAreMutedDaysClock">{value1}d {value2}</string>
+    <string name="chatYouAreMutedRemaining">Muted by admins · {value1} left</string>
     <string name="chatYouWereRemovedFromChannel">You were removed from this channel</string>
     <string name="chatYouWereRemovedFromGroup">You were removed from this group</string>
     <string name="chatsSearchBots">Bots</string>
@@ -1727,6 +1729,8 @@
     <string name="generalKeepChatContextPaneClosedHint">On tablet and desktop, a group or channel opens without the member and announcement panel on the right. The chat header button still opens it</string>
     <string name="generalMediaMetadata">Show media metadata</string>
     <string name="generalMediaMetadataHint">Adds an image and video viewer menu entry listing resolution, size, duration, codec, frame rate and MIME type.</string>
+    <string name="generalWideChannelPosts">Wide channel posts</string>
+    <string name="generalWideChannelPostsHint">Let a channel\'s posts use the full width instead of the usual narrower bubble. Groups, private chats and channels that show author profiles are unchanged.</string>
     <string name="generalSaveCapturedPhotos">Save captured photos to the system album</string>
     <string name="generalSaveCapturedPhotosHint">When off, photos are taken with the in-app camera and never reach the album.</string>
     <string name="generalSendMessageWithEnter">Send messages with Enter</string>
@@ -4356,4 +4360,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Without Supporter, choose today's free penguin or any standard icon. With Supporter, choose any penguin. Your selected icon stays until you change it.</string>
     <string name="pushServiceResident">Show resident notification</string>
+    <string name="datacenterStatus">Datacenter Status</string>
+    <string name="datacenterStatusDetail">Test network latency to each datacenter</string>
+    <string name="datacenterStatusIntro">Latency is measured with a TCP connection to each Telegram datacenter on port 443. Tap a row to check it again.</string>
+    <string name="datacenterChecking">Checking</string>
+    <string name="datacenterAvailable">Available</string>
+    <string name="datacenterSlow">Slow</string>
+    <string name="datacenterUnavailable">Unavailable</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">Miami</string>
+    <string name="datacenterAmsterdam">Amsterdam</string>
+    <string name="datacenterSingapore">Singapore</string>
+    <string name="datacenterDocs">About datacenters</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

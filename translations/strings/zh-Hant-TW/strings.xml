@@ -467,7 +467,7 @@
     <string name="appearanceOpenLastFolder">啟動時開啟上次的分組</string>
     <string name="appearanceOpenLastFolderHint">回到上次離開時所在的分組，而不是第一個分組</string>
     <string name="appearanceRoundUnreadCounts">未讀數字捨入</string>
-    <string name="appearanceRoundUnreadCountsHint">將 4777 顯示為 4.7K</string>
+    <string name="appearanceRoundUnreadCountsHint">將 4777 顯示為 4K</string>
     <string name="appearanceChatFolders">聊天分類</string>
     <string name="appearanceChatFoldersHidden">不顯示</string>
     <string name="appearanceChatFoldersMenu">右上角資料夾</string>
@@ -1353,6 +1353,8 @@
     <string name="chatWallpaperThemesSharedWithChat">主題對聊天中的所有人可見</string>
     <string name="chatWallpaperTitle">桌布</string>
     <string name="chatYouAreMuted">你已被禁言</string>
+    <string name="chatYouAreMutedDaysClock">{value1}天 {value2}</string>
+    <string name="chatYouAreMutedRemaining">被群主/管理員禁言，剩餘 {value1}</string>
     <string name="chatYouWereRemovedFromChannel">您已被移出該頻道</string>
     <string name="chatYouWereRemovedFromGroup">你已被移出此群組</string>
     <string name="chatsSearchBots">機器人</string>
@@ -1720,6 +1722,8 @@
     <string name="generalKeepChatContextPaneClosedHint">平板和桌面版進入群組或頻道時，不再自動展開右側的成員與公告面板，聊天頂端按鈕仍可手動開啟</string>
     <string name="generalMediaMetadata">顯示媒體資訊</string>
     <string name="generalMediaMetadataHint">在圖片和影片檢視器的選單裡加入一項，顯示解析度、大小、時長、編碼、幀率和 MIME 類型。</string>
+    <string name="generalWideChannelPosts">頻道貼文寬版</string>
+    <string name="generalWideChannelPostsHint">讓頻道裡的貼文佔滿整個寬度，而不是通常較窄的氣泡。群組、私聊和開啟了顯示作者資料的頻道不受影響。</string>
     <string name="generalSaveCapturedPhotos">拍攝的照片儲存到系統相簿</string>
     <string name="generalSaveCapturedPhotosHint">關閉後改用應用程式內建相機拍攝，照片不會進入系統相簿。</string>
     <string name="generalSendMessageWithEnter">按 Enter 傳送訊息</string>
@@ -4338,4 +4342,17 @@
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">無需訂閱 Supporter，即可選擇今日免費企鵝或任意標準圖示。訂閱 Supporter 後，可自由選擇所有企鵝圖示。已選圖示會保持不變，直到你更換。</string>
     <string name="pushServiceResident">顯示常駐通知</string>
+    <string name="datacenterStatus">資料中心狀態</string>
+    <string name="datacenterStatusDetail">測試本機到各資料中心的網路延遲</string>
+    <string name="datacenterStatusIntro">透過 443 連接埠的 TCP 連線測量本機到 Telegram 各資料中心的延遲。點按任意一行可重新檢測。</string>
+    <string name="datacenterChecking">檢測中</string>
+    <string name="datacenterAvailable">可用</string>
+    <string name="datacenterSlow">延遲較高</string>
+    <string name="datacenterUnavailable">不可用</string>
+    <string name="datacenterPing">{value1} ms</string>
+    <string name="datacenterMiami">邁阿密</string>
+    <string name="datacenterAmsterdam">阿姆斯特丹</string>
+    <string name="datacenterSingapore">新加坡</string>
+    <string name="datacenterDocs">資料中心說明</string>
+    <string name="datacenterRowTitle">DC{value1} · {value2} · {value3}</string>
 </resources>

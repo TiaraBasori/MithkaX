@@ -1062,7 +1062,7 @@ class _ChannelPostDetailViewState extends State<ChannelPostDetailView> {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() => _replyTo = null),
                       child: AppIcon(
-                        HeroAppIcons.solidCircleXmark,
+                        HeroAppIcons.circleXmark,
                         size: 18,
                         color: c.textTertiary,
                       ),
@@ -1112,7 +1112,7 @@ class _ChannelPostDetailViewState extends State<ChannelPostDetailView> {
                     child: Padding(
                       padding: const EdgeInsets.only(left: 10),
                       child: AppIcon(
-                        HeroAppIcons.solidPaperPlane,
+                        HeroAppIcons.paperPlane,
                         size: 21,
                         color: AppTheme.brand.withValues(
                           alpha: _sending ? 0.45 : 1,
