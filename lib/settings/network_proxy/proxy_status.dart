@@ -130,6 +130,7 @@ ProxyIndicator proxyIndicatorFor({
 class ProxyStatusSnapshot {
   const ProxyStatusSnapshot({
     required this.indicator,
+    this.known = false,
     this.server = '',
     this.port = 0,
     this.savedCount = 0,
@@ -137,6 +138,12 @@ class ProxyStatusSnapshot {
 
   /// Nothing has been read yet, so nothing is claimed.
   static const unknown = ProxyStatusSnapshot(indicator: ProxyIndicator.none);
+
+  /// Whether a successful reading of the current account produced this
+  /// snapshot. An unknown snapshot is NOT "no proxy": a failed first read or
+  /// an account switch leaves the state unknown, and a surface that dials
+  /// around the proxy must stay closed until a reading lands.
+  final bool known;
 
   final ProxyIndicator indicator;
 
@@ -159,13 +166,14 @@ class ProxyStatusSnapshot {
   @override
   bool operator ==(Object other) =>
       other is ProxyStatusSnapshot &&
+      other.known == known &&
       other.indicator == indicator &&
       other.server == server &&
       other.port == port &&
       other.savedCount == savedCount;
 
   @override
-  int get hashCode => Object.hash(indicator, server, port, savedCount);
+  int get hashCode => Object.hash(known, indicator, server, port, savedCount);
 }
 
 /// One saved proxy, reduced to what a status indicator may hold.
@@ -384,6 +392,7 @@ class ProxyStatusController extends ChangeNotifier {
     }
     _apply(
       ProxyStatusSnapshot(
+        known: true,
         indicator: proxyIndicatorFor(
           configured: _proxies.isNotEmpty,
           enabled: active != null,
