@@ -2,71 +2,85 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The keep-alive entry lives exactly while the app is in the background, and
-/// is only *seen* when the user asked for it. A fallback keep-alive — one that
-/// runs only because FCM failed — never surfaces the resident notification,
-/// even with that switch on.
+/// The keep-alive never shows a "keep connection" notification. A foreground
+/// service cannot hide its entry (the platform raises a MIN/NONE channel to
+/// IMPORTANCE_LOW on the first post), so the service is a plain started
+/// service: no promotion, no channel, no entry — in any mode, fallback or
+/// user-chosen, foreground or background.
 void main() {
-  test('the entry exists only while no window is resumed', () {
-    final service = File(
-      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-    ).readAsStringSync();
+  String read(String path) => File(path).readAsStringSync();
+  String service() => read(
+    'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
+  );
 
-    // The service drops out of the foreground while a window is resumed (which
-    // removes the entry) and re-promotes itself in the background.
-    expect(service, contains('PushServiceStore.foreground(this)'));
-    expect(service, contains('stopForegroundCompat()'));
-    expect(service, contains('NotificationManager.IMPORTANCE_LOW'));
-    expect(service, contains('buildNotification(channelId, resident)'));
-  });
+  String codeOf(String source) => source
+      .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')
+      .replaceAll(RegExp(r'//[^\n]*'), '');
 
-  test('the resident switch decides whether the entry is seen', () {
-    final service = File(
-      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-    ).readAsStringSync();
-
-    // Android never allows a foreground service without a notification. The
-    // switch is about seeing it: off means a channel created at
-    // IMPORTANCE_NONE, which the platform accepts but never renders.
-    expect(service, contains('PushServiceStore.resident(this)'));
+  test('the service never enters the foreground or builds a notification', () {
+    final code = codeOf(service());
+    expect(code, isNot(contains('startForeground(')));
+    expect(code, isNot(contains('stopForeground(')));
+    expect(code, isNot(contains('NotificationCompat')));
+    // deleteNotificationChannel is the cleanup, not a construction.
     expect(
-      service,
-      contains('if (resident) CHANNEL_VISIBLE else CHANNEL_HIDDEN'),
+      code,
+      isNot(contains(RegExp(r'(?<!delete)NotificationChannel\('))),
     );
-    expect(service, contains('NotificationManager.IMPORTANCE_NONE'));
+    expect(code, isNot(contains('IMPORTANCE_')));
+    expect(code, isNot(contains('PushServiceStore.resident')));
   });
 
-  test('a fallback keep-alive never renders the resident notification', () {
-    final service = File(
-      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-    ).readAsStringSync();
-
-    expect(service, contains('!PushServiceStore.keepAliveFallback(this)'));
-    expect(service, contains('CHANNEL_HIDDEN'));
-    expect(service, contains('NotificationManager.IMPORTANCE_NONE'));
+  test('starts are plain startService deliveries', () {
+    final source = service();
+    expect(source, contains('context.applicationContext.startService'));
+    expect(source, isNot(contains('startForegroundService')));
+    // A refused background start falls back to the persisted job instead of
+    // crashing the caller.
+    expect(source, contains('scheduleRestart(context.applicationContext)'));
   });
 
-  test('resume and pause re-post the entry', () {
-    final activity = File(
+  test('every legacy keep-alive channel is deleted', () {
+    final source = service();
+    for (final id in [
+      'mithka_push_keepalive',
+      'mithka_push_keepalive_quiet',
+      'mithka_push_keepalive_hidden',
+      'mithka_push_keepalive_hidden_v2',
+      'mithka_push_keepalive_visible_v2',
+      'mithka_push_keepalive_hidden_v3',
+    ]) {
+      expect(
+        source,
+        contains('deleteNotificationChannel("$id")'),
+        reason: '$id must never surface again',
+      );
+    }
+    expect(source, contains('manager.cancel(NOTIFICATION_ID)'));
+  });
+
+  test('the window flag survives but no longer re-posts anything', () {
+    final activity = read(
       'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
-    ).readAsStringSync();
+    );
     final resume = activity.substring(
       activity.indexOf('override fun onResume'),
       activity.indexOf('override fun onWindowFocusChanged'),
     );
-    expect(resume, contains('PushKeepAliveService.refresh(this)'));
+    expect(resume, contains('PushServiceStore.setForeground(this, true)'));
     final pause = activity.substring(
       activity.indexOf('override fun onPause'),
       activity.indexOf('override fun onStop'),
     );
-    expect(pause, contains('PushKeepAliveService.refresh(this)'));
+    expect(pause, contains('PushServiceStore.setForeground(this, false)'));
+    expect(activity, isNot(contains('PushKeepAliveService.refresh')));
+    expect(service(), isNot(contains('fun refresh')));
   });
 
   test('the bridge marks the fallback before it starts the service', () {
-    final bridge = File(
+    final bridge = read(
       'android/app/src/main/kotlin/x/empty/mithka/PushServiceBridge.kt',
-    ).readAsStringSync();
-
+    );
     final handler = bridge.indexOf('"setKeepAlive" ->');
     expect(handler, greaterThanOrEqualTo(0));
     final body = bridge.substring(handler, bridge.indexOf('"getPushStatus"'));
@@ -76,46 +90,33 @@ void main() {
     );
   });
 
-  test('a push wake never paints the keep-alive notification', () {
-    final service = File(
-      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-    ).readAsStringSync();
-    // A push wake keeps the process just long enough to post the message and
-    // never leaves the connection entry behind.
-    expect(service, contains('if (quiet) {'));
-    expect(service, contains('stopForegroundCompat()'));
-    // Channel importance is immutable once created: the old ids are deleted so
-    // they can never surface again, and the live ones are fresh.
-    expect(
-      service,
-      contains('deleteNotificationChannel("mithka_push_keepalive")'),
-    );
-    expect(
-      service,
-      contains('CHANNEL_VISIBLE = "mithka_push_keepalive_visible_v2"'),
-    );
-    expect(
-      service,
-      contains('CHANNEL_HIDDEN = "mithka_push_keepalive_hidden_v3"'),
-    );
-    expect(service, contains('cancel(NOTIFICATION_ID)'));
-
+  test('a push wake starts the same silent service', () {
     for (final path in [
       'android/app/src/main/kotlin/x/empty/mithka/MithkaMessagingReceiver.kt',
       'android/app/src/main/kotlin/x/empty/mithka/UnifiedPushManager.kt',
     ]) {
+      final source = read(path);
       expect(
-        File(path).readAsStringSync(),
-        contains('quiet = true'),
-        reason: '$path wakes the engine for a push, not for a keep-alive',
+        source,
+        contains('PushKeepAliveService.start('),
+        reason: '$path wakes the engine through the keep-alive',
+      );
+      expect(
+        source,
+        isNot(contains('quiet = true')),
+        reason: 'there is no notification to quiet anymore',
       );
     }
+    // A wake in a transport that does not need the service lets go of the
+    // process once the engine had time to sync and post.
+    expect(
+      service(),
+      contains('if (!PushServiceStore.keepAliveEnabled(this)) stopSelf()'),
+    );
   });
 
   test('a release tag does not start a second desktop build', () {
-    final workflow = File(
-      '.github/workflows/mithkax-desktop.yml',
-    ).readAsStringSync();
+    final workflow = read('.github/workflows/mithkax-desktop.yml');
     expect(
       workflow.contains('tags:'),
       isFalse,
@@ -128,37 +129,43 @@ void main() {
   test(
     'the keep-alive holds the CPU so the socket is read in the background',
     () {
-      final service = File(
-        'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-      ).readAsStringSync();
-      expect(service, contains('PowerManager.PARTIAL_WAKE_LOCK'));
-      expect(service, contains('wakeLock?.release()'));
+      final source = service();
+      expect(source, contains('PowerManager.PARTIAL_WAKE_LOCK'));
+      expect(source, contains('wakeLock?.release()'));
     },
   );
 
   test('swiping the app away leaves nothing behind', () {
-    final service = File(
-      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-    ).readAsStringSync();
-    final removed = service.substring(
-      service.indexOf('override fun onTaskRemoved'),
-      service.indexOf('override fun onDestroy'),
+    final source = service();
+    final removed = source.substring(
+      source.indexOf('override fun onTaskRemoved'),
+      source.indexOf('override fun onDestroy'),
     );
     expect(removed, contains('PushKeepAliveService.stop(this)'));
     expect(removed, contains('stopSelf()'));
     expect(removed, isNot(contains('scheduleRestart')));
-    expect(service, isNot(contains('return START_STICKY')));
-    final destroy = service.substring(
-      service.indexOf('override fun onDestroy'),
-      service.indexOf('override fun onBind'),
+    expect(source, isNot(contains('return START_STICKY')));
+    final destroy = source.substring(
+      source.indexOf('override fun onDestroy'),
+      source.indexOf('override fun onBind'),
     );
     expect(destroy, isNot(contains('scheduleRestart')));
   });
 
   test('an old restart job cannot resurrect the service', () {
-    final service = File(
-      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
-    ).readAsStringSync();
-    expect(service, contains('cancelRestart(this)'));
+    expect(service(), contains('cancelRestart(this)'));
+  });
+
+  test('the manifest declares no foreground-service type for the keep-alive', () {
+    final manifest = read('android/app/src/main/AndroidManifest.xml');
+    final start = manifest.indexOf('android:name=".PushKeepAliveService"');
+    expect(start, isNonNegative);
+    final end = manifest.indexOf('/>', start);
+    final declaration = manifest.substring(start, end);
+    expect(declaration, isNot(contains('foregroundServiceType')));
+    expect(
+      manifest,
+      isNot(contains('android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING')),
+    );
   });
 }

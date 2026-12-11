@@ -262,7 +262,6 @@ class PushDeviceRegistrar {
     final status = await _nativeCall('applyPushService', {
       'mode': _pushSettings.kind.index,
       'gateway': _pushSettings.gateway,
-      'resident': _pushSettings.residentNotification,
     });
     if (status != null) {
       _pushStatus.updateFromNative(status);
@@ -556,12 +555,18 @@ class PushDeviceRegistrar {
   }
 
   /// Registration runs when something changes — a token, a preference, an
-  /// account — but a transient failure (a timeout, an account that is not
-  /// ready yet) had no second chance until the user touched settings.
+  /// account — and a transient failure (a timeout, an account that is not
+  /// ready yet) retries on its own. Retries keep going for as long as the
+  /// transport is selected: a cold start behind a slow proxy can fail the
+  /// first three round trips, and a finite budget left the device on the
+  /// fallback forever even after the network recovered. The schedule backs
+  /// off to five minutes and then stays there; a success or a transport
+  /// change resets it.
   static const _retryDelays = [
     Duration(seconds: 30),
     Duration(minutes: 2),
     Duration(minutes: 10),
+    Duration(minutes: 5),
   ];
   int _retryAttempt = 0;
   Timer? _retryTimer;
@@ -573,8 +578,8 @@ class PushDeviceRegistrar {
   }
 
   void _scheduleRetry() {
-    if (_retryAttempt >= _retryDelays.length) return;
-    final delay = _retryDelays[_retryAttempt++];
+    final delay = _retryDelays[_retryAttempt.clamp(0, _retryDelays.length - 1)];
+    _retryAttempt++;
     _retryTimer?.cancel();
     _retryTimer = Timer(delay, () {
       if (_running) unawaited(_registerIfPossible());
@@ -681,23 +686,30 @@ class PushDeviceRegistrar {
 
   void _handleTdUpdate(Map<String, dynamic> update) {
     if (update.type == 'updateConnectionState') {
-      // The network is back: a scheduled token retry does not have to wait out
-      // its backoff. Only the presence of a pending retry matters, so the
-      // steady stream of connection updates on a healthy account is a no-op.
+      // The network is back: neither a scheduled token retry nor a failed
+      // registration has to wait out its backoff. Only the presence of a
+      // pending retry matters, so the steady stream of connection updates on
+      // a healthy account is a no-op.
       if (update.obj('state')?.type != 'connectionStateReady') return;
-      if (_fcmRetryTimer == null) return;
+      if (_fcmRetryTimer == null && _retryTimer == null) return;
       final now = DateTime.now();
       final last = _lastNetworkRetryAt;
       if (last != null && now.difference(last) < const Duration(seconds: 15)) {
         return;
       }
       _lastNetworkRetryAt = now;
-      _fcmRetryTimer?.cancel();
-      _fcmRetryTimer = null;
-      _fcmRetryCount = 0;
-      if (_pushSettings.kind == PushServiceKind.fcm ||
-          _pushSettings.kind == PushServiceKind.microG) {
-        unawaited(_bootstrapFCM());
+      if (_fcmRetryTimer != null) {
+        _fcmRetryTimer?.cancel();
+        _fcmRetryTimer = null;
+        _fcmRetryCount = 0;
+        if (_pushSettings.kind == PushServiceKind.fcm ||
+            _pushSettings.kind == PushServiceKind.microG) {
+          unawaited(_bootstrapFCM());
+        }
+      }
+      if (_retryTimer != null) {
+        _resetRetryBudget();
+        unawaited(_registerIfPossible());
       }
       return;
     }
@@ -760,11 +772,14 @@ class PushDeviceRegistrar {
       if (usersByClient.isEmpty) {
         // An empty result is ambiguous: every slot may have failed its probe
         // (transient, the mapping is still right) or the accounts may really
-        // be gone. Drop only the entries whose client no longer exists.
+        // be gone. Drop only the entries whose client no longer exists, and
+        // give the probes another chance while any account is configured —
+        // a cold start whose getMe timed out used to dead-end here.
         final live = _client.registeredClientIds.toSet();
         _knownUserIdsByClient.removeWhere(
           (clientId, _) => !live.contains(clientId),
         );
+        if (_client.configuredSlots.isNotEmpty) _scheduleRetry();
         return;
       }
       final userIds = usersByClient.values.toSet().toList()..sort();
@@ -867,7 +882,10 @@ class PushDeviceRegistrar {
               'other_user_ids': otherUserIds,
             },
             entry.key,
-            timeout: const Duration(seconds: 8),
+            // A cold connection through a proxy can take longer than a
+            // warm round trip; an aborted wait used to count as a failure
+            // while TDLib was still completing the registration.
+            timeout: const Duration(seconds: 15),
           );
           final receiverId = jsonInt(result['id']);
           if (receiverId != null) {
@@ -942,7 +960,7 @@ class PushDeviceRegistrar {
               'other_user_ids': otherUserIds,
             },
             entry.key,
-            timeout: const Duration(seconds: 8),
+            timeout: const Duration(seconds: 15),
           );
         } catch (error) {
           debugPrint('Push deregistration failed: $error');

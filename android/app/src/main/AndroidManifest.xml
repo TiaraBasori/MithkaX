@@ -46,9 +46,8 @@
     <!-- Keeps music playback alive while the app is backgrounded. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- In-app push mode and the UnifiedPush fallback hold a Telegram socket
-         from a foreground service, and restart it after a reboot. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <!-- The keep-alive restarts after a reboot; it is a plain started service
+         and needs no foreground-service type. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -84,13 +83,13 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <!-- Keeps the TDLib connection alive for the in-app push mode and as
-             the UnifiedPush fallback. -->
+             the UnifiedPush fallback. A plain started service: it posts no
+             notification (a foreground service's entry cannot be hidden). -->
         <service
             android:name=".PushKeepAliveService"
-            android:exported="false"
-            android:foregroundServiceType="remoteMessaging" />
+            android:exported="false" />
         <!-- Periodic restart for the keep-alive; an alarm cannot start a
-             foreground service from the background on Android 12+. -->
+             service from the background on Android 12+. -->
         <service
             android:name=".PushKeepAliveJobService"
             android:exported="false"

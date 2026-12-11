@@ -22,7 +22,6 @@ object PushServiceStore {
     private const val PREFS = "mithka_push"
     private const val KEY_MODE = "mode"
     private const val KEY_GATEWAY = "gateway"
-    private const val KEY_RESIDENT = "resident"
     private const val KEY_KEEPALIVE_FALLBACK = "keepalive_fallback"
     private const val KEY_PENDING_TAP = "pending_tap"
 
@@ -48,13 +47,6 @@ object PushServiceStore {
 
     fun setGateway(context: Context, gateway: String) {
         prefs(context).edit().putString(KEY_GATEWAY, gateway).apply()
-    }
-
-    fun resident(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_RESIDENT, false)
-
-    fun setResident(context: Context, resident: Boolean) {
-        prefs(context).edit().putBoolean(KEY_RESIDENT, resident).apply()
     }
 
     fun keepAliveFallback(context: Context): Boolean =

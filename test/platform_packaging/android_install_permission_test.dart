@@ -17,9 +17,13 @@ void main() {
       contains('android.permission.REQUEST_INSTALL_PACKAGES'),
     );
     expect(preparationScript, contains('sed -i.bak'));
+    // The keep-alive is a plain started service now; Play builds still drop
+    // it (and its restart job) because they receive push through FCM.
+    expect(preparationScript, contains('.PushKeepAliveService'));
+    expect(preparationScript, contains('.PushKeepAliveJobService'));
     expect(
       preparationScript,
-      contains('android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING'),
+      isNot(contains('FOREGROUND_SERVICE_REMOTE_MESSAGING')),
     );
   });
 }

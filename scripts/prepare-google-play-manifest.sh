@@ -22,28 +22,24 @@ fi
 
 echo "Removed direct APK install permission from the Google Play manifest"
 
-# The in-app push keep-alive runs as a remoteMessaging foreground service.
-# Play admits that type only for cross-device message handoff, and its
-# foreground-service declaration rejects the upload without it; Play builds
-# receive push through FCM and hide the in-app mode (kPushKeepAliveAvailable).
-keepalive_permission="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+# The in-app push keep-alive is a plain started service that holds a Telegram
+# socket. Play builds receive push through FCM and hide the in-app mode
+# (kPushKeepAliveAvailable), so the service and its restart job are removed.
 keepalive_service='android:name=".PushKeepAliveService"'
+keepalive_job='android:name=".PushKeepAliveJobService"'
 
-if ! grep -q "$keepalive_permission" "$manifest" ||
-  ! grep -q "$keepalive_service" "$manifest"; then
+if ! grep -q "$keepalive_service" "$manifest"; then
   echo "error: expected the push keep-alive service in $manifest" >&2
   exit 1
 fi
 
-sed -i.bak "/$keepalive_permission/d" "$manifest"
-rm -f "${manifest}.bak"
 perl -0pi -e 's{\n[ \t]*<service\s+android:name="\.PushKeepAliveService"[^>]*/>}{}' "$manifest"
+perl -0pi -e 's{\n[ \t]*<service\s+android:name="\.PushKeepAliveJobService"[^>]*/>}{}' "$manifest"
 
-if grep -q "$keepalive_permission" "$manifest" ||
-  grep -q "$keepalive_service" "$manifest" ||
-  grep -q 'foregroundServiceType="remoteMessaging"' "$manifest"; then
+if grep -q "$keepalive_service" "$manifest" ||
+  grep -q "$keepalive_job" "$manifest"; then
   echo "error: failed to remove the push keep-alive service from $manifest" >&2
   exit 1
 fi
 
-echo "Removed the push keep-alive foreground service from the Google Play manifest"
+echo "Removed the push keep-alive service from the Google Play manifest"

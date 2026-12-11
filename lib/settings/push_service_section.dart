@@ -3,8 +3,8 @@
 //
 //  The Android push transport picker on the notification settings screen:
 //  in-app keep-alive, Google FCM, UnifiedPush and microG, plus the UnifiedPush
-//  gateway and the resident-notification switch. Exteraless's Push Service
-//  Type block is the reference.
+//  gateway. The keep-alive posts no notification of its own; the battery
+//  exemption card below is what keeps it alive in the background.
 //
 
 import 'dart:async';
