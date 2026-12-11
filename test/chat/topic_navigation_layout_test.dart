@@ -95,7 +95,7 @@ void main() {
     );
     expect(tabs.bottom, lessThanOrEqualTo(content.top));
     expect(composer.top, greaterThanOrEqualTo(content.bottom));
-    // exteraless's first step from the top is the side dock.
+    // The reference client's first step from the top is the side dock.
     expect(
       find.byWidgetPredicate(
         (widget) =>
