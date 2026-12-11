@@ -421,6 +421,14 @@ class ProxyStatusController extends ChangeNotifier {
   @visibleForTesting
   void debugReset() => _drop();
 
+  /// Seeds a reading without TDLib. Test-only: a page that mounts the
+  /// datacenter view on the shared controller needs a KNOWN proxy state
+  /// before the probe gate opens, and the test engine has no client to read.
+  @visibleForTesting
+  void debugSeedSnapshot(ProxyStatusSnapshot snapshot) {
+    _apply(snapshot);
+  }
+
   /// The shared instance lives as long as the app, so this only runs for a
   /// controller a test built itself.
   @override
