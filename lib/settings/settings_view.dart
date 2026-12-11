@@ -26,7 +26,6 @@ import '../components/app_interactive_surface.dart';
 import '../components/settings_window_chrome.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
-import '../security/local_app_lock_views.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'about_view.dart';
@@ -858,6 +857,11 @@ class _SettingsViewState extends State<SettingsView> {
           'delete account',
           'scheduled deletion',
           'auto-delete',
+          'app lock',
+          'pin',
+          'gesture',
+          'biometrics',
+          'unlock',
         ],
       ),
       _SettingsDestination(
@@ -884,16 +888,6 @@ class _SettingsViewState extends State<SettingsView> {
           'countries',
           'hide blocked messages',
         ],
-      ),
-      _SettingsDestination(
-        id: 'mithka-app-lock',
-        owner: _SettingsOwner.mithka,
-        group: 2,
-        order: 30,
-        titleKey: AppStringKeys.appLockTitle,
-        icon: HeroAppIcons.lock,
-        destination: () => const AppLockSettingsView(),
-        searchTerms: const ['app lock', 'pin', 'gesture', 'biometrics'],
       ),
       // 外观 is the single "how it looks" hub: theme, interface, font,
       // bubbles, chat-view and chat-list appearance all live behind it.
@@ -1380,7 +1374,6 @@ const _settingsCategoryDefinitions = <_SettingsCategoryDefinition>[
       'telegram-privacy',
       'telegram-blocked-users',
       'mithka-content-filters',
-      'mithka-app-lock',
     ],
   ),
   _SettingsCategoryDefinition(

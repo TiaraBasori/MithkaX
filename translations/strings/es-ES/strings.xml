@@ -591,7 +591,7 @@
     <string name="autoDeleteAfterOneDay">1 día</string>
     <string name="autoDeleteAfterOneMonth">1 mes</string>
     <string name="autoDeleteAfterOneWeek">1 semana</string>
-    <string name="autoDeleteDescription">Los mensajes nuevos se eliminarán automáticamente del chat tras el tiempo establecido.</string>
+    <string name="autoDeleteDescription">Los chats nuevos eliminan mensajes tras este tiempo por defecto.</string>
     <string name="autoDownloadSettingsAutomaticDownload">Descarga automática</string>
     <string name="autoDownloadSettingsAutomaticMediaDownload">Autodescarga de multimedia</string>
     <string name="autoDownloadSettingsFileSizeLimits">Límites de tamaño de archivo</string>
@@ -4232,9 +4232,9 @@
     <string name="scheduledDeleteEnable">Eliminar automáticamente mis mensajes de grupo</string>
     <string name="aiReplyButton">Botón de respuesta con IA</string>
     <string name="aiReplyButtonHint">Mostrar el botón de respuesta con IA junto al campo de mensaje.</string>
-    <string name="scheduledDeleteDescription">Solo se aplica a los grupos que no tienen activada la eliminación automática. Los chats privados y los canales no se ven afectados.</string>
+    <string name="scheduledDeleteDescription">Solo se aplica a grupos sin eliminación automática activada.</string>
     <string name="scheduledDeleteDuration">Eliminar después de</string>
-    <string name="scheduledDeleteNote">Los mensajes que envíes en esos grupos se eliminan para todos después del tiempo elegido. Si desactivas esta opción, se cancelan las eliminaciones pendientes.</string>
+    <string name="scheduledDeleteNote">Se eliminan para todos al vencer; desactivarlo cancela las eliminaciones pendientes.</string>
     <string name="scheduledDeleteOneHour">1 hora</string>
     <string name="scheduledDeleteOneDay">1 día</string>
     <string name="scheduledDeleteThreeDays">3 días</string>
@@ -4363,7 +4363,6 @@
     <string name="channelMarkAllReadFailed">No se pudo marcar todo como leído</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="supporterIconAccess">Sin Supporter, elige el pingüino gratis de hoy o cualquier icono estándar. Con Supporter, elige cualquier pingüino. Tu icono se mantiene hasta que lo cambies.</string>
-    <string name="pushServiceResident">Mostrar notificación permanente</string>
     <string name="datacenterStatus">Estado de los centros de datos</string>
     <string name="datacenterStatusDetail">Prueba la latencia de red a cada centro de datos</string>
     <string name="datacenterStatusIntro">La latencia se mide con una conexión TCP a cada centro de datos de Telegram en el puerto 443. Toca una fila para volver a comprobarla.</string>
@@ -4387,4 +4386,8 @@
     <string name="chatBehaviorOpen">Abrir chats</string>
     <string name="chatBehaviorLinks">Enlaces y navegador</string>
     <string name="chatBehaviorMedia">Multimedia y cámara</string>
+    <string name="autoDeleteNewChatsSection">Predeterminado para chats nuevos</string>
+    <string name="chatFolderDisplayModeTitle">Visualización</string>
+    <string name="appearancePreviewReplySenderName">Lin Yi</string>
+    <string name="appearancePreviewReplyQuote">¡Mira esto!</string>
 </resources>

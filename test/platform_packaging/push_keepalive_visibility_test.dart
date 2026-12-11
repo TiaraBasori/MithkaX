@@ -23,10 +23,7 @@ void main() {
     expect(code, isNot(contains('stopForeground(')));
     expect(code, isNot(contains('NotificationCompat')));
     // deleteNotificationChannel is the cleanup, not a construction.
-    expect(
-      code,
-      isNot(contains(RegExp(r'(?<!delete)NotificationChannel\('))),
-    );
+    expect(code, isNot(contains(RegExp(r'(?<!delete)NotificationChannel\('))));
     expect(code, isNot(contains('IMPORTANCE_')));
     expect(code, isNot(contains('PushServiceStore.resident')));
   });
@@ -156,16 +153,21 @@ void main() {
     expect(service(), contains('cancelRestart(this)'));
   });
 
-  test('the manifest declares no foreground-service type for the keep-alive', () {
-    final manifest = read('android/app/src/main/AndroidManifest.xml');
-    final start = manifest.indexOf('android:name=".PushKeepAliveService"');
-    expect(start, isNonNegative);
-    final end = manifest.indexOf('/>', start);
-    final declaration = manifest.substring(start, end);
-    expect(declaration, isNot(contains('foregroundServiceType')));
-    expect(
-      manifest,
-      isNot(contains('android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING')),
-    );
-  });
+  test(
+    'the manifest declares no foreground-service type for the keep-alive',
+    () {
+      final manifest = read('android/app/src/main/AndroidManifest.xml');
+      final start = manifest.indexOf('android:name=".PushKeepAliveService"');
+      expect(start, isNonNegative);
+      final end = manifest.indexOf('/>', start);
+      final declaration = manifest.substring(start, end);
+      expect(declaration, isNot(contains('foregroundServiceType')));
+      expect(
+        manifest,
+        isNot(
+          contains('android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING'),
+        ),
+      );
+    },
+  );
 }

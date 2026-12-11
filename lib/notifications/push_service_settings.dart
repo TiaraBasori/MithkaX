@@ -53,6 +53,7 @@ class PushServiceSettings extends ChangeNotifier {
   static const _gatewayKey = 'mithka.push.unifiedGateway.v1';
 
   SharedPreferences? _preferences;
+
   /// In-app by default: a self-built app has no Firebase project, so an FCM
   /// default would sit in "unavailable" until the user switched it. Google
   /// Play builds have no in-app mode and always ship Firebase.
