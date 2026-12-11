@@ -386,7 +386,8 @@
     <string name="appLocaleSimplifiedChinese">简体中文</string>
     <string name="appLocaleSpanish">Español</string>
     <string name="appLocaleThai">ไทย</string>
-    <string name="appLocaleTraditionalChinese">繁體中文</string>
+    <string name="appLocaleTraditionalChinese">繁體中文（台灣）</string>
+    <string name="appLocaleTraditionalChineseHongKong">繁體中文（香港）</string>
     <string name="appLocaleTurkish">Türkçe</string>
     <string name="appLocaleUkrainian">Українська</string>
     <string name="appLocaleVietnamese">Tiếng Việt</string>
@@ -3975,6 +3976,7 @@
     <string name="translationDisplayQuote">Zitatstil</string>
     <string name="translationDisplayTranslatedOnly">Nur Übersetzung</string>
     <string name="translationInternalNoExternalApi">Interne Übersetzung nutzt keine externe API</string>
+    <string name="translationLanguageTraditionalChinese">繁體中文</string>
     <string name="translationLibreTranslateNoResult">LibreTranslate hat keine Übersetzung zurückgegeben</string>
     <string name="translationLibreTranslateUrlRequired">Bitte zuerst die LibreTranslate-Adresse festlegen</string>
     <string name="translationLingvaNoResult">Lingva hat keine Übersetzung zurückgegeben</string>

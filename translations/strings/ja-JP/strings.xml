@@ -386,7 +386,8 @@
     <string name="appLocaleSimplifiedChinese">简体中文</string>
     <string name="appLocaleSpanish">Español</string>
     <string name="appLocaleThai">ไทย</string>
-    <string name="appLocaleTraditionalChinese">繁體中文</string>
+    <string name="appLocaleTraditionalChinese">繁體中文（台灣）</string>
+    <string name="appLocaleTraditionalChineseHongKong">繁體中文（香港）</string>
     <string name="appLocaleTurkish">Türkçe</string>
     <string name="appLocaleUkrainian">Українська</string>
     <string name="appLocaleVietnamese">Tiếng Việt</string>
@@ -3962,6 +3963,7 @@
     <string name="translationDisplayQuote">引用スタイル</string>
     <string name="translationDisplayTranslatedOnly">翻訳のみ</string>
     <string name="translationInternalNoExternalApi">内部翻訳は外部 API を使用しません</string>
+    <string name="translationLanguageTraditionalChinese">繁體中文</string>
     <string name="translationLibreTranslateNoResult">LibreTranslate から翻訳結果が返されませんでした</string>
     <string name="translationLibreTranslateUrlRequired">先に LibreTranslate のアドレスを設定してください</string>
     <string name="translationLingvaNoResult">Lingva から翻訳結果が返されませんでした</string>

@@ -386,7 +386,8 @@
     <string name="appLocaleSimplifiedChinese">简体中文</string>
     <string name="appLocaleSpanish">Español</string>
     <string name="appLocaleThai">ไทย</string>
-    <string name="appLocaleTraditionalChinese">繁體中文</string>
+    <string name="appLocaleTraditionalChinese">繁體中文（台灣）</string>
+    <string name="appLocaleTraditionalChineseHongKong">繁體中文（香港）</string>
     <string name="appLocaleTurkish">Türkçe</string>
     <string name="appLocaleUkrainian">Українська</string>
     <string name="appLocaleVietnamese">Tiếng Việt</string>
@@ -3962,6 +3963,7 @@
     <string name="translationDisplayQuote">인용 스타일</string>
     <string name="translationDisplayTranslatedOnly">번역만</string>
     <string name="translationInternalNoExternalApi">내부 번역은 외부 API를 사용하지 않습니다</string>
+    <string name="translationLanguageTraditionalChinese">繁體中文</string>
     <string name="translationLibreTranslateNoResult">LibreTranslate가 번역 결과를 반환하지 않았습니다</string>
     <string name="translationLibreTranslateUrlRequired">먼저 LibreTranslate 주소를 설정하세요</string>
     <string name="translationLingvaNoResult">Lingva가 번역 결과를 반환하지 않았습니다</string>
