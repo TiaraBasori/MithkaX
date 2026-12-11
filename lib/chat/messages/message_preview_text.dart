@@ -5,7 +5,7 @@
 //  composer's reply banner, the reply marker inside a bubble, and a forward
 //  row. These used to each keep their own short switch, so a music file (whose
 //  title lives in `message.music`, not in `text`) produced an EMPTY reply
-//  marker and a contact/poll/video-note reply said nothing at all. The reference client
+//  marker and a contact/poll/video-note reply said nothing at all. exteraless
 //  uses one `MessageObject.messageText` for all of them; this is that one
 //  place. `messagePreviewLabel` supplies the per-kind fallback, so every media
 //  type has a name even when it carries no text.

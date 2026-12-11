@@ -2,7 +2,7 @@
 //  emoji_channel_source.dart
 //
 //  Emoji font catalog served from the @mithka_metadata Telegram channel —
-//  the reference-style remote source. A #emojiv2 catalog message holds a
+//  the exteraless-style remote source. A #emojiv2 catalog message holds a
 //  JSON body naming each pack's preview and font message ids; fonts are
 //  channel documents fetched through the active TDLib account, so no
 //  external HTTP host is involved once the client is signed in.
@@ -15,7 +15,7 @@ import '../tdlib/json_helpers.dart';
 import '../tdlib/td_client.dart';
 import 'emoji_font_catalog.dart';
 
-/// The channel that serves the app's emoji packs.
+/// The channel that serves the fork's emoji packs.
 class EmojiChannelSource {
   EmojiChannelSource({TdClient? client}) : _client = client ?? TdClient.shared;
 
@@ -96,7 +96,7 @@ class EmojiChannelSource {
     }
   }
 
-  /// Catalog text is `<tag>\n{json}` — the same body the reference client helper
+  /// Catalog text is `<tag>\n{json}` — the same body the exteraless helper
   /// parses. Mapped onto [EmojiFontManifestEntry]s with the channel message
   /// id kept as the download address; chatId is left 0 for fetchCatalog to
   /// stamp once the channel is known.

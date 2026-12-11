@@ -105,7 +105,7 @@ class AppTextSelectionToolbar extends StatelessWidget {
   /// this toolbar's owned overflow affordances. iOS/macOS keep the Cupertino
   /// toolbar (it pages with dots, not icons), and desktop keeps the framework
   /// desktop toolbar. Every other platform, including the HarmonyOS fork's
-  /// extra TargetPlatform.ohos, takes the Android path.
+  /// extra TargetPlatform.ohos, takes the Android path, as the fork does.
   static Widget fromButtonItems({
     required BuildContext context,
     required TextSelectionToolbarAnchors anchors,

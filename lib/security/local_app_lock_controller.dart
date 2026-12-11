@@ -125,7 +125,7 @@ class LocalAppLockController extends ChangeNotifier {
   /// Whether the current away session actually left the app (hidden/paused)
   /// rather than only losing focus to the notification shade, a permission
   /// sheet or a biometric prompt. The immediate option locks on these states
-  /// only — the reference client's `autoLockIn == 1` locks in `onPause`, not on focus
+  /// only — exteraless's `autoLockIn == 1` locks in `onPause`, not on focus
   /// loss, so glancing at a system dialog cannot lock the app.
   bool _awayLeftApp = false;
 

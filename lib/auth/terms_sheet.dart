@@ -87,7 +87,7 @@ class _TermsSheet extends StatelessWidget {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(AppRadius.card),
-                        child: const BrandMark(size: 48),
+                        child: BrandMark(size: 48),
                       ),
                       const SizedBox(width: 14),
                       Expanded(

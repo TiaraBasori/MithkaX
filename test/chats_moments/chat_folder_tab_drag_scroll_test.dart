@@ -4,7 +4,7 @@
 //  The reference client's folder tabs follow a folder swipe: while the list
 //  travels toward the neighbour, its tab strip scrolls that neighbour's tab
 //  into view (`FilterTabsView.selectTabWithId(id, progress)` →
-//  `scrollToChild(position)`). Mithka used a lazy horizontal ListView, so a
+//  `scrollToChild(position)`). MithkaX used a lazy horizontal ListView, so a
 //  tab that was entirely outside the viewport had no render object and the
 //  strip never moved — the reported "目标文件夹整个在屏幕外的时候没反应".
 //

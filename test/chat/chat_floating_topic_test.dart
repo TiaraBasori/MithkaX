@@ -3,7 +3,7 @@
 //
 //  In the all-topics view of a forum (a supergroup forum or a topics bot),
 //  the reference client pins the topmost visible message's TOPIC under the
-//  floating date while scrolling, and tapping it opens that topic. Mithka
+//  floating date while scrolling, and tapping it opens that topic. MithkaX
 //  only pinned the date.
 //
 

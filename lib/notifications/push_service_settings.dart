@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// How Mithka receives push notifications.
 ///
 /// The order matches the Android side (`PushServiceStore.MODE_*`) and
-/// The reference client's Push Service Type selector, so the integer can cross the
+/// exteraless's Push Service Type selector, so the integer can cross the
 /// method channel unchanged.
 enum PushServiceKind { inApp, fcm, unifiedPush, microG }
 

@@ -1488,7 +1488,7 @@ class _DesktopCompactSearchThumb extends StatelessWidget {
 
 /// Which chat list this search belongs to.
 ///
-/// the reference client searches the folder it was opened from: the main list searches
+/// exteraless searches the folder it was opened from: the main list searches
 /// `folder_id = 0`, the archive searches `folder_id = 1`, and the local dialog
 /// query is filtered by that id — so a chat archived behind the archive row is
 /// invisible to the main list's search, while the archive's own search finds it.
@@ -2398,7 +2398,7 @@ class _SearchViewModel extends ChangeNotifier {
   /// Whether a chat may appear in this search's results.
   ///
   /// `archiveOrder` is TDLib's own chat-list position: a chat is either in the
-  /// archive list or it is not, which is exactly the split the reference client's
+  /// archive list or it is not, which is exactly the split exteraless's
   /// `folder_id` gives its local dialog query.
   bool _inScope(ChatSummary summary) =>
       (summary.archiveOrder > 0) == _searchesArchive;
@@ -2546,7 +2546,7 @@ class _SearchViewModel extends ChangeNotifier {
       if (!_isCurrent(tab, runId, trimmed)) return;
       for (final s in localChats) {
         if (s == null || out.length >= resultLimit) continue;
-        // the reference client's local search filters by folder_id: the archive searches
+        // exteraless's local search filters by folder_id: the archive searches
         // only archived chats, the main list only the rest.
         if (!_inScope(s)) continue;
         out.add(_SearchHit.chat(s));
@@ -2554,7 +2554,7 @@ class _SearchViewModel extends ChangeNotifier {
         if (uid != null) seenUsers.add(uid);
       }
 
-      // Contacts and public chats are not part of the archive: the reference client's
+      // Contacts and public chats are not part of the archive: exteraless's
       // folder-scoped search lists archived chats, not people.
       if (_searchesArchive) {
         _finish(tab, runId, trimmed, out.take(resultLimit).toList());

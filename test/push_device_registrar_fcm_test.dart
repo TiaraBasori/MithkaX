@@ -61,7 +61,7 @@ class _FakeBindings implements TdBindings {
 
 void main() {
   test('an encrypted payload keeps its envelope for TDLib', () {
-    // TDLib holds the key and decrypts in processPushNotification; dropping
+    // TDLib holds the key and decrypts in processPushNotification; stripping
     // the envelope would leave it with nothing to decrypt.
     expect(telegramPushPayloadFromFCMData({'p': 'Zm9vYmFyLWJhc2U2NA'}), {
       'p': 'Zm9vYmFyLWJhc2U2NA',

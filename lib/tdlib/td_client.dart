@@ -2097,8 +2097,8 @@ class TdClient {
   }
 
   Future<void> _deleteSlotDataNow(int slot) async {
-    // The account this cache belongs to is going away; a later account in the
-    // same slot must not inherit its topic tabs.
+    // The account this cache belongs to is going away; a later account in
+    // the same slot must not inherit its topic tabs.
     ForumTopicIndex.shared.forgetSlot(slot);
     final downloadsRoot = DownloadStorage.currentRoot;
     if (Platform.isAndroid &&

@@ -1,7 +1,7 @@
 //
 //  message_double_tap_action.dart
 //
-//  What a double tap on a message runs, ported from the reference client's "Double tap"
+//  What a double tap on a message runs, ported from exteraless's "Double tap"
 //  chat setting (`NaConfig.doubleTapAction` / `doubleTapActionOut`, consumed by
 //  `ChatActivity.hasDoubleTap` / `onDoubleTap`). Incoming and outgoing messages
 //  carry their own choice; both default to sending the first quick reaction.

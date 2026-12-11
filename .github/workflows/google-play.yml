@@ -28,6 +28,7 @@ jobs:
   source:
     name: Verify source snapshot
     runs-on: ubuntu-latest
+    if: github.repository == 'iebb/mithka'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,7 +44,7 @@ jobs:
 
   prepare:
     name: Read release version
-    if: github.ref == 'refs/heads/nightly' || github.ref == 'refs/heads/release' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/store-v')))
+    if: github.repository == 'iebb/mithka' && (github.ref == 'refs/heads/nightly' || github.ref == 'refs/heads/release' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/store-v'))))
     needs: quality
     runs-on: ubuntu-latest
     outputs:
@@ -107,6 +108,7 @@ jobs:
     name: Publish AAB to Google Play
     needs: prepare
     runs-on: ubuntu-latest
+    if: github.repository == 'iebb/mithka'
     environment: google-play-production
     steps:
       - uses: actions/checkout@v7
@@ -173,9 +175,9 @@ jobs:
 
       - name: Write Firebase Android config
         env:
-          FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64: ${{ secrets.FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+          FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64: ${{ secrets.FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 || secrets.GOOGLE_SERVICES_B64 }}
         run: |
-          : "${FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64:?set FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 in repository secrets}"
+          : "${FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64:?set FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 (or GOOGLE_SERVICES_B64) in repository secrets}"
           mkdir -p android/app
           printf '%s' "$FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
           python3 scripts/verify_firebase_configuration.py --platform android
@@ -256,6 +258,7 @@ jobs:
     name: Record published Play version code
     needs: [prepare, google-play]
     runs-on: ubuntu-latest
+    if: github.repository == 'iebb/mithka'
     permissions:
       contents: write
       actions: read

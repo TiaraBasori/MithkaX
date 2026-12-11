@@ -11,7 +11,7 @@ import Foundation
 /// first — Mithka becoming active (`drain`) or a tap on the extension's
 /// notification (`claim`) — opens it, and the other finds nothing.
 struct SharedLinkQueue {
-  static let appGroup = "group.ad.neko.mithka.notifications"
+  static let appGroup = "group.x.empty.mithka.notifications"
 
   /// Notification userInfo keys. The link itself is never shown in the
   /// notification text, only carried here.

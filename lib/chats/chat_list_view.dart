@@ -139,6 +139,7 @@ class _ChatListViewState extends State<ChatListView>
   TdFileRef? _mePhoto;
   int _meStatusId = 0; // current emoji status, shown after the name
   bool _meIsPremium = false;
+  bool? _meServerPremium;
   int? _meId;
   StreamSubscription? _userSub;
   StreamSubscription? _connectionSub;
@@ -508,11 +509,15 @@ class _ChatListViewState extends State<ChatListView>
           _meStatusId = TDParse.emojiStatusCustomEmojiId(
             me.obj('emoji_status'),
           );
-          _meIsPremium = LocalPremium.shared.premiumForMe(
-            me.boolean('is_premium') ?? false,
-          );
+          final serverPremium = me.boolean('is_premium') ?? false;
+          _meServerPremium = serverPremium;
+          _meIsPremium = LocalPremium.shared.premiumForMe(serverPremium);
           _meId = me.int64('id');
           _model.meId = _meId;
+          // The folder order needs the server's own answer: only Telegram
+          // Premium may save the main list's position server-side, while the
+          // local overlay keeps it on this device.
+          _model.serverPremium = serverPremium;
         });
       }
     } catch (_) {}
@@ -1056,15 +1061,17 @@ class _ChatListViewState extends State<ChatListView>
     final update = client.latestChatFoldersUpdate;
     final accounts = context.read<AccountStore?>();
     final userId = _meId ?? accounts?.activeUserId;
-    // Only a server Premium account may set the main list's position; the
-    // local-premium switch stands in for it on this device. With neither,
-    // the sheet keeps All chats pinned and shows a lock instead of a grip.
-    final canMoveMainList =
-        LocalPremium.shared.enabled ||
-        (accounts?.activeSummary?.isPremium ?? false);
+    // Every account can move "All chats": a server-Premium account saves the
+    // position through Telegram, everyone else keeps it on this device. The
+    // device store is no longer tied to the local-premium overlay, so the
+    // order works in any build with the overlay off.
+    final serverPremium =
+        _meServerPremium ?? (accounts?.activeSummary?.isPremium ?? false);
+    final writesLocal = !serverPremium;
     final serverPosition = update?.integer('main_chat_list_position') ?? 0;
-    final mainListPosition =
-        LocalFolderOrderStore.shared.positionFor(userId) ?? serverPosition;
+    final mainListPosition = writesLocal
+        ? (LocalFolderOrderStore.shared.positionFor(userId) ?? serverPosition)
+        : serverPosition;
     try {
       var folders = await service.load(update);
       if (!mounted || client.activeClientId != clientId) return;
@@ -1088,9 +1095,15 @@ class _ChatListViewState extends State<ChatListView>
         folders: folders,
         mainListPosition: mainListPosition,
         service: service,
-        canMoveMainList: canMoveMainList,
+        saveMainListOnServer: !writesLocal,
         onMainListPositionSaved: (position) {
-          LocalFolderOrderStore.shared.setPosition(userId, position);
+          if (writesLocal) {
+            LocalFolderOrderStore.shared.setPosition(userId, position);
+          } else {
+            // Telegram owns the position now; a stale device copy must not
+            // shadow a later move made on another client.
+            LocalFolderOrderStore.shared.clearPosition(userId);
+          }
         },
         // The sheet outlives this surface; a save after the account changed
         // would write the old folder order into the replacement account.
@@ -1423,7 +1436,7 @@ class _ChatListViewState extends State<ChatListView>
     _pendingScrollAttempts = 0;
     // Jump inside the folder the reader is in. Forcing the All folder here
     // would also forget the remembered one (selectAllFilter clears it), and
-    // The reference client toggles within the open folder too.
+    // the reference client toggles within the open folder too.
     _model.loadMore();
     _tryScrollToFirstUnread();
   }
@@ -1641,7 +1654,7 @@ class _ChatListViewState extends State<ChatListView>
         }
       });
     }
-    // The system back button leaves edit mode first (the reference client's action mode
+    // The system back button leaves edit mode first (exteraless's action mode
     // consumes back the same way instead of leaving the screen).
     final Widget contents = Stack(
       clipBehavior: Clip.none,
@@ -1788,7 +1801,7 @@ class _ChatListViewState extends State<ChatListView>
     _applyFolderDragTravel(0);
   }
 
-  /// The reference client's flick threshold in logical pixels per second for the
+  /// exteraless's flick threshold in logical pixels per second for the
   /// current orientation.
   double get _folderFlickVelocity {
     final size = MediaQuery.sizeOf(context);
@@ -2166,9 +2179,9 @@ class _ChatListViewState extends State<ChatListView>
     },
   );
 
-  /// The edit-mode header (the reference client's dialog action mode bar): close button,
+  /// The edit-mode header (exteraless's dialog action mode bar): close button,
   /// selection count, direct commands — pin, mute, archive, delete — and the
-  /// overflow column the reference client keeps the rest of the dialog actions in.
+  /// overflow column exteraless keeps the rest of the dialog actions in.
   ///
   /// The bar itself is [ChatSelectionHeader], shared with the archive page so
   /// both lists enter the same control height and draw the same 24px glyphs.
@@ -3152,10 +3165,10 @@ class _ChatListViewState extends State<ChatListView>
     setState(() {});
   }
 
-  /// The drag ended: drop the proxy back onto the row (the reference client's recover
+  /// The drag ended: drop the proxy back onto the row (exteraless's recover
   /// animation — ItemTouchHelper animates the lifted view to its final slot
   /// and only then clears it), then apply the accumulated slot moves to the
-  /// model as one reorder and push the pinned order once, the way the reference client
+  /// model as one reorder and push the pinned order once, the way exteraless
   /// commits reorderPinnedDialogs when the action-mode drag finishes.
   void _commitPinnedOrder({int? chatId}) {
     final id = chatId ?? _draggedChatId;
@@ -3183,7 +3196,7 @@ class _ChatListViewState extends State<ChatListView>
     _model.reorderPinnedChat(chatId: id, targetChatId: band[target].id);
   }
 
-  /// The lifted row's pixels, following the finger above the list. The reference client
+  /// The lifted row's pixels, following the finger above the list. the reference client
   /// renders this through ItemTouchHelper: elevation raises the dragged cell
   /// over its siblings and its translation tracks the finger — Flutter's
   /// ListView has no child Z order, so the proxy draws in this Stack above
@@ -3354,7 +3367,7 @@ class _ChatListViewState extends State<ChatListView>
       DesktopChatWindowArguments(
         accountSlot: accounts.activeSlot,
         accountUserId: activeAccount?.userId,
-        accountName: activeAccount?.name ?? 'Mithka',
+        accountName: activeAccount?.name ?? 'Mithka X',
         accountAvatarPath: activeAccount?.avatarPath,
         chatId: chat.id,
         title: chat.title,
@@ -3553,20 +3566,31 @@ class _ChatListViewState extends State<ChatListView>
       showToast(context, AppStringKeys.chatDeleteUnavailable);
       return;
     }
-    final scope = await showTwoStepChatDeleteDialog(
-      context,
-      title: AppStringKeys.chatListDeleteChatQuestion,
-      selfOnlyDescription: isGroupOrChannel
-          ? AppStrings.t(AppStringKeys.chatLeaveAndDeleteDescription, {
-              'value1': chat.title,
-            })
-          : AppStrings.t(AppStringKeys.chatInfoClearHistoryDescription),
-      capabilities: capabilities,
-      isGroupOrChannel: isGroupOrChannel,
-      isSavedMessages: isSavedMessages,
-      chatTitle: chat.title,
-      selfConfirmText: _deleteOrLeaveTitle(chat),
-    );
+    final ChatDeleteScope? scope;
+    if (chat.kind == ChatKind.secret) {
+      // One confirmation: a secret chat has no self/all scope to choose from,
+      // so the scope sheet plus the final prompt asked the same question twice.
+      final confirmed = await confirmSecretChatDeletion(
+        context,
+        chatTitle: chat.title,
+      );
+      scope = confirmed ? ChatDeleteScope.self : null;
+    } else {
+      scope = await showTwoStepChatDeleteDialog(
+        context,
+        title: AppStringKeys.chatListDeleteChatQuestion,
+        selfOnlyDescription: isGroupOrChannel
+            ? AppStrings.t(AppStringKeys.chatLeaveAndDeleteDescription, {
+                'value1': chat.title,
+              })
+            : AppStrings.t(AppStringKeys.chatInfoClearHistoryDescription),
+        capabilities: capabilities,
+        isGroupOrChannel: isGroupOrChannel,
+        isSavedMessages: isSavedMessages,
+        chatTitle: chat.title,
+        selfConfirmText: _deleteOrLeaveTitle(chat),
+      );
+    }
     if (!mounted || scope == null) return;
     try {
       if (isSavedMessages) {

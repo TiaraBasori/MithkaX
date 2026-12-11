@@ -295,7 +295,7 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
 
   /// The archive's own search.
   ///
-  /// The main list's search cannot see archived chats — the reference client scopes both
+  /// The main list's search cannot see archived chats — exteraless scopes both
   /// its local dialog query and its server search to the folder the screen was
   /// opened from — so the archive carries its own field to find them.
   void _openSearch() {
@@ -320,7 +320,7 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
     onTap: _openSearch,
   );
 
-  /// the reference client's ArchiveSettingsActivity, reached from the archive's action bar.
+  /// exteraless's ArchiveSettingsActivity, reached from the archive's action bar.
   void _openArchiveSettings() {
     final hasFolders = widget.model.filters.any(
       (filter) => !filter.isAll && filter.folderId != null,
@@ -365,7 +365,7 @@ class _ArchivedChatsViewState extends State<ArchivedChatsView> {
 
   /// The archive's own header, pinned to the chat list's height.
   ///
-  /// The archive is a chat list, not a settings subpage: the reference client draws the
+  /// The archive is a chat list, not a settings subpage: exteraless draws the
   /// same ActionBar there as on the main list. A stock NavHeader is 28pt
   /// shorter, so opening edit mode shoved the list down and the two screens
   /// read as different surfaces. Same chrome padding, same hit-target row,

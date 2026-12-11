@@ -106,12 +106,27 @@ class GroupScheduledDeletionController extends ChangeNotifier
   static final GroupScheduledDeletionController shared =
       GroupScheduledDeletionController();
 
-  static const String enabledPreferenceKey =
-      'mithka.groupScheduledDeletion.enabled.v1';
+  static const String enabledPreferenceKey = 'groupScheduledDeletion.enabled';
   static const String durationPreferenceKey =
-      'mithka.groupScheduledDeletion.durationSeconds.v1';
+      'groupScheduledDeletion.durationSeconds';
   static const String pendingPreferencePrefix =
-      'mithka.groupScheduledDeletion.pending.v1.';
+      'groupScheduledDeletion.pending.';
+
+  // Pre-rename spellings. Read-only: the queue scan adopts whatever it finds
+  // under these prefixes, so an existing install's pending deletions keep
+  // running; everything new is written under the names above.
+  static const List<String> legacyPendingPreferencePrefixes = [
+    'mithkax.groupScheduledDeletion.pending.v1.',
+    'mithka.groupScheduledDeletion.pending.v1.',
+  ];
+  static const List<String> legacyEnabledPreferenceKeys = [
+    'mithkax.groupScheduledDeletion.enabled.v1',
+    'mithka.groupScheduledDeletion.enabled.v1',
+  ];
+  static const List<String> legacyDurationPreferenceKeys = [
+    'mithkax.groupScheduledDeletion.durationSeconds.v1',
+    'mithka.groupScheduledDeletion.durationSeconds.v1',
+  ];
 
   static const int defaultDurationSeconds = 86400;
   static const List<int> durationOptionsSeconds = [
@@ -179,9 +194,14 @@ class GroupScheduledDeletionController extends ChangeNotifier
   /// the same chats.
   void initialize(SharedPreferences prefs, {bool startScheduler = true}) {
     _prefs = prefs;
-    _enabled = prefs.getBool(enabledPreferenceKey) ?? false;
+    _enabled =
+        prefs.getBool(enabledPreferenceKey) ??
+        legacyEnabledPreferenceKeys.map(prefs.getBool).nonNulls.firstOrNull ??
+        false;
     final stored =
-        prefs.getInt(durationPreferenceKey) ?? defaultDurationSeconds;
+        prefs.getInt(durationPreferenceKey) ??
+        legacyDurationPreferenceKeys.map(prefs.getInt).nonNulls.firstOrNull ??
+        defaultDurationSeconds;
     _durationSeconds = durationOptionsSeconds.contains(stored)
         ? stored
         : defaultDurationSeconds;
@@ -594,8 +614,12 @@ class GroupScheduledDeletionController extends ChangeNotifier
     final prefs = _prefs;
     if (prefs == null) return;
     for (final key in prefs.getKeys().toList()) {
-      if (!key.startsWith(pendingPreferencePrefix)) continue;
-      final parts = key.substring(pendingPreferencePrefix.length).split('.');
+      final prefix = [
+        pendingPreferencePrefix,
+        ...legacyPendingPreferencePrefixes,
+      ].where(key.startsWith).firstOrNull;
+      if (prefix == null) continue;
+      final parts = key.substring(prefix.length).split('.');
       if (parts.length != 2) continue;
       final slot = int.tryParse(parts[0]);
       final chatId = int.tryParse(parts[1]);
@@ -607,6 +631,9 @@ class GroupScheduledDeletionController extends ChangeNotifier
       }
       _queues[_queueKey(slot, chatId)] = _ChatQueue(slot, chatId)
         ..entries.addAll(entries);
+      if (key != _preferenceKey(_queues[_queueKey(slot, chatId)]!)) {
+        unawaited(prefs.remove(key));
+      }
     }
   }
 

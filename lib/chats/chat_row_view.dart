@@ -372,7 +372,7 @@ class ChatRowView extends StatelessWidget {
                   size: avatarSize,
                   square: chat.usesSquareAvatar && !circleGroups,
                   allowAnimation: false,
-                  // The reference client draws the private peer's presence dot in the
+                  // exteraless draws the private peer's presence dot in the
                   // dialog cell; the setting is off by default.
                   onlinePresence:
                       theme.showAvatarOnlineStatus && !showSavedMessagesIdentity

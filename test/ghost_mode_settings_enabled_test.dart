@@ -7,6 +7,7 @@ import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/privacy_security/ghost_mode_controller.dart';
 import 'package:mithka/settings/privacy_security/ghost_mode_settings_view.dart';
+import 'package:mithka/settings/privacy_security/kept_messages_settings_view.dart';
 import 'package:mithka/settings/privacy_security/privacy_security_view.dart';
 import 'package:mithka/settings/privacy_security/sensitive_content_controller.dart';
 import 'package:mithka/tdlib/td_client.dart';
@@ -18,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// `flutter test --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=true
 /// test/ghost_mode_settings_enabled_test.dart`. Every test self-skips when
 /// the define is absent so the default CI run stays green.
-/// Mithka ships the Section 1.4 opt-in on, so every case below runs by
+/// MithkaX ships the Section 1.4 opt-in on, so every case below runs by
 /// default here (upstream keeps them behind
 /// `--dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=true` and skips otherwise).
 void main() {
@@ -90,10 +91,33 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('privacy screen shows the ghost mode row', (tester) async {
+  testWidgets('ghost mode lives in the experimental hub, not privacy', (
+    tester,
+  ) async {
     await pumpPrivacy(tester);
+    expect(find.text('隐身模式'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
 
-    expect(find.text('隐身模式'), findsOneWidget);
+    final theme = ThemeController(await SharedPreferences.getInstance());
+    addTearDown(theme.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ThemeController>.value(
+        value: theme,
+        child: const MaterialApp(
+          locale: Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: KeptMessagesSettingsView(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('kept-ghost-mode')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

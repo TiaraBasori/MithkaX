@@ -25,22 +25,17 @@ class _Accounts extends AccountStore {
 void main() {
   final desktop = TargetPlatformVariant.only(TargetPlatform.macOS);
 
-  testWidgets(
-    'the desktop account row carries the emoji status and the mark',
-    (tester) async {
-      // A Premium account shows the emoji status control and the supporter
-      // mark beside it, exactly as the mobile surfaces do.
-      await _pump(tester);
-      final status = find.byKey(const ValueKey('desktop-title-bar-status'));
-      expect(status, findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('desktop-title-bar-vip')),
-        findsOneWidget,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    variant: desktop,
-  );
+  testWidgets('the desktop account row carries no Premium mark', (
+    tester,
+  ) async {
+    // A Premium account still shows the emoji status control; the gold badge
+    // that used to sit beside it was removed from the sidebar outright.
+    await _pump(tester);
+    final status = find.byKey(const ValueKey('desktop-title-bar-status'));
+    expect(status, findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-title-bar-vip')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: desktop);
 
   testWidgets('non-Premium and signed-out identities have no mark', (
     tester,

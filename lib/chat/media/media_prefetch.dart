@@ -8,7 +8,7 @@
 //    client's FileLoader does the same from MessageObject (loadFile is called
 //    when a row is laid out ahead of the viewport, not when it is painted).
 //  * The history mirror asks for the media of every recorded message, so a
-//    chat the user never opens still gets its snapshot — the reference client behaves
+//    chat the user never opens still gets its snapshot — exteraless behaves
 //    this way because DownloadController queues the message's photo as soon
 //    as the update arrives.
 //

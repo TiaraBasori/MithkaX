@@ -835,7 +835,7 @@ class MessageActionMenu extends StatelessWidget {
       result.add(MessageAction.suggestOffer);
     }
     if (allowReply) {
-      // The reference client parity: quote lives in the text-selection flow (the
+      // the reference client parity: quote lives in the text-selection flow (the
       // reply panel here), not as a separate long-press menu entry — a
       // desktop transcript selection becomes Quote directly; everywhere else
       // the single Reply action opens the banner whose panel quotes.

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_keepalive_channel">背景連線</string>
+    <string name="push_keepalive_channel_quiet">背景連線（靜音）</string>
+    <string name="push_keepalive_channel_hidden">背景連線（隱藏）</string>
+    <string name="push_keepalive_text">正在保持 Telegram 連線</string>
+    <string name="push_fallback_channel">訊息</string>
+    <string name="push_fallback_new_message">新訊息</string>
+    <string name="push_fallback_photo">相片</string>
+    <string name="push_fallback_video">影片</string>
+    <string name="push_fallback_voice">語音訊息</string>
+    <string name="push_fallback_audio">音訊</string>
+    <string name="push_fallback_sticker">貼圖</string>
+    <string name="push_fallback_gif">GIF</string>
+    <string name="push_fallback_file">檔案</string>
+    <string name="push_fallback_location">位置</string>
+    <string name="push_fallback_contact">聯絡人</string>
+    <string name="push_fallback_poll">投票</string>
+    <string name="push_fallback_gift">禮物</string>
+</resources>

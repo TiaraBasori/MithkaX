@@ -136,7 +136,7 @@ class _InternalBrowserViewState extends State<InternalBrowserView> {
     await _refreshNavigationState();
   }
 
-  /// The reference client's "Open local Instant View": read the page already loaded in
+  /// exteraless's "Open local Instant View": read the page already loaded in
   /// this WebView and show it in the article surface. No JS channel is added:
   /// the extractor returns its JSON through `runJavaScriptReturningResult`, so
   /// an untrusted page never gets a native bridge.

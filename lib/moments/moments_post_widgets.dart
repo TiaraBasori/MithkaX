@@ -8,7 +8,6 @@ class ChannelPostRow extends StatelessWidget {
     this.mePhoto,
     this.onOpenPost,
     this.onComment,
-    this.albumTileBuilder,
     this.showInlineReply = true,
     this.showInlineComments = true,
   });
@@ -18,7 +17,6 @@ class ChannelPostRow extends StatelessWidget {
   final TdFileRef? mePhoto;
   final ValueChanged<ChannelPost>? onOpenPost;
   final void Function(ChannelPost post, BuildContext anchorContext)? onComment;
-  final Widget Function(ChatMessage, Widget)? albumTileBuilder;
   final bool showInlineReply;
   final bool showInlineComments;
 
@@ -158,7 +156,6 @@ class ChannelPostRow extends StatelessWidget {
               const SizedBox(height: 10),
               _PostImageGroup(
                 messages: _imageMessages,
-                tileBuilder: albumTileBuilder,
                 sourceChatId: channel.id,
                 accountSlot: post.accountSlot,
               ),
@@ -667,13 +664,11 @@ class _InlineComments extends StatelessWidget {
 
 class _PostImageGroup extends StatelessWidget {
   const _PostImageGroup({
-    this.tileBuilder,
     required this.messages,
     required this.sourceChatId,
     required this.accountSlot,
   });
 
-  final Widget Function(ChatMessage, Widget)? tileBuilder;
   final List<ChatMessage> messages;
   final int sourceChatId;
   final int accountSlot;
@@ -734,7 +729,7 @@ class _PostImageGroup extends StatelessWidget {
     required int index,
     required Widget child,
   }) {
-    final tile = GestureDetector(
+    return GestureDetector(
       key: ValueKey('moments-media-${messages[index].id}'),
       behavior: HitTestBehavior.opaque,
       onTap: () => _openMedia(context, messages[index]),
@@ -744,7 +739,6 @@ class _PostImageGroup extends StatelessWidget {
         child: child,
       ),
     );
-    return tileBuilder?.call(messages[index], tile) ?? tile;
   }
 
   void _openMedia(BuildContext context, ChatMessage message) {

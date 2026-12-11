@@ -14,8 +14,8 @@ import 'dart:io';
 /// GitHub rejects requests without a User-Agent.
 const releaseFeedUserAgent = 'mithka-update-checker';
 
-const _owner = 'iebb';
-const _repo = 'mithka';
+const _owner = 'TiaraBasori';
+const _repo = 'MithkaX';
 
 /// Where a user is sent when an in-place update is not something this install
 /// can do for them.

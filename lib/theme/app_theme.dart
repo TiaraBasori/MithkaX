@@ -83,7 +83,7 @@ abstract final class AppTextSize {
   static double messageBody([TargetPlatform? platform]) =>
       isDesktopTargetPlatform(platform) ? callout : bodyLarge;
 
-  /// The reference client's message typography is one ladder derived from the chat text
+  /// exteraless's message typography is one ladder derived from the chat text
   /// size (`Theme.createCommonMessageResources()` reads
   /// `SharedConfig.fontSize`, whose default is the 16 this app calls
   /// [bodyLarge]). These helpers carry that ladder so every message role
@@ -195,7 +195,7 @@ abstract final class AppTextStyle {
 
   /// Message-body-sized text runs only, never an entire bubble subtree.
   /// Overrides inherited leading without changing font selection, weight,
-  /// tracking or OS scaling. The pitch follows the reference client: a 16pt body lays out
+  /// tracking or OS scaling. The pitch follows exteraless: a 16pt body lays out
   /// at its ~1.17 font metrics there, i.e. ~19–20pt, not the 22pt the old 17pt
   /// body used.
   static TextStyle messageBody(Color color, {TargetPlatform? platform}) =>

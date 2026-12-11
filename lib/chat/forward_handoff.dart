@@ -78,7 +78,7 @@ class PendingForward {
   bool _removeSender;
   bool _removeCaption;
 
-  /// The reference client `returnSendersNames`: remembers that hiding the sender was
+  /// the reference client `returnSendersNames`: remembers that hiding the sender was
   /// forced by hiding the caption, so restoring the caption restores the
   /// sender too. Any manual sender toggle clears the memory.
   bool _returnSendersNames = false;
@@ -102,7 +102,7 @@ class PendingForward {
     richText: renderMarkdown,
   );
 
-  /// The reference client sendersNameButton semantics: showing the sender again also
+  /// the reference client sendersNameButton semantics: showing the sender again also
   /// brings captions back (a caption cannot be dropped from a forwarded
   /// original).
   void toggleSender() {
@@ -111,7 +111,7 @@ class PendingForward {
     if (!_removeSender) _removeCaption = false;
   }
 
-  /// The reference client captionButton semantics: hiding the caption forces the copy
+  /// the reference client captionButton semantics: hiding the caption forces the copy
   /// path (sender hidden), remembering to restore the sender when the
   /// caption returns.
   void toggleCaption() {

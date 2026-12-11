@@ -3,17 +3,22 @@
 //
 //  The Android push transport picker on the notification settings screen:
 //  in-app keep-alive, Google FCM, UnifiedPush and microG, plus the UnifiedPush
-//  gateway and the resident-notification switch.
+//  gateway and the resident-notification switch. Exteraless's Push Service
+//  Type block is the reference.
 //
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../components/app_icons.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
+import '../notifications/auto_start_permission.dart';
 import '../notifications/battery_optimization.dart';
+import '../notifications/notification_controller.dart';
 import '../notifications/push_device_registrar.dart';
 import '../notifications/push_service_settings.dart';
 import '../theme/app_motion.dart';
@@ -27,27 +32,60 @@ class PushServiceSection extends StatefulWidget {
   State<PushServiceSection> createState() => _PushServiceSectionState();
 }
 
-class _PushServiceSectionState extends State<PushServiceSection> {
+class _PushServiceSectionState extends State<PushServiceSection>
+    with WidgetsBindingObserver {
   final PushServiceSettings _settings = PushServiceSettings.shared;
   final PushServiceStatus _status = PushServiceStatus.shared;
   final BatteryOptimizationStatus _battery = BatteryOptimizationStatus.shared;
+  final AutoStartPermission _autoStart = AutoStartPermission.shared;
+  bool _notificationsOn =
+      NotificationController.shared.systemNotificationsAvailable;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _settings.addListener(_changed);
     _status.addListener(_changed);
     _battery.addListener(_changed);
+    _autoStart.addListener(_changed);
     unawaited(_settings.ensureInitialized());
     unawaited(_battery.refresh());
+    unawaited(_autoStart.refresh());
+    // Opening this page is a user gesture: if the OS never answered the
+    // permission question, this is the moment to ask it.
+    unawaited(NotificationController.shared.requestPermissions());
+    unawaited(_refreshNotifications());
+  }
+
+  Future<void> _refreshNotifications() async {
+    await NotificationController.shared.refreshNotificationAvailability();
+    if (!mounted) return;
+    setState(() {
+      _notificationsOn =
+          NotificationController.shared.systemNotificationsAvailable;
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_changed);
     _status.removeListener(_changed);
     _battery.removeListener(_changed);
+    _autoStart.removeListener(_changed);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The exemption dialog is another app's screen: the reply arrives as a
+    // resume, and the state read while the dialog was still open is stale.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_battery.refresh());
+      unawaited(_autoStart.refresh());
+      unawaited(_refreshNotifications());
+    }
   }
 
   void _changed() {
@@ -68,9 +106,11 @@ class _PushServiceSectionState extends State<PushServiceSection> {
         _status.error == 'unified_unavailable') {
       return AppStrings.t('pushServiceStatusNoDistributor');
     }
+    if (_status.error == 'notifications_disabled') {
+      return AppStrings.t('pushServiceStatusNotificationsOff');
+    }
     if (_status.error == 'fcm_unavailable' ||
-        _status.error == 'registration_failed' ||
-        _status.error == 'notifications_disabled') {
+        _status.error == 'registration_failed') {
       return AppStrings.t('pushServiceStatusUnavailable');
     }
     if (_settings.kind == PushServiceKind.inApp) {
@@ -164,30 +204,6 @@ class _PushServiceSectionState extends State<PushServiceSection> {
               ),
               onTap: _pickKind,
             ),
-            // Doze and the OEM battery savers stop the socket no matter how
-            // the service is declared; the per-app exemption is the only lever
-            // the app has, so it sits where the transport is chosen.
-            if (_battery.exempt != null)
-              SettingsRow(
-                key: const ValueKey('mithka-push-battery-optimization'),
-                title: AppStrings.t('pushServiceBattery'),
-                value: AppStrings.t(
-                  _battery.exempt!
-                      ? 'pushServiceBatteryExempt'
-                      : 'pushServiceBatteryRestricted',
-                ),
-                leading: const SettingsLeadingIcon(icon: HeroAppIcons.battery),
-                onTap: () => unawaited(_battery.request()),
-              ),
-            if (kind == PushServiceKind.inApp)
-              SettingsSwitchRow(
-                key: const ValueKey('mithka-push-resident-notification'),
-                title: AppStrings.t('pushServiceResident'),
-                value: _settings.residentNotification,
-                leading: const SettingsLeadingIcon(icon: HeroAppIcons.bell),
-                onChanged: (value) =>
-                    unawaited(_settings.setResidentNotification(value)),
-              ),
             if (kind == PushServiceKind.unifiedPush) ...[
               SettingsRow(
                 key: const ValueKey('mithka-push-gateway'),
@@ -213,6 +229,24 @@ class _PushServiceSectionState extends State<PushServiceSection> {
               leading: const SettingsLeadingIcon(icon: HeroAppIcons.circleInfo),
               showChevron: false,
             ),
+            if (_status.detail != null)
+              SettingsRow(
+                key: const ValueKey('mithka-push-service-detail'),
+                title: AppStrings.t('pushServiceErrorDetail'),
+                value: _status.detail!,
+                leading: const SettingsLeadingIcon(
+                  icon: HeroAppIcons.triangleExclamation,
+                ),
+                showChevron: false,
+                onTap: () => unawaited(_copyDetail(context)),
+              ),
+            if (!_notificationsOn || _status.error == 'notifications_disabled')
+              SettingsRow(
+                key: const ValueKey('mithka-push-open-notification-settings'),
+                title: AppStrings.t('pushServiceOpenNotificationSettings'),
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.bell),
+                onTap: () => unawaited(openAppSettings()),
+              ),
             if (_hasError)
               SettingsRow(
                 key: const ValueKey('mithka-push-service-retry'),
@@ -226,7 +260,58 @@ class _PushServiceSectionState extends State<PushServiceSection> {
           ],
         ),
         SettingsNote(text: AppStrings.t('pushServiceRestartNote')),
+        // A device permission, not a transport option: it stays outside the
+        // picker card, and once granted there is nothing left to do here.
+        if (_battery.exempt == false) ...[
+          const SizedBox(height: AppSpacing.md),
+          SettingsSection(
+            titleKey: 'pushServiceBatterySection',
+            rows: [
+              SettingsRow(
+                key: const ValueKey('mithka-push-battery-optimization'),
+                title: AppStrings.t('pushServiceBattery'),
+                value: AppStrings.t('pushServiceBatteryRestricted'),
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.battery),
+                onTap: () => unawaited(_battery.request()),
+              ),
+            ],
+          ),
+          SettingsNote(text: AppStrings.t('pushServiceBatteryNote')),
+        ],
+        // The vendor autostart switch: without it the system may refuse to
+        // restart the process (or its keep-alive service) after the task is
+        // swiped, and background notifications stop arriving.
+        if (_autoStart.shouldOffer) ...[
+          const SizedBox(height: AppSpacing.md),
+          SettingsSection(
+            titleKey: 'pushAutoStartSection',
+            rows: [
+              SettingsRow(
+                key: const ValueKey('mithka-push-auto-start'),
+                title: AppStrings.t('pushAutoStartTitle'),
+                // Only a readable state can claim "not allowed"; on a ROM
+                // that cannot report it the row is just a pointer.
+                value: _autoStart.granted == false
+                    ? AppStrings.t('pushAutoStartValue')
+                    : '',
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.flash),
+                onTap: () => unawaited(_autoStart.request()),
+              ),
+            ],
+          ),
+          SettingsNote(text: AppStrings.t('pushAutoStartNote')),
+        ],
       ],
+    );
+  }
+
+  Future<void> _copyDetail(BuildContext context) async {
+    final detail = _status.detail;
+    if (detail == null) return;
+    await Clipboard.setData(ClipboardData(text: detail));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('pushServiceErrorCopied'))),
     );
   }
 }

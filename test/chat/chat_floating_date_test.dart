@@ -4,7 +4,7 @@
 //  The reference client pins a date plate at the top of the transcript while
 //  the list is scrolling, follows the topmost visible message, and fades the
 //  plate out 500 ms after the scroll stops (ChatActivity.showFloatingDateView /
-//  hideFloatingDateView). Mithka had no such plate.
+//  hideFloatingDateView). MithkaX had no such plate.
 //
 
 import 'dart:async';

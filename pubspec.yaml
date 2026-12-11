@@ -1,7 +1,7 @@
 name: mithka
 description: "Mithka — a cross-platform Telegram client (Flutter), built on TDLib."
 publish_to: 'none'
-version: 1.16.0+312
+version: 1.15.436+436
 
 environment:
   sdk: ^3.12.2
@@ -14,7 +14,11 @@ dependencies:
 
   # State management — mirrors SwiftUI's ObservableObject / @Published.
   provider: ^6.1.2
-  visibility_detector: ^0.4.0+2
+
+  # Injectable wall clock. Widget tests run inside FakeAsync, which installs a
+  # fake `clock`; anything that measures an interval between two input events
+  # must read this instead of DateTime.now() or it can never be tested.
+  clock: ^1.1.1
 
   # Persisted preferences (UserDefaults equivalent).
   shared_preferences: ^2.3.2
@@ -230,8 +234,6 @@ flutter:
     - assets/l10n/
     # Country flag sprite, built by tool/build_flag_sprite.py.
     - assets/flags/
-    - assets/penguin.png
-    - assets/app_icon.png
     # Telegram's Readability-based page extractor, run in the in-app WebView
     # when a link has no server-side Instant View (instant_view_web.dart).
     - assets/instant_view/
@@ -258,6 +260,18 @@ flutter:
     - path: assets/app_icons/letter_m_neutral.png
       platforms: [macos]
     - path: assets/app_icons/letter_m_gradient.png
+      platforms: [macos]
+    - path: assets/app_icons/mithkax_default.png
+      platforms: [macos]
+    - path: assets/app_icons/mithkax_green.png
+      platforms: [macos]
+    - path: assets/app_icons/mithkax_flame.png
+      platforms: [macos]
+    - path: assets/app_icons/mithkax_default_night.png
+      platforms: [macos]
+    - path: assets/app_icons/mithkax_green_night.png
+      platforms: [macos]
+    - path: assets/app_icons/mithkax_flame_night.png
       platforms: [macos]
     - assets/app_icons/picker/
     - assets/emoji_preview/

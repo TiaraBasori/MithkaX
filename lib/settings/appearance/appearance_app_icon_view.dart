@@ -26,28 +26,8 @@ class _AppIconSettingsViewState extends State<AppIconSettingsView> {
       _switchingKey = icon.key;
       _changeFailed = false;
     });
-    final freeToday = controller.dailyPenguin == icon;
     try {
-      var applied = await controller.setVariant(icon);
-      if (!mounted) return;
-      // A locked supporter icon is not a failure: it opens the supporter page
-      // and, once the entitlement lands, the same tap applies the icon.
-      if (!applied &&
-          !freeToday &&
-          icon.requiresSupporter &&
-          !controller.activeSupporter) {
-        final unlocked = await Navigator.of(context).push<bool>(
-          AppPageRoute<bool>(
-            pageBuilder: (_, _, _) => MithkaProView(
-              service: controller.proService,
-              returnOnEntitlement: true,
-            ),
-          ),
-        );
-        if (!mounted || unlocked != true) return;
-        // The route result is not authority: recheck native state at selection.
-        applied = await controller.setVariant(icon);
-      }
+      final applied = await controller.setVariant(icon);
       if (!mounted) return;
       if (!applied) {
         setState(() => _changeFailed = true);
@@ -131,6 +111,9 @@ class _AppIconSettingsViewState extends State<AppIconSettingsView> {
                     : constraints.maxWidth < 360 || textScale >= 1.6
                     ? 2
                     : 3;
+                final mithkaXIcons = icons
+                    .where((icon) => icon.mithkaX)
+                    .toList(growable: false);
                 return ListView(
                   key: const ValueKey('app-icon-scroll'),
                   primary: false,
@@ -152,6 +135,15 @@ class _AppIconSettingsViewState extends State<AppIconSettingsView> {
                       ),
                       const SizedBox(height: 8),
                     ],
+                    if (mithkaXIcons.isNotEmpty) ...[
+                      _heading(
+                        'app-icon-mithkax-heading',
+                        AppStringKeys.iconHeading,
+                      ),
+                      const SizedBox(height: 12),
+                      _choices(controller, mithkaXIcons, columns),
+                      const SizedBox(height: 20),
+                    ],
                     _heading(
                       'app-icon-standard-heading',
                       AppStringKeys.appIconFreeHeading,
@@ -159,7 +151,11 @@ class _AppIconSettingsViewState extends State<AppIconSettingsView> {
                     const SizedBox(height: 12),
                     _choices(
                       controller,
-                      icons.where((icon) => !icon.requiresSupporter).toList(),
+                      icons
+                          .where(
+                            (icon) => !icon.requiresSupporter && !icon.mithkaX,
+                          )
+                          .toList(),
                       columns,
                     ),
                     // Android applies a deferred icon switch when the user
@@ -406,7 +402,7 @@ class _AppIconChoiceState extends State<_AppIconChoice> {
   }
 }
 
-// A plated icon's opaque Home Screen image (motif),
+// A plated icon's opaque Home Screen image (motif or the fork's own mark),
 // clipped to the icon shape with a faint inner edge so Neutral stays visible on
 // a page of its own colour.
 class _PlatedAppIconImage extends StatelessWidget {
@@ -431,7 +427,7 @@ class _PlatedAppIconImage extends StatelessWidget {
             child: ClipRRect(
               borderRadius: radius,
               child: Image.asset(
-                variant.standardPickerAsset(Theme.of(context).brightness),
+                variant.platedPickerAsset(Theme.of(context).brightness),
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
@@ -462,7 +458,7 @@ class _PlatedAppIconImage extends StatelessWidget {
 }
 
 // The 88pt art shared by grid tiles and the Free today card. Plated icons
-// (motif plates) draw their real background
+// (motif plates and the fork's own Mithka X marks) draw their real background
 // at 80pt, inset so the selected ring (radius 22) keeps a 2pt gap of page
 // colour; sticker icons keep their background-free art.
 class _AppIconArt extends StatelessWidget {
@@ -484,7 +480,7 @@ class _AppIconArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final plated = variant.isStandard;
+    final plated = variant.hasPlate;
     return SizedBox(
       key: ValueKey('icon-art-${variant.key}'),
       width: 88,

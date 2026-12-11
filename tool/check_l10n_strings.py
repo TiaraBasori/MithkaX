@@ -60,6 +60,8 @@ ALLOWED_VISIBLE_VALUES = {
     "MM/YY",
     "Mini App",
     "Mithka",
+    "MithkaX",
+    "Mithka X",
     "OCR",
     "RTMP URL",
     "Smart Glocal",
@@ -69,8 +71,9 @@ ALLOWED_VISIBLE_VALUES = {
     "· · ·",
     "\\u00B7 \\u00B7 \\u00B7",
     "github.com/iebb/mithka",
+    "github.com/TiaraBasori/MithkaX",
     "ieb",
-    "t.me/mithka",
+    "t.me/MithkaX",
     "telegram.org/tos",
 }
 SUSPICIOUS_RENDER_FIELDS = {

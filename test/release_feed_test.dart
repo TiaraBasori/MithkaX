@@ -1,8 +1,8 @@
 //
 //  release_feed_test.dart
 //
-//  Pins the Mithka update feed: the repo it reads, the endpoint it uses
-//  (the release list, so pre-releases count — every Mithka build is one),
+//  Pins the MithkaX update feed: the repo it reads, the endpoint it uses
+//  (the release list, so pre-releases count — every MithkaX build is one),
 //  and that the newest entry wins.
 //
 
@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/update/release_feed.dart';
 
 void main() {
-  test('feed points at the Mithka repo', () {
-    expect(releasesPageUrl, 'https://github.com/iebb/mithka/releases');
+  test('feed points at the MithkaX repo', () {
+    expect(releasesPageUrl, 'https://github.com/TiaraBasori/MithkaX/releases');
   });
 
   test('parseReleaseList takes the newest entry with its assets', () {
@@ -22,7 +22,7 @@ void main() {
     "tag_name": "v1.12.0-r6",
     "assets": [
       {
-        "name": "Mithka-1.12.0-r6-linux-x64.tar.gz",
+        "name": "MithkaX-1.12.0-r6-linux-x64.tar.gz",
         "browser_download_url": "https://example.com/r6.tar.gz",
         "size": 100,
         "digest": "sha256:${'a' * 64}"
@@ -33,7 +33,7 @@ void main() {
     "tag_name": "v1.12.0-r5",
     "assets": [
       {
-        "name": "Mithka-1.12.0-r5-linux-x64.tar.gz",
+        "name": "MithkaX-1.12.0-r5-linux-x64.tar.gz",
         "browser_download_url": "https://example.com/r5.tar.gz",
         "size": 90
       }

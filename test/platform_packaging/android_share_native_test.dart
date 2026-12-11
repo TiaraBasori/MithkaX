@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 ///   later share is ignored (the latch stays set).
 void main() {
   final source = File(
-    'android/app/src/main/kotlin/ad/neko/mithka/MainActivity.kt',
+    'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
   ).readAsStringSync();
 
   test('the share payload is process-wide, not per activity', () {

@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/platform/system_ui.dart';
 import 'package:mithka/theme/app_theme.dart';
 
-const _markSource = 'assets/penguin.png';
+const _markSource = 'tool/app_icons/mithkax_mark.svg';
 const _androidRes = 'android/app/src/main/res';
 const _iosAssets = 'ios/Runner/Assets.xcassets';
 const _launchColorName = 'launch_background';
@@ -297,7 +297,8 @@ void main() {
           reason: 'drawable-$bucket/penguin_splash.png must exist',
         );
       }
-      // The in-app mark and these drawables share one artwork file.
+      // The in-app mark is painted from the same geometry these drawables
+      // were rendered from.
       expect(File(_markSource).existsSync(), isTrue, reason: _markSource);
     });
 
@@ -344,22 +345,36 @@ void main() {
               reason: '$bucket/$name must be centred',
             );
           }
-          // Both appearances carry the SAME artwork: the penguin reads on the
-          // pale day colour and on the near-black night one, so there is one
-          // baked mark, not a tinted twin.
+          // The day mark is the launcher icon's azure body: it must stay
+          // blue-dominant, not drift back to a flat black silhouette.
           expect(
-            File('$_androidRes/drawable-$bucket/$name.png').readAsBytesSync(),
-            File(
-              '$_androidRes/drawable-night-$bucket/$name.png',
-            ).readAsBytesSync(),
-            reason: '$bucket/$name must not ship a second night mark',
+            day.meanBlue,
+            greaterThan(day.meanRed + 100),
+            reason: '$bucket/$name day ink must be azure',
           );
-          // The mascot is not a flat silhouette: its white belly and dark
-          // outline both survive the bake.
           expect(
             day.luminance,
-            inInclusiveRange(40, 220),
-            reason: '$bucket/$name ink luminance',
+            inInclusiveRange(90, 200),
+            reason: '$bucket/$name day ink luminance',
+          );
+          // Both appearances bake the SAME ink: the dark launcher icon's
+          // azure body. A paler night variant read as a second, light-blue
+          // logo at cold start.
+          expect(
+            night.luminance,
+            inInclusiveRange(90, 200),
+            reason: '$bucket/$name night ink must stay blue, never white',
+          );
+          expect(
+            night.luminance,
+            closeTo(day.luminance, 3),
+            reason: '$bucket/$name must not ship a paler night mark',
+          );
+          expect(night.meanBlue, closeTo(day.meanBlue, 3));
+          expect(
+            night.meanBlue,
+            greaterThan(night.meanRed + 100),
+            reason: '$bucket/$name night ink must stay blue-dominant',
           );
         }
       }

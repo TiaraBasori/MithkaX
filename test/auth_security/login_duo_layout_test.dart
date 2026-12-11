@@ -320,7 +320,7 @@ int _lines(WidgetTester tester, String key) {
 
 List<Rect> _laneRects(WidgetTester tester) => [
   for (final finder in [
-    find.text('Mithka'),
+    find.text('Mithka X'),
     find.byType(TextField),
     find.byKey(const ValueKey('login-method-phoneNumber')),
   ])

@@ -3,14 +3,14 @@
 //
 //  Every vibration the interface emits goes through here.
 //
-//  The reference client fires exactly two platform constants for its interface —
+//  exteraless fires exactly two platform constants for its interface —
 //  KEYBOARD_TAP for taps, toggles, sliders and emoji, LONG_PRESS for long
 //  presses, drag lifts and destructive actions — plus the APP_ERROR double
 //  buzz for errors. The Android shell of this bridge does the same
 //  (`HapticsPlugin.kt`) and answers whether the tick landed; when it did not,
 //  the tick falls back to Flutter's channel instead of disappearing.
 //
-//  Intensity is the platform constant's, never a raw waveform: the reference client only
+//  Intensity is the platform constant's, never a raw waveform: exteraless only
 //  ever calls `performHapticFeedback`, so any extra full-amplitude buzz reads
 //  as "stronger than the reference". Both ignore flags are passed, exactly
 //  like the interface ticks in `MediaController` / `AndroidUtil`: the system

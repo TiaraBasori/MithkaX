@@ -8,7 +8,6 @@ class _MomentsComposerHeader extends StatelessWidget {
     this.profileColors,
     this.profileIconId = 0,
     this.emojiStatusId = 0,
-    this.isPremium = false,
     required this.canCompose,
     required this.onCompose,
   });
@@ -19,7 +18,6 @@ class _MomentsComposerHeader extends StatelessWidget {
   final List<Color>? profileColors;
   final int profileIconId;
   final int emojiStatusId;
-  final bool isPremium;
   final bool canCompose;
   final VoidCallback onCompose;
 
@@ -112,10 +110,6 @@ class _MomentsComposerHeader extends StatelessWidget {
                                       size: 22,
                                       color: foreground,
                                     ),
-                                  ],
-                                  if (isPremium) ...[
-                                    const SizedBox(width: 6),
-                                    const VipBadge(),
                                   ],
                                 ],
                               ),

@@ -13,7 +13,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/history/message_history_store.dart';
 import 'package:mithka/history/message_media_snapshot.dart';
 
@@ -38,12 +37,7 @@ class _RecordingSnapshotter extends MessageMediaSnapshotter {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // The flush is part of the kept-message mirror, which only exists in an
-  // opted-in build; a gated build keeps everything on disk by design.
-  const enabled = allowTelegramTosViolations;
-
   test('clearAllAndFlush removes the mirror file at once', () async {
-    if (!enabled) return;
     final dir = Directory.systemTemp.createTempSync('mirror-flush');
     addTearDown(() => dir.deleteSync(recursive: true));
     File(
@@ -67,7 +61,6 @@ void main() {
   test(
     'the snapshot directory is resolved before anything is deleted',
     () async {
-      if (!enabled) return;
       final dir = Directory.systemTemp.createTempSync('mirror-flush-order');
       addTearDown(() => dir.deleteSync(recursive: true));
       final snapshotter = _RecordingSnapshotter();
@@ -92,7 +85,6 @@ void main() {
   );
 
   test('attachments go when the snapshot directory is known', () async {
-    if (!enabled) return;
     final dir = Directory.systemTemp.createTempSync('mirror-flush-media');
     addTearDown(() => dir.deleteSync(recursive: true));
     final mediaDir = Directory('${dir.path}/message-history-media')

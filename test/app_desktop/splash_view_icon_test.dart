@@ -124,6 +124,21 @@ void main() {
     await pumpSplash(tester, icon: 'default');
     expect(find.byType(BrandMark), findsOneWidget);
     expect(find.byKey(const ValueKey('splash-icon-default')), findsNothing);
+    // The blue mark on the blue brand gradient needs a rim, but it strokes the
+    // glyph itself rather than floating a separate circle around it.
+    expect(find.byKey(const ValueKey('splashMarkRing')), findsNothing);
+    expect(find.byKey(const ValueKey('brandMarkRing')), findsOneWidget);
+  });
+
+  testWidgets('the fork\'s shipped mark keeps the brand screen too', (
+    tester,
+  ) async {
+    await pumpSplash(tester, icon: 'mithkax_default');
+    expect(find.byType(BrandMark), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('splash-icon-mithkax_default')),
+      findsNothing,
+    );
   });
 
   testWidgets('without an icon controller it shows the default screen', (

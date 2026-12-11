@@ -1,3 +1,5 @@
+import 'dart:io';
+
 //
 //  about_view_test.dart
 //
@@ -12,7 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/components/brand_mark.dart';
 import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
+import 'package:mithka/platform/datacenter_latency.dart';
 import 'package:mithka/settings/about_view.dart';
+import 'package:mithka/settings/datacenter_status_view.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:mithka/update/update_checker.dart';
@@ -97,19 +101,18 @@ void main() {
     await pumpAbout(tester, Brightness.light);
 
     final mark = find.byType(BrandMark);
-    final name = find.text('Mithka');
+    final name = find.text('Mithka X');
     final gap = tester.getTopLeft(name).dy - tester.getBottomLeft(mark).dy;
     expect(gap, AppSpacing.md);
-    expect(tester.getSize(mark).height, closeTo(84, 0.01));
+    expect(tester.getSize(mark).height, closeTo(84 / 0.72, 0.01));
   });
 
-  testWidgets('the mark is the bundled penguin', (tester) async {
+  testWidgets('the mark is painted, not bundled as an asset', (tester) async {
+    // The fill comes from the theme brand colour at paint time; a raster would
+    // freeze it at whatever colour the asset was baked with.
     await pumpAbout(tester, Brightness.light);
+    expect(find.byType(Image), findsNothing);
     expect(find.byType(BrandMark), findsOneWidget);
-    final image = tester.widget<Image>(
-      find.descendant(of: find.byType(BrandMark), matching: find.byType(Image)),
-    );
-    expect((image.image as AssetImage).assetName, 'assets/penguin.png');
   });
 
   testWidgets('rows name their destination without printing the address', (
@@ -121,6 +124,37 @@ void main() {
     expect(find.textContaining('t.me/'), findsNothing);
     expect(find.textContaining('github.com/'), findsNothing);
     expect(find.text('GitHub'), findsOneWidget);
+  });
+
+  testWidgets('the community chat row points at the fork group', (
+    tester,
+  ) async {
+    await pumpAbout(tester, Brightness.light);
+    final source = File('lib/settings/about_view.dart').readAsStringSync();
+    expect(source, contains("'https://t.me/mithka'"));
+    expect(
+      source,
+      contains('AppStringKeys.aboutCommunityChat'),
+      reason: 'the row must be localized, not a literal',
+    );
+  });
+
+  testWidgets('the datacenter status row opens the latency page', (
+    tester,
+  ) async {
+    // The shared controller must dial the fake probe, never a real socket.
+    DatacenterStatusController.debugSetTester(
+      DatacenterLatencyTester(probe: (address, port) async => 42),
+    );
+    addTearDown(() => DatacenterStatusController.debugSetTester(null));
+    await pumpAbout(tester, Brightness.light);
+    final row = find.byKey(const ValueKey('about-datacenter-status'));
+    expect(row, findsOneWidget);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byType(DatacenterStatusView), findsOneWidget);
+    expect(find.text('DC1 · Pluto · 迈阿密'), findsOneWidget);
+    expect(find.text('可用 · 42 ms'), findsNWidgets(5));
   });
 
   testWidgets('the button card sits one lane gap under the version line', (

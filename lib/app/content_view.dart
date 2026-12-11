@@ -7,11 +7,9 @@
 
 import 'dart:async';
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../auth/account_store.dart';
 import '../auth/auth_manager.dart';
 import '../auth/login_view.dart';
@@ -21,7 +19,6 @@ import '../chats/search_view.dart';
 import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
 import '../components/brand_mark.dart';
-import '../components/vip_badge.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/adaptive_platform.dart';
 import '../profile/emoji_status_picker.dart';
@@ -383,7 +380,7 @@ class _DesktopPrimaryWindowFrameState extends State<DesktopPrimaryWindowFrame> {
     final identity = widget.accountName?.trim().isNotEmpty == true
         ? widget.accountName!.trim()
         : activeAccount?.name.trim();
-    final label = identity == null || identity.isEmpty ? 'Mithka' : identity;
+    final label = identity == null || identity.isEmpty ? 'Mithka X' : identity;
     final phone = widget.accountPhone?.trim().isNotEmpty == true
         ? widget.accountPhone!.trim()
         : activeAccount?.phone.trim();
@@ -550,10 +547,6 @@ class _DesktopPrimaryWindowFrameState extends State<DesktopPrimaryWindowFrame> {
                                           ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 4),
-                              const VipBadge(
-                                key: ValueKey('desktop-title-bar-vip'),
                               ),
                             ],
                           ],
@@ -747,7 +740,7 @@ class _MacosTitleBarAvatar extends StatelessWidget {
 
   Widget _fallback(BuildContext context) {
     final trimmedName = name.trim();
-    if (trimmedName.isEmpty || trimmedName == 'Mithka') {
+    if (trimmedName.isEmpty || trimmedName == 'Mithka X') {
       return BrandMark(size: size);
     }
     return Container(
@@ -940,7 +933,7 @@ class _DesktopTitleBarProfilePopup extends StatelessWidget {
 /// The screen shown while the session starts.
 ///
 /// The shipped default keeps the brand gradient with the mark, which is what
-/// Mithka opens with. Any other chosen icon is drawn the way the icon picker
+/// Mithka X opens with. Any other chosen icon is drawn the way the icon picker
 /// draws it, centred on the app background over a 24 pt spinner in the
 /// tertiary text colour: a standard icon as a 160 pt tile with 36 pt corners,
 /// a penguin as its 192 pt background-free art. Android 12+ opens the app with
@@ -959,9 +952,11 @@ class SplashView extends StatelessWidget {
     } on ProviderNotFoundException {
       return null;
     }
-    // The shipped default draws the brand screen; only an icon chosen away
-    // from it is drawn as itself.
-    return current == null || current == AppIconVariant.defaultIcon
+    // Upstream's defaultIcon and MithkaX's own shipped mark both draw the
+    // brand screen; only an icon chosen away from them is drawn as itself.
+    return current == null ||
+            current == AppIconVariant.defaultIcon ||
+            current == AppIconVariant.mithkaxDefault
         ? null
         : current;
   }
@@ -972,7 +967,7 @@ class SplashView extends StatelessWidget {
     if (chosen != null) return _chosenIconSplash(context, chosen);
     return DecoratedBox(
       decoration: BoxDecoration(gradient: AppTheme.brandGradient),
-      child: const Center(
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -984,8 +979,8 @@ class SplashView extends StatelessWidget {
             // white ring is what separates them; it is drawn inside the mark's
             // box (the box itself is transparent), hugging the ink.
             BrandMark(size: AppMetric.splashMarkSize),
-            SizedBox(height: AppSpacing.lg + AppSpacing.sm),
-            SizedBox(
+            const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
+            const SizedBox(
               width: AppMetric.splashSpinnerSize,
               height: AppMetric.splashSpinnerSize,
               child: CircularProgressIndicator(

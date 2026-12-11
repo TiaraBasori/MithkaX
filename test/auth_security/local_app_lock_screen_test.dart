@@ -13,7 +13,7 @@ void main() {
     tester,
   ) async {
     await _pumpLock(tester);
-    expect(find.text('Unlock Mithka'), findsOneWidget);
+    expect(find.text('Unlock Mithka X'), findsOneWidget);
     expect(find.text('Enter your 4-digit PIN'), findsOneWidget);
     for (final digit in const [
       '0',
@@ -29,7 +29,7 @@ void main() {
     ]) {
       expect(find.text(digit), findsOneWidget);
     }
-    expect(find.text('Mithka'), findsOneWidget);
+    expect(find.text('Mithka X'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -96,7 +96,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
     expect(find.text('Unlocked'), findsNothing);
-    expect(find.text('Unlock Mithka'), findsNothing);
+    expect(find.text('Unlock Mithka X'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -106,12 +106,12 @@ void main() {
     final harness = await _pumpLock(tester);
     await _enterPin(tester, harness.controller);
     await tester.pumpAndSettle();
-    expect(find.text('Unlock Mithka'), findsNothing);
+    expect(find.text('Unlock Mithka X'), findsNothing);
 
     harness.controller.lock();
     await tester.pump();
 
-    expect(find.text('Unlock Mithka'), findsOneWidget);
+    expect(find.text('Unlock Mithka X'), findsOneWidget);
     final opacity = tester
         .widget<Opacity>(find.byKey(const ValueKey('app-lock-gate-opacity')))
         .opacity;

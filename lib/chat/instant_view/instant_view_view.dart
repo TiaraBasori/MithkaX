@@ -29,7 +29,7 @@ import 'instant_view_loader.dart';
 import 'instant_view_models.dart';
 import 'instant_view_text.dart';
 
-/// Default and allowed article text sizes, matching the reference client's 12–30pt
+/// Default and allowed article text sizes, matching exteraless's 12–30pt
 /// Instant View size slider.
 const double _minInstantViewFontSize = 12;
 const double _maxInstantViewFontSize = 30;

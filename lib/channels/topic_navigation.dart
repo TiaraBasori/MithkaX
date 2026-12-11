@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../app/adaptive_split_layout.dart';
 import '../chat/stickers/custom_emoji.dart';
 import '../components/app_icons.dart';
-import '../components/chat_folder_icons.dart';
 import '../components/full_page_back_swipe.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
@@ -109,6 +108,7 @@ class TopicNavigationLayout extends StatelessWidget {
     required this.child,
     this.onCreateTopic,
     this.onMarkAllRead,
+    this.onMarkRead,
     this.onTopicMenu,
     this.generalAvatarTitle = '',
     this.generalAvatarPhoto,
@@ -129,12 +129,15 @@ class TopicNavigationLayout extends StatelessWidget {
 
   /// Clears every unread topic at once; null while no topic is unread.
   final VoidCallback? onMarkAllRead;
+
+  /// Clears one topic by id when its badge is dragged away.
+  final ValueChanged<int>? onMarkRead;
   final TopicRowMenuRequest? onTopicMenu;
   final String generalAvatarTitle;
   final TdFileRef? generalAvatarPhoto;
 
   /// Where the horizontal topic tab bar sits: above the topic content, or
-  /// between it and [bottomBar] (the composer), the way the reference client's per-chat
+  /// between it and [bottomBar] (the composer), the way exteraless's per-chat
   /// tabs position works. The vertical rail ignores it.
   final TopicTabsPlacement placement;
 
@@ -162,6 +165,7 @@ class TopicNavigationLayout extends StatelessWidget {
       onSelected: onSelected,
       onCreateTopic: vertical ? onCreateTopic : null,
       onMarkAllRead: onMarkAllRead,
+      onMarkRead: onMarkRead,
       onTopicMenu: onTopicMenu,
       generalAvatarTitle: generalAvatarTitle,
       generalAvatarPhoto: generalAvatarPhoto,
@@ -169,7 +173,17 @@ class TopicNavigationLayout extends StatelessWidget {
       onTogglePlacement: vertical ? null : onTogglePlacement,
     );
     if (!vertical) {
-      final tabs = SizedBox(height: 44, child: navigation);
+      // The bar's height is a layout contract, not a suggestion: the
+      // transcript (and the composer at the bottom placement) is sized against
+      // this 44dp row, so a taller child would push it. The strip itself asks
+      // AppMetric for the same 44/scale-aware extent; the SizedBox pins the
+      // slot so nothing a tab draws can grow it.
+      final barHeight = AppMetric.rowExtentFor(
+        context,
+        base: 44,
+        lines: const [AppTextSize.callout],
+      );
+      final tabs = SizedBox(height: barHeight, child: navigation);
       return Column(
         children: [
           if (placement == TopicTabsPlacement.top) tabs,
@@ -211,6 +225,7 @@ class _TopicNavigation extends StatelessWidget {
     required this.onSelected,
     this.onCreateTopic,
     this.onMarkAllRead,
+    this.onMarkRead,
     this.onTopicMenu,
     this.generalAvatarTitle = '',
     this.generalAvatarPhoto,
@@ -227,6 +242,7 @@ class _TopicNavigation extends StatelessWidget {
   final ValueChanged<int?> onSelected;
   final VoidCallback? onCreateTopic;
   final VoidCallback? onMarkAllRead;
+  final ValueChanged<int>? onMarkRead;
   final TopicRowMenuRequest? onTopicMenu;
   final String generalAvatarTitle;
   final TdFileRef? generalAvatarPhoto;
@@ -291,6 +307,9 @@ class _TopicNavigation extends StatelessWidget {
             : (details) => onTopicMenu!(topic, details.globalPosition),
         generalAvatarTitle: generalAvatarTitle,
         generalAvatarPhoto: generalAvatarPhoto,
+        onClearUnread: topic == null || onMarkRead == null
+            ? null
+            : () => onMarkRead!(topic.id),
       );
     },
   );
@@ -366,6 +385,9 @@ class _TopicNavigation extends StatelessWidget {
                       key: ValueKey('topic-navigation-unread-${topic.id}'),
                       count: topic.unreadCount,
                       muted: topic.isMuted,
+                      onClear: onMarkRead == null
+                          ? null
+                          : () => onMarkRead!(topic.id),
                     ),
                   ],
                 ],
@@ -514,6 +536,7 @@ class TopicTabStrip extends StatefulWidget {
     this.reordering = false,
     this.onReorder,
     this.onReorderDone,
+    this.onMarkRead,
   });
 
   /// The chat whose topics these are; keys the scroll-offset memory.
@@ -532,6 +555,9 @@ class TopicTabStrip extends StatefulWidget {
   /// derives per-topic labels itself (capped at 99+).
   final String? Function(int count)? badgeOverflowLabel;
 
+  /// Clears one topic when its badge is dragged away.
+  final ValueChanged<int>? onMarkRead;
+
   /// Shows the trailing shimmer tab while a topic page is still in flight.
   final bool isLoading;
 
@@ -544,10 +570,10 @@ class TopicTabStrip extends StatefulWidget {
   final TopicTabsPlacement placement;
 
   /// Moves the strip between the top of the conversation and the composer,
-  /// the way the reference client's tabs toggle does. Null hides the control.
+  /// the way exteraless's tabs toggle does. Null hides the control.
   final VoidCallback? onTogglePlacement;
 
-  /// Pinned-tab reorder mode (the reference client's FilterReorder): only the pinned
+  /// Pinned-tab reorder mode (exteraless's FilterReorder): only the pinned
   /// topics are draggable, and the ordering is persisted server-side by the
   /// host's [onReorder].
   final bool reordering;
@@ -603,6 +629,12 @@ class _TopicTabStripState extends State<TopicTabStrip> {
     return ExcludeFromBackSwipe(
       child: Container(
         width: double.infinity,
+        // Height is a contract, not a hint: this bar is a sibling of the
+        // transcript and the composer, so a badge that needs more room than a
+        // plain label must be clipped inside it, never push them. Without
+        // tight constraints a tall child (the 32pt badge touch box under a
+        // large text scale) grows the bar and the transcript jumps.
+        constraints: BoxConstraints.tightFor(height: tabHeight),
         height: tabHeight,
         decoration: BoxDecoration(
           // Same bar as the chat header so the strip reads as part of the
@@ -612,7 +644,7 @@ class _TopicTabStripState extends State<TopicTabStrip> {
         ),
         child: Row(
           children: [
-            // The reference client puts the position control inside the tab bar; tabs
+            // exteraless puts the position control inside the tab bar; tabs
             // stay on top until the reader moves them above the composer.
             if (!reordering && widget.onTogglePlacement != null)
               _TopicTabsPlacementToggle(
@@ -660,6 +692,9 @@ class _TopicTabStripState extends State<TopicTabStrip> {
                               ? null
                               : (anchor) =>
                                     widget.onLongPress?.call(topic, anchor),
+                          onClearUnread: topic == null
+                              ? null
+                              : () => widget.onMarkRead?.call(topic.id),
                         );
                       },
                     ),
@@ -672,7 +707,7 @@ class _TopicTabStripState extends State<TopicTabStrip> {
     );
   }
 
-  /// Reorder mode (the reference client's FilterReorder): only pinned topics move, and
+  /// Reorder mode (exteraless's FilterReorder): only pinned topics move, and
   /// the order is the pin order the server stores. Long-press-to-drag keeps
   /// the bar scrollable while a long strip is being rearranged.
   Widget _reorderList(List<TopicNavigationItem> pinned) {
@@ -714,7 +749,7 @@ class _TopicTabStripState extends State<TopicTabStrip> {
   }
 }
 
-/// The reference client's side tabs — the `VerticalTabView` column inside
+/// exteraless's side tabs — the `VerticalTabView` column inside
 /// `TopicsTabsView`: a 64dp strip docked at the conversation's left edge with
 /// the topic glyph over up to three lines of its name, the unread pill on the
 /// glyph's top-right corner and a brand bar on the selected row's left edge.
@@ -727,6 +762,7 @@ class TopicTabsSideBar extends StatefulWidget {
     required this.topics,
     required this.selectedTopicId,
     required this.onSelected,
+    this.onMarkRead,
     this.showUnreadBadges = true,
     this.badgeOverflowLabel,
     this.isLoading = false,
@@ -737,7 +773,7 @@ class TopicTabsSideBar extends StatefulWidget {
     this.onReorderDone,
   });
 
-  /// The reference client's `SIDE_TABS_WIDTH`.
+  /// exteraless's `SIDE_TABS_WIDTH`.
   static const double barWidth = 64;
 
   /// The chat whose topics these are; keys the scroll-offset memory.
@@ -748,6 +784,7 @@ class TopicTabsSideBar extends StatefulWidget {
   /// The open transcript's topic id; null = the "All" pseudo-topic.
   final int? selectedTopicId;
   final ValueChanged<int?> onSelected;
+  final ValueChanged<int>? onMarkRead;
 
   /// Folder-tab badge parity: honours the chat-list unread-badge setting.
   final bool showUnreadBadges;
@@ -831,6 +868,9 @@ class _TopicTabsSideBarState extends State<TopicTabsSideBar> {
                         showUnreadBadge: widget.showUnreadBadges,
                         badgeOverflowLabel: widget.badgeOverflowLabel,
                         onTap: () => widget.onSelected(topic?.id),
+                        onClearUnread: topic == null
+                            ? null
+                            : () => widget.onMarkRead?.call(topic.id),
                         onLongPress: topic == null
                             ? null
                             : (anchor) =>
@@ -872,6 +912,7 @@ class _TopicTabsSideBarState extends State<TopicTabsSideBar> {
             showUnreadBadge: widget.showUnreadBadges,
             badgeOverflowLabel: widget.badgeOverflowLabel,
             onTap: () => widget.onSelected(topic.id),
+            onClearUnread: () => widget.onMarkRead?.call(topic.id),
           ),
         );
       },
@@ -891,14 +932,22 @@ class _SideTopicTab extends StatelessWidget {
     this.onLongPress,
     this.showUnreadBadge = true,
     this.badgeOverflowLabel,
+    this.onClearUnread,
   });
 
   final TopicNavigationItem? topic;
+  final VoidCallback? onClearUnread;
   final bool selected;
   final VoidCallback onTap;
   final ValueChanged<Rect>? onLongPress;
   final bool showUnreadBadge;
   final String? Function(int count)? badgeOverflowLabel;
+
+  String _badgeLabel(int count) {
+    final custom = badgeOverflowLabel?.call(count);
+    if (custom != null) return custom;
+    return count > 99 ? '99+' : '$count';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -955,6 +1004,18 @@ class _SideTopicTab extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // The glyph slot is fixed: the unread pill's touch box is
+                  // 32dp and sits above the glyph, so Clip.none let it push
+                  // the row (and therefore the whole rail) taller than its
+                  // siblings whenever a topic was unread.
+                  //
+                  // Nothing may CLIP that slot. The pill's visual sits in the
+                  // top-right of its own 32dp hit box, and the rail is only
+                  // 64dp wide, so a `Clip.antiAlias` here cut the badge's top
+                  // and right edge off — the reported "the side rail's unread
+                  // badge is cut off". The pill paints itself outside its box
+                  // by design (`Clip.none` inside `UnreadBadge`), so the slot
+                  // has to let it through too.
                   SizedBox(
                     width: double.infinity,
                     height: 34,
@@ -973,11 +1034,14 @@ class _SideTopicTab extends StatelessWidget {
                         if (showUnreadBadge && !isAll && unread > 0)
                           Positioned(
                             top: -2,
-                            right: AppSpacing.xs,
-                            child: FolderUnreadBadge(
+                            right: 0,
+                            child: UnreadBadge(
                               key: ValueKey('topic-tab-unread-${topic!.id}'),
+                              count: unread,
+                              muted: topic!.isMuted,
                               label: _badgeLabel(unread),
-                              accent: !topic!.isMuted,
+                              hitSize: 32,
+                              onClear: onClearUnread,
                             ),
                           ),
                       ],
@@ -1004,16 +1068,10 @@ class _SideTopicTab extends StatelessWidget {
       ),
     );
   }
-
-  String _badgeLabel(int count) {
-    final custom = badgeOverflowLabel?.call(count);
-    if (custom != null) return custom;
-    return count > 99 ? '99+' : '$count';
-  }
 }
 
 /// The move control's label for what the NEXT tap does, mirroring
-/// The reference client's top → side → bottom → top cycle.
+/// exteraless's top → side → bottom → top cycle.
 String topicTabsMoveLabelKey(TopicTabsPlacement placement) =>
     switch (nextTopicTabsPlacement(placement)) {
       TopicTabsPlacement.top => AppStringKeys.topicTabsMoveToTop,
@@ -1071,7 +1129,7 @@ class _TopicTabsPlacementToggle extends StatelessWidget {
   }
 }
 
-/// Closes reorder mode, the check the reference client hangs at the bar's trailing edge.
+/// Closes reorder mode, the check exteraless hangs at the bar's trailing edge.
 /// [compact] keeps it inside the 64dp side bar: glyph only, no label.
 class _TopicTabsReorderDoneButton extends StatelessWidget {
   const _TopicTabsReorderDoneButton({
@@ -1127,16 +1185,24 @@ class _TopicTab extends StatelessWidget {
     this.onLongPress,
     this.showUnreadBadge = true,
     this.badgeOverflowLabel,
+    this.onClearUnread,
   });
 
   final TopicNavigationItem? topic;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onClearUnread;
 
   /// Reports the tab's global rect so the host can hang its menu there.
   final ValueChanged<Rect>? onLongPress;
   final bool showUnreadBadge;
   final String? Function(int count)? badgeOverflowLabel;
+
+  String _badgeLabel(int count) {
+    final custom = badgeOverflowLabel?.call(count);
+    if (custom != null) return custom;
+    return count > 99 ? '99+' : '$count';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1164,8 +1230,15 @@ class _TopicTab extends StatelessWidget {
               if (box == null || !box.hasSize) return;
               longPress(box.localToGlobal(Offset.zero) & box.size);
             },
+      // The strip owns the height (44 * text scale); a tab fills it and ends
+      // its content at its trailing edge. Hard-coding 44 here desynced the two
+      // and let the icon+clock run past the bar at a large text scale.
       child: SizedBox(
-        height: 44,
+        height: AppMetric.rowExtentFor(
+          context,
+          base: 44,
+          lines: const [AppTextSize.callout],
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -1196,10 +1269,21 @@ class _TopicTab extends StatelessWidget {
                 ),
                 if (showUnreadBadge && !isAll && unread > 0) ...[
                   const SizedBox(width: 5),
-                  FolderUnreadBadge(
-                    key: ValueKey('topic-tab-unread-${topic!.id}'),
-                    label: _badgeLabel(unread),
-                    accent: !topic!.isMuted,
+                  // Pinned to the label-line height: the pill's touch box is
+                  // 32dp, and left unbounded it raised the tab's Row above the
+                  // bar's own height whenever a topic was unread.
+                  SizedBox(
+                    height: 17,
+                    child: Center(
+                      child: UnreadBadge(
+                        key: ValueKey('topic-tab-unread-${topic!.id}'),
+                        count: unread,
+                        muted: topic!.isMuted,
+                        label: _badgeLabel(unread),
+                        hitSize: 32,
+                        onClear: onClearUnread,
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -1217,11 +1301,5 @@ class _TopicTab extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _badgeLabel(int count) {
-    final custom = badgeOverflowLabel?.call(count);
-    if (custom != null) return custom;
-    return count > 99 ? '99+' : '$count';
   }
 }

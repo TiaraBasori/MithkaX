@@ -1,7 +1,7 @@
 //
 //  search_history_store.dart
 //
-//  The chats a search was used to open, newest first — the reference client keeps the
+//  The chats a search was used to open, newest first — exteraless keeps the
 //  same list in its `search_recent` table and shows it as the "Recent" section
 //  above an empty search field.
 //
@@ -28,7 +28,7 @@ class SearchHistoryStore extends ChangeNotifier {
   /// both record into it.
   static final SearchHistoryStore shared = SearchHistoryStore();
 
-  /// How many searches the list keeps. The reference client stores every row forever;
+  /// How many searches the list keeps. exteraless stores every row forever;
   /// the visible list is what matters, and 20 keeps the preference small.
   static const int maxEntries = 20;
 
@@ -78,7 +78,7 @@ class SearchHistoryStore extends ChangeNotifier {
   /// Drops the given chats from [userId]'s history.
   ///
   /// The search page clears only the entries it is showing when the query
-  /// narrows the list, the way the reference client's filtered "Clear" does.
+  /// narrows the list, the way exteraless's filtered "Clear" does.
   Future<void> removeAll(int? userId, Iterable<int> chatIds) =>
       _serial(() async {
         if (userId == null) return;

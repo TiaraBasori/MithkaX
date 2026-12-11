@@ -1076,6 +1076,12 @@ class ChatMessage {
   /// update the reader never saw arrive.
   int contentFlashAtMillis = 0;
 
+  /// Bumped when an edit replaced this message's keyboard. A waiting callback
+  /// button watches it (with [contentFlashToken]) to learn that the bot's new
+  /// content has actually landed, instead of dropping its indicator the moment
+  /// the answer came back — the edit usually arrives after the answer.
+  int keyboardRevision = 0;
+
   bool isSending;
   bool isSendAcknowledged;
 
@@ -1733,10 +1739,10 @@ class MessageSummaryCard {
 
 /// A peer's presence as the avatar corner dot draws it.
 ///
-/// The reference client derives four colours from the user's status
+/// exteraless derives four colours from the user's status
 /// (`AndroidUtil.getOnlineColor`): online, and offline for under 15 / 30 / 60
 /// minutes. TDLib's coarser `userStatusRecently` / `LastWeek` / `LastMonth`
-/// carry no minute, so they draw nothing — the same way the reference client draws
+/// carry no minute, so they draw nothing — the same way exteraless draws
 /// nothing for a status without an expiry.
 enum AvatarPresence {
   none,

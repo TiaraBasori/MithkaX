@@ -461,9 +461,9 @@ extension _ChatViewTranslationSummary on _ChatViewState {
     try {
       // A message that failed is not retried while it stays in the window,
       // but leaving the window forgets the failure — scrolling back asks the
-      // provider again, like the reference client's next checkTranslation.
+      // provider again, like exteraless's next checkTranslation.
       _forgetFailedTranslationsOutsideViewport();
-      // The reference client translates only the messages around the viewport: the
+      // exteraless translates only the messages around the viewport: the
       // visible range extended by seven ids on each side. Scrolling publishes
       // the new viewport and the next page is translated when it is about to
       // be read; the loaded history is never walked in the background.

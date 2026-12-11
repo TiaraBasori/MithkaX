@@ -1,7 +1,7 @@
 //
 //  instant_view_web.dart
 //
-//  The reference client turns a page Telegram has no Instant View template for into an
+//  exteraless turns a page Telegram has no Instant View template for into an
 //  article locally: `WebInstantView` loads the page in a WebView, runs
 //  Telegram's `instant.js` (Readability + DOMPurify) and rebuilds the result
 //  as page blocks. This file does the second half — it maps that JSON to the

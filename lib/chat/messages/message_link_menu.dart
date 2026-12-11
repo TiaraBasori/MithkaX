@@ -2,7 +2,7 @@
 //  message_link_menu.dart
 //
 //  The menu a long press on a link inside a message opens, instead of the
-//  message action menu. Port of the reference client's `ChatActivity.didLongPressLink`:
+//  message action menu. Port of exteraless's `ChatActivity.didLongPressLink`:
 //  `ChatMessageCell.onLongPress` checks the pressed span first and, when it is
 //  a link, shows a small anchored column (打开 / 复制 / 二维码) scrimmed over the
 //  chat rather than the message's own menu.
@@ -48,7 +48,7 @@ class MessageLinkHit {
   final String? qrValue;
 }
 
-/// Opens the reference client's link menu for [hit]. Resolves with the picked option, or
+/// Opens exteraless's link menu for [hit]. Resolves with the picked option, or
 /// null when the reader dismissed it.
 Future<MessageLinkMenuAction?> showMessageLinkMenu(
   BuildContext context,
@@ -58,7 +58,7 @@ Future<MessageLinkMenuAction?> showMessageLinkMenu(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    // The reference client dims the chat behind a ScrimOptions popup; the message stays
+    // exteraless dims the chat behind a ScrimOptions popup; the message stays
     // readable, the link column owns the touch.
     barrierColor: Colors.black.withValues(alpha: 0.18),
     transitionDuration: const Duration(milliseconds: 140),
@@ -80,7 +80,7 @@ Future<MessageLinkMenuAction?> showMessageLinkMenu(
   );
 }
 
-/// A QR code for a link, the way the reference client's 分享二维码 option renders one.
+/// A QR code for a link, the way exteraless's 分享二维码 option renders one.
 Future<void> showMessageLinkQr(BuildContext context, String value) {
   return showDialog<void>(
     context: context,

@@ -801,7 +801,6 @@ class _AppLockSettingsViewState extends State<AppLockSettingsView> {
                 ),
               ],
             ),
-            const SettingsNote(text: AppStringKeys.appLockAutoLockDescription),
             const SizedBox(height: AppSpacing.xl),
             SettingsCard.rows(
               rows: [
@@ -1007,7 +1006,7 @@ class _CredentialChallengeState extends State<_CredentialChallenge>
   );
 
   /// A wrong credential shakes the identity cluster above the keypad, the way
-  /// The reference client springs its passcode title. Finite, so widget tests settle.
+  /// exteraless springs its passcode title. Finite, so widget tests settle.
   late final AnimationController _shake;
   String _pin = '';
   bool _busy = false;
@@ -1648,9 +1647,9 @@ class _LockFooter extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const BrandMark(size: 15),
+        BrandMark(size: 15 / 0.72),
         const SizedBox(width: 7),
-        Text('Mithka', style: AppTextStyle.caption(palette.footer)),
+        Text('Mithka X', style: AppTextStyle.caption(palette.footer)),
       ],
     );
   }

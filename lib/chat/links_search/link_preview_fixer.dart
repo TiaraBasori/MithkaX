@@ -29,7 +29,7 @@ class ComposerLinkPreviewChoice {
 }
 
 /// Preview mirrors plus the URL scanning needed to pick one. On by default,
-/// like the reference client's `FixLinkPreview`; the switch in Chat behaviour turns it
+/// like exteraless's `FixLinkPreview`; the switch in Chat behaviour turns it
 /// off.
 class LinkPreviewFixer extends ChangeNotifier {
   LinkPreviewFixer._();
@@ -41,7 +41,7 @@ class LinkPreviewFixer extends ChangeNotifier {
   static const preferenceKey = 'fixLinkPreviews';
 
   /// Hosts Telegram cannot preview, mapped to the mirror serving the same page
-  /// with metadata. The set and its mirrors follow the reference client's page-preview
+  /// with metadata. The set and its mirrors follow exteraless's page-preview
   /// rules — the `#pagepreview` payload its built-in fallback mirrors:
   ///
   ///   x.com → fixupx.com, twitter.com → fxtwitter.com,
@@ -105,7 +105,7 @@ class LinkPreviewFixer extends ChangeNotifier {
 
   void initialize(SharedPreferences preferences) {
     _preferences = preferences;
-    // The reference client ships the fix enabled (NaConfig default true), so a fresh
+    // exteraless ships the fix enabled (NaConfig default true), so a fresh
     // install and an install that never touched the switch both get it.
     final value = preferences.getBool(preferenceKey) ?? true;
     if (value == _enabled) return;

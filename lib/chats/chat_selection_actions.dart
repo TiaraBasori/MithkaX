@@ -1,7 +1,7 @@
 //
 //  chat_selection_actions.dart
 //
-//  The commands behind the chat list's edit-mode bar. The reference client runs ONE
+//  The commands behind the chat list's edit-mode bar. exteraless runs ONE
 //  action mode for every dialog list, so the main list and the archive page
 //  share these implementations instead of each growing its own variant.
 //
@@ -30,7 +30,7 @@ bool chatSelectionCanBlock(ChatSummary chat) {
   };
 }
 
-/// The reference client hides its block item unless every selected dialog is blockable.
+/// exteraless hides its block item unless every selected dialog is blockable.
 bool chatSelectionAllBlockable(List<ChatSummary> chats) =>
     chats.isNotEmpty && chats.every(chatSelectionCanBlock);
 
@@ -74,7 +74,7 @@ Future<bool> blockChatSelection(
 }
 
 /// Clears the selected chats' history for this account. The chats stay in the
-/// list — this is the reference client's "Clear history", not a delete.
+/// list — this is exteraless's "Clear history", not a delete.
 Future<bool> clearChatSelectionHistory(
   BuildContext context,
   ChatListViewModel model,
@@ -119,7 +119,7 @@ Future<bool> deleteChatSelection(
   return true;
 }
 
-/// The reference client's "Add to folder": pick one of the account's folders and add
+/// Exteraless's "Add to folder": pick one of the account's folders and add
 /// every selected chat to its included rules.
 Future<void> addChatSelectionToFolder(
   BuildContext context,
@@ -196,7 +196,7 @@ Future<void> removeChatSelectionFromFolder(
   }
 }
 
-/// The reference client's "Mark as read / Mark as unread" pair: one command whose
+/// exteraless's "Mark as read / Mark as unread" pair: one command whose
 /// direction follows the selection — any unread chat makes it a read command,
 /// an all-read selection flips it to unread.
 void toggleChatSelectionRead(ChatListViewModel model, List<ChatSummary> chats) {

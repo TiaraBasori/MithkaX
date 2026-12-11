@@ -137,7 +137,7 @@ extension _MessageBubbleMediaCards on _MessageBubbleState {
   static const _gifSizeBaseline = 0.6;
 
   /// A GIF's box: the same 320pt media budget as a photo, scaled by the one
-  /// sticker/GIF size preference the reference client exposes. The lane caps the width so
+  /// sticker/GIF size preference exteraless exposes. The lane caps the width so
   /// a larger setting grows tall GIFs instead of overflowing the bubble.
   Size _gifDisplaySize() {
     final lane = _mediaMaxWidth() * _gifSizeBaseline;
@@ -316,7 +316,7 @@ extension _MessageBubbleMediaCards on _MessageBubbleState {
 
   Size _stickerSize() {
     // 120pt at the stock setting; the sticker/GIF size preference scales it
-    // (the reference client's stickerSize 4..20, default 14).
+    // (exteraless's stickerSize 4..20, default 14).
     final maxSide = 120.0 * _theme.stickerMediaScale;
     final w = message.imageWidth, h = message.imageHeight;
     if (w == null || h == null || w <= 0 || h <= 0) {

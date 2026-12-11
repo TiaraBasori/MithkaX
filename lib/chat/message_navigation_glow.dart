@@ -16,7 +16,7 @@ class MessageNavigationGlow extends StatefulWidget {
     this.duration = const Duration(milliseconds: 800),
   });
 
-  /// Theme colour of the light (the app's brand/accent).
+  /// Theme colour of the light (the fork's brand/accent).
   final Color color;
   final Duration duration;
 

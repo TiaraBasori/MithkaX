@@ -699,11 +699,11 @@ class ChatListTopOverscrollPin extends StatelessWidget {
   }
 }
 
-/// Mithka's arrival transition for the pulled-out archive row.
+/// MithkaX's arrival transition for the pulled-out archive row.
 ///
 /// The reference client grows the row out of an archive-coloured bloom and
 /// bounces the assistant avatar (`PullForegroundDrawable.startOutAnimation`:
-/// 250ms `EASE_OUT_QUINT`, then a 7% avatar bounce). Mithka keeps the bloom
+/// 250ms `EASE_OUT_QUINT`, then a 7% avatar bounce). MithkaX keeps the bloom
 /// but turns it into light around the avatar: the archive's amber tight, the
 /// app's own brand colour spilling wider on a dark canvas. The content fades
 /// in and drops into place from under the folder strip, and the halo is gone
@@ -1096,12 +1096,12 @@ const double chatListFolderDragActivation = kTouchSlop;
 /// has to reach three quarters of the vertical one, so a diagonal (45°, or a
 /// thumb drifting up to ~53°) still switches folders instead of scrolling.
 ///
-/// The reference client compares `|dx| > dy` at the touch slop, which a diagonal release
+/// exteraless compares `|dx| > dy` at the touch slop, which a diagonal release
 /// passes only by chance; a phone thumb almost always drifts, and the pager is
 /// the gesture users mean when they swipe sideways at all.
 const double chatListFolderDiagonalBias = 0.75;
 
-/// The reference client's flick gate for the folder pager.
+/// exteraless's flick gate for the folder pager.
 ///
 /// `DialogsActivity.onTouchEvent` treats a release as a folder switch when
 /// `|velX| >= AppUtils.getSwipeVelocity()` (850 in portrait, 1250 in
@@ -1117,7 +1117,7 @@ double chatListFolderFlickVelocity({
 /// Whether a live contact is a fast horizontal flick at the folder pager.
 ///
 /// [minimumTravel] keeps a stationary press whose VelocityTracker happens to
-/// report a spike from starting the pager; the reference client gets the same protection
+/// report a spike from starting the pager; exteraless gets the same protection
 /// from requiring the pointer to have moved at all.
 bool chatListFolderFlick({
   required Offset travel,
@@ -1267,7 +1267,7 @@ class ChatListSwipeSession {
   /// Whether the live contact is a fast horizontal flick, which starts the
   /// folder pager before it has travelled the activation distance.
   ///
-  /// The reference client acts on the flick at release; a Flutter row's tap recognizer
+  /// exteraless acts on the flick at release; a Flutter row's tap recognizer
   /// has already fired by then, so the pager has to claim the contact while
   /// the finger is still down. The release then commits through
   /// [chatListFolderDragShouldCommit], exactly like a travelled drag.

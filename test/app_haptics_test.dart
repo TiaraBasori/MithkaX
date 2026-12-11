@@ -176,7 +176,7 @@ void main() {
 
   test('the Android shell fires the reference constants, not a waveform', () {
     final source = File(
-      'android/app/src/main/kotlin/ad/neko/mithka/HapticsPlugin.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/HapticsPlugin.kt',
     ).readAsStringSync();
     // The reference client fires exactly two constants for its interface, and
     // its intensity is whatever the platform assigns those constants. A raw
@@ -210,7 +210,7 @@ void main() {
     ).readAsStringSync();
     expect(manifest, contains('android.permission.VIBRATE'));
     final activity = File(
-      'android/app/src/main/kotlin/ad/neko/mithka/MainActivity.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
     ).readAsStringSync();
     expect(activity, contains('haptics = HapticsPlugin(this'));
   });

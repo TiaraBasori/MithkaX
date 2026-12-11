@@ -1,11 +1,11 @@
 //
 //  chat_selection_header.dart
 //
-//  The chat list's edit-mode command bar (the reference client's dialog action mode):
+//  The chat list's edit-mode command bar (exteraless's dialog action mode):
 //  a close button, the selected-chat count, the direct icon commands and an
 //  overflow column for the less frequent ones.
 //
-//  One widget serves the main list and the archive page. The reference client runs the
+//  One widget serves the main list and the archive page. exteraless runs the
 //  same action mode for both (its archive is just a folder), so the two bars
 //  must be the same height, draw the same 24px glyphs and open the same
 //  anchored overflow popup — otherwise entering edit mode in the archive
@@ -49,7 +49,7 @@ class ChatSelectionCommand {
 /// The bar occupies the normal header's slot with the same chrome padding and
 /// a content row exactly one chat-header hit target tall, so entering edit
 /// mode never shifts the list beneath it. The overflow column opens the same
-/// anchored popup the "+" and folder menus use (the reference client's ic_ab_other is
+/// anchored popup the "+" and folder menus use (exteraless's ic_ab_other is
 /// an ActionBarPopupWindowLayout, not a dialog) through a portal, which lets
 /// the scrim cover the whole screen from any host.
 class ChatSelectionHeader extends StatefulWidget {

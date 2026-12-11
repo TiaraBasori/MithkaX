@@ -9,11 +9,15 @@
 //    binder calls on the loading page's UI thread, right after 60 component
 //    writes and their PACKAGE_CHANGED broadcast storm);
 //  - re-selecting the shipped default routes through the manifest-disabled
-//    clone of the primordial alias, so only the first explicit choice ever
-//    transitions the manifest-enabled alias ENABLED -> DISABLED (the one
-//    transition Android answers by closing the task);
+//    clone of the primordial alias (MithkaXDefaultAlt, like LetterMNeutralAlt
+//    before it), so only the first explicit choice ever transitions the
+//    manifest-enabled alias ENABLED -> DISABLED (the one transition Android
+//    answers by closing the task);
 //  - non-target aliases return to STATE_DEFAULT, not DISABLED — off the kill
-//    path for manifest-disabled aliases.
+//    path for manifest-disabled aliases;
+//  - the controller's firstChangePending follows real choice state, so the
+//    one-time "app will close once" note appears exactly before the first
+//    switch and never again.
 //
 
 import 'dart:io';
@@ -25,6 +29,90 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('controller firstChangePending', () {
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('mithka/app_icon'), (
+            call,
+          ) async {
+            return switch (call.method) {
+              'isSupported' => true,
+              'currentIcon' => 'mithkax_default',
+              'setIcon' => null,
+              _ => throw MissingPluginException(),
+            };
+          });
+    });
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('mithka/app_icon'),
+            null,
+          );
+    });
+
+    test('pending on a fresh install, cleared by the first switch', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final controller = AppIconController(prefs);
+      addTearDown(controller.dispose);
+      await controller.initialize();
+
+      expect(
+        controller.firstChangePending,
+        isTrue,
+        reason: 'no explicit choice yet: the note must show',
+      );
+
+      expect(await controller.setVariant(AppIconVariant.blue), isTrue);
+      expect(
+        controller.firstChangePending,
+        isFalse,
+        reason: 'the one-time close is behind us now',
+      );
+    });
+
+    test(
+      'a saved explicit choice is already behind the one-time close',
+      () async {
+        SharedPreferences.setMockInitialValues({'selected_app_icon': 'blue'});
+        final prefs = await SharedPreferences.getInstance();
+        final controller = AppIconController(prefs);
+        addTearDown(controller.dispose);
+        await controller.initialize();
+
+        expect(controller.firstChangePending, isFalse);
+      },
+    );
+
+    test('a foreign native current (imported state) also counts', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('mithka/app_icon'), (
+            call,
+          ) async {
+            return switch (call.method) {
+              'isSupported' => true,
+              'currentIcon' => 'blue',
+              'setIcon' => null,
+              _ => throw MissingPluginException(),
+            };
+          });
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final controller = AppIconController(prefs);
+      addTearDown(controller.dispose);
+      await controller.initialize();
+
+      expect(
+        controller.firstChangePending,
+        isFalse,
+        reason:
+            'native current differs from the shipped default, so the '
+            'manifest-enabled alias was already disabled once',
+      );
+    });
+  });
 
   group('post-switch behaviour on Android', () {
     // The app no longer exits after a switch: native defers the alias change
@@ -40,7 +128,7 @@ void main() {
             calls.add(call.method);
             return switch (call.method) {
               'isSupported' => true,
-              'currentIcon' => 'mithka_default',
+              'currentIcon' => 'mithkax_default',
               'setIcon' => null,
               _ => throw MissingPluginException(),
             };
@@ -75,7 +163,7 @@ void main() {
             calls.add(call.method);
             return switch (call.method) {
               'isSupported' => true,
-              'currentIcon' => 'mithka_default',
+              'currentIcon' => 'mithkax_default',
               'setIcon' => throw PlatformException(code: 'app_icon_failed'),
               _ => throw MissingPluginException(),
             };
@@ -109,7 +197,7 @@ void main() {
             calls.add(call.method);
             return switch (call.method) {
               'isSupported' => true,
-              'currentIcon' => 'mithka_default',
+              'currentIcon' => 'mithkax_default',
               'setIcon' => null,
               _ => throw MissingPluginException(),
             };
@@ -134,7 +222,7 @@ void main() {
 
   group('native icon bridge (source scan)', () {
     final kt = File(
-      'android/app/src/main/kotlin/ad/neko/mithka/MainActivity.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
     ).readAsStringSync();
     final manifest = File(
       'android/app/src/main/AndroidManifest.xml',
@@ -167,7 +255,7 @@ void main() {
     test('an icon switch is deferred while its task uses another alias', () {
       // Android finishes every task based on an alias that gets disabled, so
       // the switch waits until the user leaves the app instead of closing it
-      // in their face (upstream a5facdfd8). Mithka's primordial default alias
+      // in their face (upstream a5facdfd8). MithkaX's primordial default alias
       // lives outside launcherAliases() and must count as a base alias too.
       expect(
         kt.contains('private const val PENDING_LAUNCHER_ICON = "pending"'),
@@ -243,42 +331,38 @@ void main() {
       );
     });
 
-    test('the shipped default alias is the manifest-enabled primordial one', () {
-      // The default icon is the alias the manifest ships enabled; re-selecting
-      // it is a STATE_DEFAULT transition on that same component, so no clone
-      // is needed and the launcher never sees two entries.
+    test('re-selecting the shipped default uses the Alt clone', () {
       expect(
-        kt.contains('"default" to "\$packageName.MainActivityDefault"'),
+        kt.contains(
+          '"mithkax_default" to "\$packageName.MainActivityMithkaXDefaultAlt"',
+        ),
         isTrue,
-        reason: 'the default key must resolve to its own activity alias',
+        reason:
+            'the Mithka X default must route through its manifest-disabled '
+            'clone, never the manifest-enabled primordial alias',
       );
       expect(
         kt.contains(
-          'ComponentName(packageName, "\$packageName.MainActivityDefault")',
+          '"letter_m_neutral" to "\$packageName.MainActivityLetterMNeutralAlt"',
         ),
         isTrue,
-        reason: 'the primordial alias is the shipped default',
-      );
-      final defaultAlias = manifest.substring(
-        manifest.indexOf('.MainActivityDefault"'),
-      );
-      expect(
-        defaultAlias.substring(0, 400).contains('android:enabled="true"'),
-        isTrue,
-        reason: 'exactly one alias ships enabled, and it is the default',
-      );
-      // Every alternative ships disabled, or the drawer shows two icons.
-      expect(
-        manifest.contains('android:name=".MainActivityLetterMNeutral"'),
-        isTrue,
-      );
-      final neutralAlias = manifest.substring(
-        manifest.indexOf('.MainActivityLetterMNeutral"'),
+        reason:
+            'switching back to the neutral default must go through the '
+            'manifest-disabled clone, or leaving it again force-closes the app',
       );
       expect(
-        neutralAlias.substring(0, 400).contains('android:enabled="false"'),
+        manifest.contains('android:name=".MainActivityLetterMNeutralAlt"'),
         isTrue,
-        reason: 'alternatives must not ship enabled',
+        reason: 'the clone alias must exist in the manifest',
+      );
+      // The clone must ship disabled like every other alternative.
+      final cloneBlock = manifest.substring(
+        manifest.indexOf('.MainActivityLetterMNeutralAlt'),
+      );
+      expect(
+        cloneBlock.contains('android:enabled="false"'),
+        isTrue,
+        reason: 'a manifest-enabled clone would show two launcher icons',
       );
     });
 

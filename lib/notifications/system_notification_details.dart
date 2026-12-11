@@ -28,7 +28,7 @@ NotificationDetails systemNotificationDetailsForChatIcon(
       : null;
   return NotificationDetails(
     android: AndroidNotificationDetails(
-      'messages',
+      'messages_v2',
       AppStrings.t(AppStringKeys.notificationChannelMessagesName),
       channelDescription: AppStrings.t(
         AppStringKeys.notificationChannelMessagesDescription,

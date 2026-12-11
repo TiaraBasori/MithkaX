@@ -202,7 +202,7 @@ enum VideoNoteExportError: Error, Sendable {
   }
 
   private static func sentryReleaseName(info: [String: Any]) -> String {
-    let bundleId = info["CFBundleIdentifier"] as? String ?? "ad.neko.mithka"
+    let bundleId = info["CFBundleIdentifier"] as? String ?? "x.empty.mithka"
     let version = info["CFBundleShortVersionString"] as? String ?? "0"
     let build = info["CFBundleVersion"] as? String ?? "0"
     return "\(bundleId)@\(version)+\(build)"
@@ -234,6 +234,12 @@ enum VideoNoteExportError: Error, Sendable {
     case "pixel_gradient": return "MithkaPixelGradient"
     case "letter_m_neutral": return "MithkaLetterMNeutral"
     case "letter_m_gradient": return "MithkaLetterMGradient"
+    case "mithkax_default": return "MithkaDefault"
+    case "mithkax_green": return "MithkaGreen"
+    case "mithkax_flame": return "MithkaFlame"
+    case "mithkax_default_night": return "MithkaDefaultNight"
+    case "mithkax_green_night": return "MithkaGreenNight"
+    case "mithkax_flame_night": return "MithkaFlameNight"
     case "skateboard": return "MithkaSkateboard"
     case "surfboard": return "MithkaSurfboard"
     case "basketball": return "MithkaBasketball"
@@ -300,6 +306,12 @@ enum VideoNoteExportError: Error, Sendable {
     case "MithkaPixelGradient": return "pixel_gradient"
     case "MithkaLetterMNeutral": return "letter_m_neutral"
     case "MithkaLetterMGradient": return "letter_m_gradient"
+    case "MithkaDefault": return "mithkax_default"
+    case "MithkaGreen": return "mithkax_green"
+    case "MithkaFlame": return "mithkax_flame"
+    case "MithkaDefaultNight": return "mithkax_default_night"
+    case "MithkaGreenNight": return "mithkax_green_night"
+    case "MithkaFlameNight": return "mithkax_flame_night"
     case "MithkaSkateboard": return "skateboard"
     case "MithkaSurfboard": return "surfboard"
     case "MithkaBasketball": return "basketball"
@@ -688,45 +700,11 @@ enum VideoNoteExportError: Error, Sendable {
           result(FlutterError(code: "invalid_icon", message: "Unknown app icon", details: nil))
           return
         }
-        let freeIconNames: Set<String> = [
-          "default", "white", "blue", "purple", "pixel", "aurora", "prism", "signal",
-          "pixel_neutral", "pixel_gradient", "letter_m_neutral", "letter_m_gradient",
-        ]
-        // The 48 penguins in their fixed catalogue order (01-pilot …
-        // 48-stargazing). Must match AppIconVariant.dailyPenguinOrder in
-        // lib/settings/app_icon_controller.dart and paidIcons in
-        // MainActivity.kt; never sort it.
-        let dailyPenguinOrder: [String] = [
-          "pilot", "headphones", "winter", "astronaut", "crown", "party",
-          "sleepy", "heart", "coffee", "detective", "gamer", "fishing",
-          "skateboard", "surfboard", "basketball", "football", "tennis", "skiing",
-          "painter", "guitar", "drummer", "photographer", "magician", "chef",
-          "reader", "scientist", "gardener", "mail-carrier", "pirate", "dragon",
-          "bubblegum", "raincoat", "noodles", "ice-cream", "sunflower", "ninja",
-          "high-five", "hug", "seesaw", "dance", "pillow-fight", "snowball",
-          "parade", "choir", "stack", "picnic", "paper-planes", "stargazing",
-        ]
+        // nativeIconName is the single source of truth for "an icon that
+        // exists"; "default" hands the system back its own primary icon.
+        // MithkaX ships every icon free, so membership is the whole check —
+        // there is no daily rotation and no entitlement to consult.
         Task { @MainActor in
-          // Today's penguin is free without a subscription. Compute the UTC
-          // day here at apply time, never trusting Dart:
-          // floor(unixSeconds / 86400) mod 48.
-          let utcDay = Int((Date().timeIntervalSince1970 / 86_400).rounded(.down))
-          let count = dailyPenguinOrder.count
-          let dailyPenguin = dailyPenguinOrder[((utcDay % count) + count) % count]
-          // Gate explicit paid selections only. Reading or retaining the
-          // currently installed icon never requires an active subscription.
-          if !freeIconNames.contains(requested) && requested != dailyPenguin {
-            guard await MithkaProBridge.hasActiveSupporterEntitlement() else {
-              result(
-                FlutterError(
-                  code: "supporter_required",
-                  message: "An active Mithka Pro subscription is required to select this icon",
-                  details: nil
-                )
-              )
-              return
-            }
-          }
           UIApplication.shared.setAlternateIconName(nativeName) { error in
             if let error {
               result(
@@ -1568,7 +1546,7 @@ private enum StickerAlphaMovError: LocalizedError {
 /// a matching background.
 private enum StickerAlphaMovTranscoder {
   private static let queue = DispatchQueue(
-    label: "ad.neko.mithka.sticker-export",
+    label: "x.empty.mithka.sticker-export",
     qos: .userInitiated
   )
   private static let defaultFrameDuration = 1.0 / 30.0
@@ -1794,7 +1772,7 @@ private struct AnimatedAvatarCropRegion: Sendable {
 
 private enum AnimatedAvatarTranscoder {
   private static let queue = DispatchQueue(
-    label: "ad.neko.mithka.animated-avatar",
+    label: "x.empty.mithka.animated-avatar",
     qos: .userInitiated
   )
   private static let maximumDuration = 10.0
@@ -2364,7 +2342,7 @@ private final class AccountSessionBackupKeychain {
   private let localService: String
 
   init() {
-    let bundleId = Bundle.main.bundleIdentifier ?? "ad.neko.mithka"
+    let bundleId = Bundle.main.bundleIdentifier ?? "x.empty.mithka"
     self.syncedService = "\(bundleId).sessionsbackup"
     self.localService = "\(bundleId).sessionsbackup.local"
   }

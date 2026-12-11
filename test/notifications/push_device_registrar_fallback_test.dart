@@ -130,30 +130,43 @@ void main() {
   });
 
   test('manual Android plugin registry includes firebase_messaging', () {
-    final source = File(
-      'android/app/src/main/kotlin/ad/neko/mithka/MainActivity.kt',
-    ).readAsStringSync();
     // The app registers plugins by hand instead of calling
-    // GeneratedPluginRegistrant. Without this entry FirebaseMessaging's method
-    // channel has no handler, so getToken() fails before it reaches FCM.
+    // GeneratedPluginRegistrant; the fork keeps that list in its own object
+    // rather than inline in the activity. Without this entry
+    // FirebaseMessaging's method channel has no handler, so getToken() fails
+    // before it reaches FCM.
+    final registry = File(
+      'android/app/src/main/kotlin/x/empty/mithka/AppPluginRegistrant.kt',
+    ).readAsStringSync();
     expect(
-      source,
+      registry,
       contains(
         'io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingPlugin',
       ),
     );
+    for (final path in [
+      'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/CachedEngine.kt',
+    ]) {
+      expect(
+        File(path).readAsStringSync(),
+        contains('AppPluginRegistrant.register('),
+        reason: '$path has to reach the manual registry',
+      );
+    }
   });
 
   test('the keep-alive keeps one silent foreground notification', () {
     final source = File(
-      'android/app/src/main/kotlin/ad/neko/mithka/PushKeepAliveService.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
     ).readAsStringSync();
     // A non-resident run still has to stay in the foreground: dropping to a
     // background service right after startForeground() is what the platform
-    // stops a few minutes later. The quiet IMPORTANCE_MIN channel is what makes
-    // it invisible instead.
-    expect(source, contains('CHANNEL_QUIET'));
-    expect(source, contains('IMPORTANCE_MIN'));
+    // stops a few minutes later. An IMPORTANCE_NONE channel is what makes it
+    // invisible instead — the platform accepts the promotion and never renders
+    // the entry.
+    expect(source, contains('CHANNEL_HIDDEN'));
+    expect(source, contains('IMPORTANCE_NONE'));
     // The promotion itself must be the last word: no stopForeground() on the
     // start path.
     expect(
@@ -164,7 +177,7 @@ void main() {
 
   test('the keep-alive restarts through a job and owns an engine', () {
     final source = File(
-      'android/app/src/main/kotlin/ad/neko/mithka/PushKeepAliveService.kt',
+      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
     ).readAsStringSync();
     // An inexact alarm that starts a foreground service is refused on Android
     // 12+, so the restart has to be a persisted job.

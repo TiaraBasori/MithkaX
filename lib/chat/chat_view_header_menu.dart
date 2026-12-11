@@ -1,15 +1,16 @@
 //  chat_view_header_menu.dart
 //
 //  The header menu button and the chat command column it opens.
+//  Fork-only: upstream keeps per-action header buttons instead.
 //
 
 part of 'chat_view.dart';
 
-/// The chat's menu button — the header's `☰`, the reference client's `headerItem`.
+/// The chat's menu button — the header's `☰`, exteraless's `headerItem`.
 ///
 /// It used to be the details page's door; the title took that job so this one
 /// could carry every chat command in one predictable place. The glyph is the
-/// three-bar action-bar menu, exactly the control the reference client puts at the far
+/// three-bar action-bar menu, exactly the control exteraless puts at the far
 /// right of a chat header.
 class _ChatHeaderMenuButton extends StatelessWidget {
   const _ChatHeaderMenuButton({required this.onPressed});
@@ -45,10 +46,10 @@ class _ChatHeaderMenuButton extends StatelessWidget {
 }
 
 extension _ChatViewHeaderMenu on _ChatViewState {
-  /// The chat's overflow button — the reference client's `⋮` action-bar item — and the
+  /// The chat's overflow button — exteraless's `⋮` action-bar item — and the
   /// column it opens.
   ///
-  /// The column mirrors the reference client's `chat_menu_options` block for block:
+  /// The column mirrors exteraless's `chat_menu_options` block for block:
   /// search and the pinned-message browser on top, then the chat commands
   /// (mute with its duration chooser, translation, linked chat, direct
   /// messages, calls, auto-delete), then management for an admin, then the
@@ -85,12 +86,12 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     unawaited(_showTopicSelector());
   }
 
-  /// The reference client offers the chat-level translate command only where the
+  /// exteraless offers the chat-level translate command only where the
   /// classifier found the chat worth translating; a chat already in the
   /// target language, or one whose language is still unknown, carries no
   /// Translate entry (turning an active translation off always stays
   /// reachable). The entry also stays after the suggestion bar is dismissed —
-  /// The reference client moves the command into the ⋮ menu when its bar is hidden, so
+  /// exteraless moves the command into the ⋮ menu when its bar is hidden, so
   /// hiding the bar never removes the only way back.
   bool get _canToggleChatTranslation =>
       _hasAvailableTranslationOption &&
@@ -109,7 +110,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
       context: context,
       anchor: anchor,
       actions: actions,
-      // The column belongs to the button it hangs from, the way the reference client
+      // The column belongs to the button it hangs from, the way exteraless
       // anchors an action-bar submenu.
       gap: AppSpacing.xs,
       style: AppAnchoredMenuStyle.header,
@@ -129,7 +130,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     final canVideoCallPeer = canCallPeer && _vm.canVideoCallPeer;
     final canChangeAutoDelete = !_vm.isGroup && !_vm.isSavedMessages;
     // A secret chat's timer is its encrypted message lifetime (seconds to a
-    // week, the reference client's MessageLifetime); a cloud chat keeps the days-long
+    // week, exteraless's MessageLifetime); a cloud chat keeps the days-long
     // auto-delete presets.
     final autoDeleteOptions = _vm.isSecretChat
         ? [
@@ -181,7 +182,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
           ),
           icon: _vm.isMuted ? HeroAppIcons.bell : HeroAppIcons.bellSlash,
           sectionStart: true,
-          // A muted chat unmutes on the tap, like the reference client; a live one opens
+          // A muted chat unmutes on the tap, like exteraless; a live one opens
           // the durations as a submenu of this same card, so the command and
           // its lengths stay one control instead of a sheet on top of a menu.
           onSelected: _vm.isMuted ? () => unawaited(_vm.setMuteFor(0)) : null,
@@ -347,7 +348,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     ];
   }
 
-  /// Mute with the reference client's durations. An already-muted chat unmutes on the
+  /// Mute with exteraless's durations. An already-muted chat unmutes on the
   /// tap; otherwise the sheet asks until when.
   /// The auto-delete chooser, same options and request as the details page.
   void _openGroupManagement() {
@@ -395,7 +396,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     if (result == PinnedMessagesExit.hide) _vm.dismissPinned();
   }
 
-  /// The reference client's "to the beginning": the chat's very first message. TDLib
+  /// exteraless's "to the beginning": the chat's very first message. TDLib
   /// keeps message ids positive per chat, so id 1 is the oldest one, and the
   /// transcript loads the page around it if it is not in memory.
   ///
@@ -409,7 +410,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     return _scrollToMessage(target, forceAlignment: true);
   }
 
-  /// The reference client's "Go To": prompt for a message id and land on it. The
+  /// exteraless's "Go To": prompt for a message id and land on it. The
   /// transcript pages around the id, so it works for messages it has not
   /// loaded yet; an id that does not exist simply navigates nowhere.
   Future<void> _goToMessageFromMenu() async {
@@ -451,7 +452,7 @@ extension _ChatViewHeaderMenu on _ChatViewState {
   }
 
   /// Leaves a group or channel through the same two-stage gate and helpers the
-  /// details page uses, then closes the transcript like the reference client does.
+  /// details page uses, then closes the transcript like exteraless does.
   Future<void> _leaveFromMenu() async {
     final action = _vm.isChannel
         ? AppStringKeys.topicChatLeaveChannel
@@ -504,18 +505,27 @@ extension _ChatViewHeaderMenu on _ChatViewState {
       showToast(context, AppStringKeys.chatDeleteUnavailable);
       return;
     }
-    final scope = await showTwoStepChatDeleteDialog(
-      context,
-      title: AppStringKeys.chatListDeleteChatQuestion,
-      selfOnlyDescription: AppStringKeys.chatInfoClearHistoryDescription.l10n(
+    final ChatDeleteScope? scope;
+    if (_vm.isSecretChat) {
+      final confirmed = await confirmSecretChatDeletion(
         context,
-      ),
-      capabilities: capabilities,
-      isGroupOrChannel: false,
-      isSavedMessages: false,
-      chatTitle: _chatDisplayTitle,
-      selfConfirmText: AppStringKeys.chatDelete,
-    );
+        chatTitle: _chatDisplayTitle,
+      );
+      scope = confirmed ? ChatDeleteScope.self : null;
+    } else {
+      scope = await showTwoStepChatDeleteDialog(
+        context,
+        title: AppStringKeys.chatListDeleteChatQuestion,
+        selfOnlyDescription: AppStringKeys.chatInfoClearHistoryDescription.l10n(
+          context,
+        ),
+        capabilities: capabilities,
+        isGroupOrChannel: false,
+        isSavedMessages: false,
+        chatTitle: _chatDisplayTitle,
+        selfConfirmText: AppStringKeys.chatDelete,
+      );
+    }
     if (!mounted || scope == null) return;
     try {
       if (scope == ChatDeleteScope.self) {

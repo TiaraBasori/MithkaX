@@ -3,14 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the topic tab strip sits for one chat.
 ///
-/// The reference client keeps this per dialog (`topicssidetabs` / `topicssidetabsb` in
+/// exteraless keeps this per dialog (`topicssidetabs` / `topicssidetabsb` in
 /// the main settings) and cycles the tabs through three homes: above the
-/// conversation, docked at its left edge, and above the composer. Only a bot
-/// topic chat — the reference client's bot forum — offers the control; every
-/// other topic chat keeps the default top bar.
+/// conversation, docked at its left edge, and above the composer. Every chat
+/// with topic tabs offers the control, forum groups and bot topic chats alike,
+/// and each chat remembers its own home.
 enum TopicTabsPlacement { top, side, bottom }
 
-/// The next placement in the reference client's top → side → bottom → top cycle
+/// The next placement in exteraless's top → side → bottom → top cycle
 /// (`TopicsTabsView#onSideMenuButtonClick`).
 TopicTabsPlacement nextTopicTabsPlacement(TopicTabsPlacement placement) =>
     switch (placement) {

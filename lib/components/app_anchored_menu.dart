@@ -20,7 +20,7 @@ import '../app/bottom_bar_layout.dart';
 /// One command in an anchored popup menu.
 ///
 /// A row either runs [onSelected] or, when it carries [children], opens a
-/// submenu in the same card — the reference client's ActionBarMenuSubItem with its own
+/// submenu in the same card — exteraless's ActionBarMenuSubItem with its own
 /// popup page, the shape its Mute row takes: the durations belong to the
 /// command, not to a separate sheet.
 class AppMenuAction {
@@ -43,7 +43,7 @@ class AppMenuAction {
   /// Already localized label.
   final String label;
 
-  /// Leading glyph. Submenu rows leave it null: the reference client's submenu items are
+  /// Leading glyph. Submenu rows leave it null: exteraless's submenu items are
   /// text-only, and the label still starts on the parent's text line.
   final AppIconData? icon;
   final VoidCallback? onSelected;
@@ -51,12 +51,12 @@ class AppMenuAction {
   /// Rows of the submenu this row opens instead of running a command.
   final List<AppMenuAction>? children;
 
-  /// Destructive commands render in the danger color, like the reference client's red
+  /// Destructive commands render in the danger color, like exteraless's red
   /// Delete item in a tab's popup.
   final bool destructive;
 
   /// Draws a separator above this row, grouping the column the way
-  /// The reference client's `addColoredGap` splits its chat menu into blocks.
+  /// exteraless's `addColoredGap` splits its chat menu into blocks.
   final bool sectionStart;
 }
 
@@ -65,7 +65,7 @@ class AppMenuAction {
 const double appAnchoredMenuSectionGap = 9;
 
 /// Menu chrome metrics shared with the placement math and tests: 36px rows on
-/// a compact 196px column with an 8px vertical inset, mirroring the reference client's
+/// a compact 196px column with an 8px vertical inset, mirroring exteraless's
 /// ActionBarPopupWindow column.
 const double appAnchoredMenuRowHeight = 36;
 const double appAnchoredMenuVerticalInset = 8;
@@ -82,7 +82,7 @@ const double appAnchoredMenuBackRowDivider = 1;
 ///
 /// The app owns exactly two sizes of this popup, and they must stay
 /// tellable apart: the compact column hangs off a tab or an in-chat pill,
-/// while the chat header's overflow menu is the reference client's action-bar submenu —
+/// while the chat header's overflow menu is exteraless's action-bar submenu —
 /// taller rows, the 16sp menu label, a column that hugs its widest label, and
 /// an edge that lines up with the `⋮` that opened it.
 enum AppAnchoredMenuStyle {
@@ -102,7 +102,7 @@ enum AppAnchoredMenuStyle {
     rightAligned: false,
   ),
 
-  /// The chat header's `⋮` menu: the reference client `ActionBarMenuSubItem` geometry —
+  /// The chat header's `⋮` menu: exteraless `ActionBarMenuSubItem` geometry —
   /// 48dp rows, 18dp row insets, a 22px glyph in its 43dp slot, and a 16sp
   /// label.
   header(
@@ -161,11 +161,11 @@ enum AppAnchoredMenuStyle {
   final bool rightAligned;
 }
 
-/// The dim layer's opacity, the reference client's tab ItemOptions value
+/// The dim layer's opacity, exteraless's tab ItemOptions value
 /// (`setDimAlpha(0x60)` on DialogsActivity's filter tabs).
 const double appAnchoredMenuDimOpacity = 0x60 / 0xff;
 
-/// The menu's entrance mirrors the reference client's PopupContextAnimation: fade in
+/// The menu's entrance mirrors exteraless's PopupContextAnimation: fade in
 /// 150ms while scaling 95%→100% over 200ms with a light overshoot from the
 /// corner nearest the pressed control. Exit reverses both at the same tempo.
 const Duration _menuScaleDuration = Duration(milliseconds: 200);
@@ -192,7 +192,7 @@ double appAnchoredMenuHeightFor(
 
 /// The column's width for [labels]: the compact family is a fixed
 /// [AppAnchoredMenuStyle.minWidth]; a label-hugging style measures the widest
-/// row the way the reference client sizes its action-bar submenu, clamped between its
+/// row the way exteraless sizes its action-bar submenu, clamped between its
 /// minimum and maximum.
 @visibleForTesting
 double appAnchoredMenuWidthFor(
@@ -224,7 +224,7 @@ double appAnchoredMenuWidthFor(
 /// Where a menu of [menuSize] opens for a control at [anchor], staying inside
 /// the viewport: below the control when it fits, above when it does not,
 /// horizontally clamped with the menu's left edge near the control like
-/// The reference client's ItemOptions with Gravity.LEFT. [alignRight] hangs the column's
+/// exteraless's ItemOptions with Gravity.LEFT. [alignRight] hangs the column's
 /// right edge under the control's instead (a header overflow button).
 @visibleForTesting
 Offset appAnchoredMenuOriginFor({
@@ -265,7 +265,7 @@ Offset appAnchoredMenuOriginFor({
 ///
 /// A long press on a folder tab, a topic tab or an in-chat activity pill all
 /// open this same command list. The menu hangs off the pressed control like
-/// The reference client's ItemOptions popup instead of a bottom sheet, so it reads as
+/// exteraless's ItemOptions popup instead of a bottom sheet, so it reads as
 /// acting on that control.
 Future<void> showAppAnchoredMenu({
   required BuildContext context,
@@ -494,7 +494,7 @@ class _AppAnchoredMenuPopupState extends State<AppAnchoredMenuPopup>
             ) +
             backRow;
         // A chat menu can outgrow the screen (a channel admin's column carries
-        // a dozen rows); the reference client caps the popup and scrolls its contents
+        // a dozen rows); exteraless caps the popup and scrolls its contents
         // instead of letting the column run off the window.
         final maxHeight = math.max(
           style.rowHeight,
@@ -510,7 +510,7 @@ class _AppAnchoredMenuPopupState extends State<AppAnchoredMenuPopup>
           bottomInset: widget.bottomInset,
         );
         // The menu grows from the corner nearest the pressed control,
-        // matching the reference client's pivotX/pivotY on the control-adjacent corner:
+        // matching exteraless's pivotX/pivotY on the control-adjacent corner:
         // below the control grows from its top-left corner, a flip above
         // grows from the bottom edge nearest the control's horizontal side.
         final growsFromBottom = origin.dy > widget.anchor.bottom;
@@ -542,7 +542,7 @@ class _AppAnchoredMenuPopupState extends State<AppAnchoredMenuPopup>
               top: origin.dy,
               child: CallbackShortcuts(
                 bindings: <ShortcutActivator, VoidCallback>{
-                  // Escape backs out of a submenu first, the way the reference client's
+                  // Escape backs out of a submenu first, the way exteraless's
                   // action bar pops one level per press.
                   const SingleActivator(LogicalKeyboardKey.escape): _inSubmenu
                       ? _back
@@ -655,7 +655,7 @@ class _AppAnchoredMenuPage {
 }
 
 /// The submenu's header: a back chevron and the parent row's label, the way
-/// The reference client titles a pushed action-bar page.
+/// exteraless titles a pushed action-bar page.
 class _AppAnchoredMenuBackRow extends StatelessWidget {
   const _AppAnchoredMenuBackRow({
     required this.title,
@@ -774,7 +774,7 @@ class _AppAnchoredMenuRow extends StatelessWidget {
       ),
     );
     if (!action.sectionStart) return row;
-    // The reference client splits its chat menu with addColoredGap: one hairline per
+    // exteraless splits its chat menu with addColoredGap: one hairline per
     // block boundary, inset off the card's edge.
     return Column(
       mainAxisSize: MainAxisSize.min,

@@ -1290,7 +1290,7 @@ class _EmojiFontPickerViewState extends State<EmojiFontPickerView> {
     if (mounted) setState(() => _downloadedSizes = sizes);
   }
 
-  /// 系统默认 first, Apple second (the default face), everything else
+  /// 系统默认 first, Apple second (the fork's default face), everything else
   /// alphabetically by label.
   List<EmojiFontManifestEntry> _sorted(List<EmojiFontManifestEntry> entries) {
     final apple = <EmojiFontManifestEntry>[];
@@ -1726,7 +1726,7 @@ class _SystemEmojiPreview extends StatelessWidget {
 }
 
 /// The last-resort preview face: the system's own 🐧 emoji glyph — a
-/// penguin, but drawn by the platform emoji font, never the app logo.
+/// penguin, but drawn by the platform emoji font, never the fork logo.
 class _PenguinFallbackIcon extends StatelessWidget {
   const _PenguinFallbackIcon();
 

@@ -30,6 +30,7 @@ import '../../chat/messages/message_bubble_chat_preview.dart';
 import '../../chat/messages/message_double_tap_action.dart';
 import '../../chat/messages/quick_reaction_choice.dart';
 import '../../chat/stickers/emoji_store.dart';
+import '../../chats/playlist_folder_visibility.dart';
 import '../../components/app_icons.dart';
 import '../../components/app_interactive_surface.dart';
 import '../../components/settings_window_chrome.dart';
@@ -38,7 +39,6 @@ import '../../components/ui_components.dart';
 import '../../platform/adaptive_platform.dart';
 import '../../platform/app_haptics.dart';
 import '../../platform/system_ui.dart';
-import '../../pro/mithka_pro_view.dart';
 import '../../tdlib/td_models.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_theme.dart';
@@ -50,11 +50,11 @@ import '../../theme/platform_font_defaults.dart';
 import '../../theme/system_font_catalog.dart';
 import '../../theme/theme_controller.dart';
 import '../quick_reaction_settings_view.dart';
-import './app_icon_controller.dart';
-import './content_size_settings_view.dart';
-import './interface_scale_control.dart';
-import './message_bubble_settings_view.dart';
-import './sticker_size_settings_view.dart';
+import 'app_icon_controller.dart';
+import 'content_size_settings_view.dart';
+import 'interface_scale_control.dart';
+import 'message_bubble_settings_view.dart';
+import 'sticker_size_settings_view.dart';
 
 part 'appearance_app_icon_view.dart';
 part 'appearance_display_views.dart';
@@ -83,9 +83,23 @@ class AppearanceView extends StatelessWidget {
         children: [
           // What the app looks like as a whole. No heading: it is the
           // first card, and a "Theme" heading over a "Theme" row only
-          // says it twice.
-          if (showAppIconPicker)
-            _card(context, [
+          // says it twice. 主题 opens the theme hub (mode, palette,
+          // wallpaper); the app icon sits beside it as the other
+          // whole-app identity control.
+          _card(context, [
+            _navigationRow(
+              context,
+              AppStrings.t(AppStringKeys.appearanceTheme),
+              theme.cloudTheme?.displayTitle ??
+                  AppStrings.t(AppStringKeys.globalThemeDefault),
+              () => Navigator.of(context).push(
+                AppPageRoute<void>(
+                  pageBuilder: (_, _, _) => const ThemeSettingsView(),
+                ),
+              ),
+              icon: HeroAppIcons.palette.data,
+            ),
+            if (showAppIconPicker)
               _navigationRow(
                 context,
                 AppStrings.t(AppStringKeys.appIconTitle),
@@ -97,10 +111,10 @@ class AppearanceView extends StatelessWidget {
                 ),
                 preview: currentIcon == null
                     ? null
-                    // Plated icons (motifs) preview
+                    // Plated icons (motifs and the fork's own marks) preview
                     // their real background, as in the picker; sticker icons
                     // keep their background-free art.
-                    : currentIcon.isStandard
+                    : currentIcon.hasPlate
                     ? _PlatedAppIconImage(
                         key: const ValueKey('appearance-app-icon-preview'),
                         variant: currentIcon,
@@ -120,7 +134,7 @@ class AppearanceView extends StatelessWidget {
                             : FilterQuality.medium,
                       ),
               ),
-            ]),
+          ]),
           SettingsSection(
             titleKey: AppStringKeys.featureBottomTabs,
             rows: [
@@ -599,39 +613,6 @@ class _SenderNameReadabilityPreview extends StatelessWidget {
   }
 }
 
-class DisplaySettingsView extends StatelessWidget {
-  const DisplaySettingsView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    const appearance = AppearanceView();
-    return SettingsPageScaffold(
-      title: AppStrings.t(AppStringKeys.appearanceSize),
-      onBack: () => Navigator.of(context).pop(),
-      child: SettingsListView(
-        children: [
-          appearance._card(context, [
-            appearance._chatViewNavigationRow(context),
-          ]),
-          appearance._label(
-            context,
-            AppStrings.t(AppStringKeys.appearanceSectionChatList),
-          ),
-          appearance._card(
-            context,
-            appearance._chatListNavigationRows(context),
-          ),
-          appearance._label(
-            context,
-            AppStrings.t(AppStringKeys.appearanceAvatarsAndSidebar),
-          ),
-          appearance._avatarsAndSidebarControls(context),
-        ],
-      ),
-    );
-  }
-}
-
 class MobileMessageActionMenuSettingsView extends StatelessWidget {
   const MobileMessageActionMenuSettingsView({super.key});
 
@@ -664,7 +645,7 @@ class MobileMessageActionMenuSettingsView extends StatelessWidget {
   }
 }
 
-/// Incoming / outgoing double-tap action picker (the reference client `DoubleTapIncoming`
+/// Incoming / outgoing double-tap action picker (exteraless `DoubleTapIncoming`
 /// / `DoubleTapOutgoing`).
 class DoubleTapActionSettingsView extends StatelessWidget {
   const DoubleTapActionSettingsView({super.key, required this.outgoing});

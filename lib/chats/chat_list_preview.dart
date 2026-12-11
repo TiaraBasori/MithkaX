@@ -61,7 +61,7 @@ class ChatListPreviewGeometry {
 const double chatListPreviewMenuRowHeight = 44;
 
 /// The menu's content width hugs its longest label between these bounds —
-/// The reference client sets a 160dp minimum on every item; the cap keeps a long
+/// the reference client sets a 160dp minimum on every item; the cap keeps a long
 /// localized label from spanning the whole preview card.
 const double chatListPreviewMenuMinWidth = 196;
 const double chatListPreviewMenuMaxWidth = 300;
@@ -733,7 +733,7 @@ final class _ChatListPreviewSurfaceState extends State<ChatListPreviewSurface> {
   Widget _actionMenu(BuildContext context) {
     final c = context.colors;
     // Measure the widest localized label so the menu hugs its content like
-    // The reference client's popup instead of stretching to a fixed sheet width.
+    // the reference client's popup instead of stretching to a fixed sheet width.
     const labelStyle = TextStyle(
       fontSize: AppTextSize.body,
       fontWeight: FontWeight.w500,

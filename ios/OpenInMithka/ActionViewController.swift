@@ -2,12 +2,12 @@ import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
 
-/// "Open in Mithka" in the share sheet.
+/// "Open in Mithka X" in the share sheet.
 ///
 /// Takes the one shared URL, keeps it only if it is a Telegram link (see
-/// `TelegramShareLink.normalized`), and hands it to Mithka as
+/// `TelegramShareLink.normalized`), and hands it to Mithka X as
 /// `mk://open?url=<link>`. The link is first saved, silently, in the App
-/// Group (Mithka opens it when it next becomes active), then:
+/// Group (Mithka X opens it when it next becomes active), then:
 /// 1. Opened directly, through the `UIApplication` found on the responder
 ///    chain once the view is in a window. Stays transparent while it tries,
 ///    so the sheet barely shows. Success takes the saved copy back.
@@ -42,7 +42,7 @@ final class ActionViewController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     preferredContentSize = CGSize(width: 1, height: 1)
-    // The host going away while the direct open runs means Mithka took over.
+    // The host going away while the direct open runs means Mithka X took over.
     for name in [Notification.Name.NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground] {
       NotificationCenter.default.addObserver(
         self,
@@ -112,9 +112,9 @@ final class ActionViewController: UIViewController {
 
   private func open(_ url: URL) {
     phase = .opening
-    // If the host leaves for something other than Mithka (a call, the lock
+    // If the host leaves for something other than Mithka X (a call, the lock
     // screen) and the open then fails or never answers, this copy is what
-    // still gets the link to Mithka.
+    // still gets the link to Mithka X.
     _ = save(url)
     guard let application = hostApplication() else {
       runFallback(url)
@@ -141,8 +141,8 @@ final class ActionViewController: UIViewController {
   }
 
   /// Ends the request once the host leaves after the direct open started.
-  /// The host may have left for Mithka or for something else, so the saved
-  /// entry stays: Mithka drops it as a repeat of the URL it just got, or
+  /// The host may have left for Mithka X or for something else, so the saved
+  /// entry stays: Mithka X drops it as a repeat of the URL it just got, or
   /// opens it when it next becomes active. The timeout then finds the phase
   /// changed and skips the fallback.
   @objc private func hostLeft() {
@@ -152,7 +152,7 @@ final class ActionViewController: UIViewController {
 
   private func openFinished(_ opened: Bool, url: URL) {
     if opened {
-      // Mithka has the link by URL, whatever happened meanwhile: take back
+      // Mithka X has the link by URL, whatever happened meanwhile: take back
       // the saved copy and any notification so it does not open twice.
       withdrawSaved()
       if phase != .finished { finish() }
@@ -231,7 +231,7 @@ final class ActionViewController: UIViewController {
   }
 
   /// Says only what actually happened: a notification to tap, a saved link
-  /// that opens with Mithka, or — when neither worked — that it failed.
+  /// that opens with Mithka X, or — when neither worked — that it failed.
   private func showFallback(notificationPosted: Bool, queued: Bool) {
     guard phase == .fallback else { return }
     let card: Card
@@ -281,23 +281,23 @@ final class ActionViewController: UIViewController {
 /// table does not have the key yet.
 private enum Copy {
   static var notTelegramLink: String {
-    text("linkNotTelegramLink", "Only Telegram links can be opened in Mithka.")
+    text("linkNotTelegramLink", "Only Telegram links can be opened in Mithka X.")
   }
   static var openFailed: String {
     text("linkHandlerOpenTelegramLinkFailed", "Unable to open Telegram link")
   }
-  static var continueTitle: String { text("linkShareContinueTitle", "Open Mithka to continue") }
+  static var continueTitle: String { text("linkShareContinueTitle", "Open Mithka X to continue") }
   static var tapNotification: String {
-    text("linkShareTapNotification", "Tap the notification to open the link in Mithka.")
+    text("linkShareTapNotification", "Tap the notification to open the link in Mithka X.")
   }
   static var opensNextTime: String {
-    text("linkShareOpensNextTime", "The link will open the next time you open Mithka.")
+    text("linkShareOpensNextTime", "The link will open the next time you open Mithka X.")
   }
   static var notificationTitle: String {
     text("linkShareNotificationTitle", "Your Telegram link is ready")
   }
   static var notificationBody: String {
-    text("linkShareNotificationBody", "Tap to open it in Mithka.")
+    text("linkShareNotificationBody", "Tap to open it in Mithka X.")
   }
   static var done: String { text("linkShareDone", "Done") }
 

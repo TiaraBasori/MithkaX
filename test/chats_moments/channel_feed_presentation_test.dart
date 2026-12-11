@@ -116,7 +116,7 @@ void main() {
 
   ChatSummary channel() => ChatSummary(
     id: _channelId,
-    title: 'Mithka',
+    title: 'Mithka X',
     lastMessage: '',
     lastMessageId: 7,
     date: 2000,
