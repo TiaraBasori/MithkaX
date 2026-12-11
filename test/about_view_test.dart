@@ -17,6 +17,7 @@ import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/datacenter_latency.dart';
 import 'package:mithka/settings/about_view.dart';
 import 'package:mithka/settings/datacenter_status_view.dart';
+import 'package:mithka/settings/network_proxy/proxy_status.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:mithka/update/update_checker.dart';
@@ -147,6 +148,12 @@ void main() {
       DatacenterLatencyTester(probe: (address, port) async => 42),
     );
     addTearDown(() => DatacenterStatusController.debugSetTester(null));
+    // The probe gate only opens on a KNOWN proxy state; this test engine has
+    // no TDLib client to read one, so seed "read, no proxy" directly.
+    ProxyStatusController.shared.debugSeedSnapshot(
+      const ProxyStatusSnapshot(known: true, indicator: ProxyIndicator.none),
+    );
+    addTearDown(ProxyStatusController.shared.debugReset);
     await pumpAbout(tester, Brightness.light);
     final row = find.byKey(const ValueKey('about-datacenter-status'));
     expect(row, findsOneWidget);

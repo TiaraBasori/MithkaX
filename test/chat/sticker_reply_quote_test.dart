@@ -2,7 +2,7 @@
 //  sticker_reply_quote_test.dart
 //
 //  A sticker that answers another message must show WHICH message it answers.
-//  exteraless draws the reply panel above the sticker's empty bubble; the
+//  The reference client draws the reply panel above the sticker's empty bubble; the
 //  fork used to skip the quote for every background-less sticker, so the
 //  reply was invisible. The quote keeps a readable floor width instead of
 //  shrinking to the sticker's 120pt side.

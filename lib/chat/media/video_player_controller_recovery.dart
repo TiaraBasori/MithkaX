@@ -63,7 +63,25 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
-  Future<void> _load({Duration? resumeOverride, bool? playOverride}) async {
+  Future<void> _load({Duration? resumeOverride, bool? playOverride}) {
+    final inFlight = _loadOperation;
+    if (inFlight != null) return inFlight;
+    late final Future<void> operation;
+    operation =
+        _performLoad(
+          resumeOverride: resumeOverride,
+          playOverride: playOverride,
+        ).whenComplete(() {
+          if (identical(_loadOperation, operation)) _loadOperation = null;
+        });
+    _loadOperation = operation;
+    return operation;
+  }
+
+  Future<void> _performLoad({
+    Duration? resumeOverride,
+    bool? playOverride,
+  }) async {
     final preferredViewType = preferredCompatibleVideoViewType;
     await _progressSub?.cancel();
     _progressSub = TdFileCenter.shared
@@ -391,6 +409,25 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
       await c.dispose();
       return true;
     }
+    // A recovery or a reactivation can finish while another controller is
+    // still installed. Hand the old one back at once: left behind, it keeps
+    // decoding (and sounding) with nothing ever disposing it.
+    final superseded = _controller;
+    if (superseded != null &&
+        !identical(superseded, c) &&
+        !(_systemPiPHandoff && _systemPiPUsesActivePlayer)) {
+      superseded.removeListener(_onTick);
+      unawaited(
+        _releasePlaybackResources(
+          controller: superseded,
+          disposeController: true,
+          preparedPiPId: null,
+          pendingPiPPreparation: null,
+          pendingPiPStart: null,
+          streamServer: null,
+        ),
+      );
+    }
     c.addListener(_onTick);
     _recordDebugEvent(
       '${_debugTimestamp()}  controller ready  ${_VideoPlayerViewState._fmt(c.value.duration)}',
@@ -402,6 +439,11 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
     }
     _updateWakelock();
     unawaited(_refreshFVideoPictureInPictureSupport());
+    // A load that lands while its page is off screen (the reader swiped away
+    // mid-load) must not start sounding under the page being watched.
+    if (!widget.active || !_tickersEnabled) {
+      _applyActiveGate(resume: false);
+    }
     return true;
   }
 
@@ -822,6 +864,13 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
     if (value != null && !value.hasError) {
       if (!value.isBuffering) {
         _lastKnownPlaybackWasPlaying = value.isPlaying;
+        if (value.isPlaying) {
+          _userPaused = false;
+        } else if (!value.isCompleted && widget.active && _tickersEnabled) {
+          // A pause while the page is live is the reader's: the gate only
+          // pauses on the way out, when the page is no longer live.
+          _userPaused = true;
+        }
       }
       _lastKnownPlaybackPosition = value.position;
     }
@@ -1464,7 +1513,9 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
 
     final server = _streamServer;
     final shouldCancelOnStop =
-        !_openedCompletedLocalFile && _progress?.isCompleted != true;
+        _ownsDownload &&
+        !_openedCompletedLocalFile &&
+        _progress?.isCompleted != true;
     final id = '${widget.video.id}-${DateTime.now().microsecondsSinceEpoch}';
     _systemPiPId = id;
     final sourceRect = _systemPictureInPictureSourceRect(c);
@@ -1526,6 +1577,10 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
   }
 
   void _close() {
+    final closingController = _controller;
+    if (closingController != null && closingController.value.isInitialized) {
+      unawaited(closingController.pause());
+    }
     _releaseVideoOrientation();
     unawaited(_restorePlayerBrightness());
     if (_wakelockActive) {
@@ -1559,6 +1614,16 @@ extension _VideoPlayerControllerRecovery on _VideoPlayerViewState {
     required Future<bool>? pendingPiPStart,
     required TdVideoStreamServer? streamServer,
   }) async {
+    // Silence the player before the async PiP cleanup so the sound stops at once
+    // even when the platform dispose is delayed. Skip the PiP handoff: that
+    // player keeps playing in the picture-in-picture window.
+    if (disposeController &&
+        controller != null &&
+        controller.value.isInitialized) {
+      try {
+        await controller.pause();
+      } catch (_) {}
+    }
     // A prepared native PiP session may still retain the player's texture.
     // Release that platform session before disposing the Flutter controller.
     if (pendingPiPPreparation != null) {

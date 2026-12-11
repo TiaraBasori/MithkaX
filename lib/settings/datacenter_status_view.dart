@@ -16,6 +16,7 @@ import '../components/app_icons.dart';
 import '../components/ui_components.dart';
 import '../platform/datacenter_latency.dart';
 import '../theme/app_theme.dart';
+import 'network_proxy/proxy_status.dart';
 
 /// One datacenter's live check state.
 class DatacenterStatus {
@@ -57,6 +58,16 @@ class DatacenterStatusController extends ChangeNotifier {
 
   DatacenterStatus statusOf(int id) => _status[id]!;
 
+  /// Whether a check may dial right now. The page owns this decision: only a
+  /// successful proxy reading for the current account that found no enabled
+  /// proxy opens the gate. Closing it also stops batches already in flight —
+  /// the tester consults it before every further sample.
+  bool _probesAllowed = true;
+
+  void allowProbes(bool allowed) {
+    _probesAllowed = allowed;
+  }
+
   Future<void> checkAll({bool force = false}) async {
     await Future.wait([
       for (final endpoint in kTelegramDatacenters)
@@ -67,6 +78,7 @@ class DatacenterStatusController extends ChangeNotifier {
   Future<void> check(int id, {bool force = false}) async {
     final status = _status[id];
     if (status == null || status.checking) return;
+    if (!_probesAllowed) return;
     final checkedAt = status.checkedAt;
     if (!force &&
         checkedAt != null &&
@@ -76,20 +88,31 @@ class DatacenterStatusController extends ChangeNotifier {
     final endpoint = kTelegramDatacenters.firstWhere((e) => e.id == id);
     status.checking = true;
     notifyListeners();
-    final result = await _tester.ping(endpoint);
-    status
-      ..checking = false
-      ..result = result
-      ..checkedAt = _clock();
+    final result = await _tester.ping(
+      endpoint,
+      shouldSample: () => _probesAllowed,
+    );
+    status.checking = false;
+    // A batch cancelled mid-flight (proxy enabled, account changed) measured
+    // nothing: keep the previous reading instead of caching a false
+    // "unavailable" born of the cancellation.
+    if (_probesAllowed) {
+      status
+        ..result = result
+        ..checkedAt = _clock();
+    }
     notifyListeners();
   }
 }
 
 class DatacenterStatusView extends StatefulWidget {
-  const DatacenterStatusView({super.key, this.controller});
+  const DatacenterStatusView({super.key, this.controller, this.proxyStatus});
 
   /// Injected by tests; production rides the process-wide shared controller.
   final DatacenterStatusController? controller;
+
+  /// Injected by tests; production reads the process-wide proxy status.
+  final ProxyStatusController? proxyStatus;
 
   @override
   State<DatacenterStatusView> createState() => _DatacenterStatusViewState();
@@ -101,21 +124,68 @@ class _DatacenterStatusViewState extends State<DatacenterStatusView> {
   late final DatacenterStatusController _controller =
       widget.controller ?? DatacenterStatusController.shared;
 
+  late final ProxyStatusController _proxyStatus =
+      widget.proxyStatus ?? ProxyStatusController.shared;
+
+  /// The probe dials the production datacenter addresses directly, around
+  /// any configured proxy. While a proxy is on, the page must not send those
+  /// direct handshakes: for a reader whose Telegram only works through the
+  /// proxy, they are traffic that leaks around it. An UNKNOWN proxy state is
+  /// not "off" either — a failed first read or an account switch keeps the
+  /// probe closed until a successful reading of the current account lands.
+  bool _proxyEnabled = false;
+  bool _proxyKnown = false;
+
+  bool get _probesActive => _proxyKnown && !_proxyEnabled;
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onStatus);
-    unawaited(_controller.checkAll());
+    _proxyStatus.ensureTracking();
+    _proxyStatus.addListener(_onProxyStatus);
+    // The first probe decision waits for a proxy reading: dialing before the
+    // list is known could leak a direct handshake around an enabled proxy.
+    unawaited(_checkWhenProxyKnown());
+  }
+
+  Future<void> _checkWhenProxyKnown() async {
+    await _proxyStatus.refresh();
+    if (!mounted) return;
+    _applyProxyState();
+  }
+
+  void _applyProxyState() {
+    final snapshot = _proxyStatus.snapshot;
+    final known = snapshot.known;
+    final enabled = snapshot.isEnabled;
+    if (known != _proxyKnown || enabled != _proxyEnabled) {
+      setState(() {
+        _proxyKnown = known;
+        _proxyEnabled = enabled;
+      });
+    }
+    _controller.allowProbes(_probesActive);
+    if (_probesActive) unawaited(_controller.checkAll());
   }
 
   @override
   void dispose() {
+    // Leaving the page closes the gate too: a batch still in flight must not
+    // keep dialing after the surface that authorised it is gone.
+    _controller.allowProbes(false);
     _controller.removeListener(_onStatus);
+    _proxyStatus.removeListener(_onProxyStatus);
     super.dispose();
   }
 
   void _onStatus() {
     if (mounted) setState(() {});
+  }
+
+  void _onProxyStatus() {
+    if (!mounted) return;
+    _applyProxyState();
   }
 
   String _locationLabel(int id) => switch (id) {
@@ -155,21 +225,47 @@ class _DatacenterStatusViewState extends State<DatacenterStatusView> {
     final c = context.colors;
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.datacenterStatus),
-      trailingIcon: HeroAppIcons.arrowsRotate,
-      onTrailing: () => unawaited(_controller.checkAll(force: true)),
+      trailingIcon: _probesActive ? HeroAppIcons.arrowsRotate : null,
+      onTrailing: _probesActive
+          ? () => unawaited(_controller.checkAll(force: true))
+          : null,
       child: SettingsListView(
         children: [
           SettingsCard(
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  AppStrings.t(AppStringKeys.datacenterStatusIntro),
-                  style: AppTextStyle.footnote(c.textSecondary),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.t(AppStringKeys.datacenterStatusIntro),
+                      style: AppTextStyle.footnote(c.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      AppStrings.t(AppStringKeys.datacenterDirectNote),
+                      style: AppTextStyle.footnote(c.textSecondary),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+          if (_proxyEnabled) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SettingsCard(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Text(
+                    AppStrings.t(AppStringKeys.datacenterProxyPaused),
+                    style: AppTextStyle.footnote(c.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           SettingsCard.rows(
             rows: [
@@ -188,8 +284,11 @@ class _DatacenterStatusViewState extends State<DatacenterStatusView> {
                       _statusColor(_controller.statusOf(endpoint.id), c),
                     ),
                   ),
-                  onTap: () =>
-                      unawaited(_controller.check(endpoint.id, force: true)),
+                  onTap: _probesActive
+                      ? () => unawaited(
+                          _controller.check(endpoint.id, force: true),
+                        )
+                      : null,
                 ),
             ],
           ),

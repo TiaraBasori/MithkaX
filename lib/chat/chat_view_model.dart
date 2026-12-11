@@ -145,7 +145,9 @@ class ChatViewModel extends ChangeNotifier {
     _historyAnchorMessageId = initialMessageId ?? sessionAnchorMessageId;
     if (sessionMessages != null && sessionMessages.isNotEmpty) {
       _allMessages = List<ChatMessage>.from(sessionMessages);
-      messages = List<ChatMessage>.from(sessionMessages);
+      messages = sessionMessages
+          .where((message) => !_isBlockedMessage(message))
+          .toList();
       _knownLatestMessageId = latestServerMessageId(sessionMessages);
       anchoredHistory = sessionAnchoredHistory;
       firstContactInfo = sessionFirstContactInfo;
@@ -153,7 +155,7 @@ class ChatViewModel extends ChangeNotifier {
       _restoredFromSession = true;
     } else if (seedMessage != null) {
       _allMessages = [seedMessage];
-      messages = [seedMessage];
+      messages = _isBlockedMessage(seedMessage) ? [] : [seedMessage];
     }
     _relabelChannelServiceMessages();
   }
@@ -1453,6 +1455,12 @@ class ChatViewModel extends ChangeNotifier {
 
   Future<bool> _submitMessageRequest(Map<String, dynamic> request) async {
     final startedBotTopicId = await _scopeSendToNewBotTopic(request);
+    if (_startsBotTopicFor(request)) {
+      // Topic creation failed: abort instead of sending unscoped into the bot's
+      // private chat (TDLib would accept and queue it even offline).
+      _publishBotTopicCreateFailure();
+      return false;
+    }
     try {
       await _client.query(
         _withPaidMessageOptions(_withFixedLinkPreview(request)),
@@ -1986,6 +1994,10 @@ class ChatViewModel extends ChangeNotifier {
     // A rich message is still a new message: a bot topic chat's "All" view has
     // to start a topic for it exactly like the plain composer path does.
     final startedBotTopicId = await _scopeSendToNewBotTopic(request);
+    if (_startsBotTopicFor(request)) {
+      _publishBotTopicCreateFailure();
+      return;
+    }
     late final Map<String, dynamic> pendingMessage;
     try {
       pendingMessage = await _client.query(_withPaidMessageOptions(request));
@@ -2499,6 +2511,10 @@ class ChatViewModel extends ChangeNotifier {
         },
       };
       startedTopicId = await _scopeSendToNewBotTopic(audioRequest);
+      if (_startsBotTopicFor(audioRequest)) {
+        _publishBotTopicCreateFailure();
+        return;
+      }
       topicRef = audioRequest.obj('topic_id');
       try {
         await _client.query(_withPaidMessageOptions(audioRequest));
@@ -2520,6 +2536,10 @@ class ChatViewModel extends ChangeNotifier {
       'remove_caption': false,
     };
     final startedForwardTopicId = await _scopeSendToNewBotTopic(forwardRequest);
+    if (_startsBotTopicFor(forwardRequest)) {
+      _publishBotTopicCreateFailure();
+      return;
+    }
     try {
       await _client.query(_withPaidMessageOptions(forwardRequest));
     } finally {

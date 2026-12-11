@@ -16,6 +16,7 @@ import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/datacenter_latency.dart';
 import 'package:mithka/settings/datacenter_status_view.dart';
+import 'package:mithka/settings/network_proxy/proxy_status.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:provider/provider.dart';
@@ -191,10 +192,44 @@ void main() {
   });
 
   group('status page', () {
+    /// A proxy status the test drives itself, so the page never reads the
+    /// process-wide singleton (which would query a client that is not there).
+    ProxyStatusController proxyController({required bool enabled}) {
+      final controller = ProxyStatusController.forTesting(
+        queryForSlot: (request, slot) async {
+          if (request['@type'] == 'getProxies') {
+            return {
+              '@type': 'proxies',
+              'proxies': [
+                if (enabled)
+                  {
+                    '@type': 'addedProxy',
+                    'is_enabled': true,
+                    'proxy': {
+                      '@type': 'proxy',
+                      'server': '127.0.0.1',
+                      'port': 1080,
+                    },
+                  },
+              ],
+            };
+          }
+          return {
+            '@type': 'connectionState',
+            'state': {'@type': 'connectionStateReady'},
+          };
+        },
+        activeSlot: () => 0,
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
     Future<void> pumpView(
       WidgetTester tester,
-      DatacenterStatusController controller,
-    ) async {
+      DatacenterStatusController controller, {
+      ProxyStatusController? proxyStatus,
+    }) async {
       SharedPreferences.setMockInitialValues({});
       final theme = ThemeController(await SharedPreferences.getInstance());
       addTearDown(theme.dispose);
@@ -211,10 +246,14 @@ void main() {
             ],
             supportedLocales: AppLocalizations.supportedLocales,
             theme: ThemeData(extensions: [AppColors.light]),
-            home: DatacenterStatusView(controller: controller),
+            home: DatacenterStatusView(
+              controller: controller,
+              proxyStatus: proxyStatus ?? proxyController(enabled: false),
+            ),
           ),
         ),
       );
+      await tester.pump();
       await tester.pump();
     }
 
@@ -307,6 +346,295 @@ void main() {
               (4 * DatacenterLatencyTester.sampleCount +
                   2 * DatacenterLatencyTester.sampleCount),
         );
+      },
+    );
+
+    testWidgets('an enabled proxy pauses the direct probe', (tester) async {
+      // The probe dials the production DC addresses directly, around the
+      // proxy a reader may depend on. While one is enabled the page must not
+      // send those handshakes, and it says so.
+      final probe = RecordingProbe();
+      final controller = DatacenterStatusController(
+        tester: DatacenterLatencyTester(probe: probe.call),
+      );
+      addTearDown(controller.dispose);
+      await pumpView(
+        tester,
+        controller,
+        proxyStatus: proxyController(enabled: true),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        probe.calls,
+        isEmpty,
+        reason: 'no direct handshake around an enabled proxy',
+      );
+      expect(find.text('探针直接连接数据中心，不经过代理。'), findsOneWidget);
+      expect(find.text('代理已开启，直连探针已暂停。关闭代理后即可测量延迟。'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is AppIcon && w.icon == HeroAppIcons.arrowsRotate,
+        ),
+        findsNothing,
+        reason: 'the header refresh is paused with the probe',
+      );
+      await tester.tap(find.byKey(const ValueKey('datacenter-status-2')));
+      await tester.pump();
+      expect(probe.calls, isEmpty, reason: 'a row tap does not dial either');
+    });
+
+    testWidgets('turning the proxy off resumes the probe', (tester) async {
+      final probe = RecordingProbe();
+      final controller = DatacenterStatusController(
+        tester: DatacenterLatencyTester(probe: probe.call),
+      );
+      addTearDown(controller.dispose);
+      var enabled = true;
+      final proxy = ProxyStatusController.forTesting(
+        queryForSlot: (request, slot) async {
+          if (request['@type'] == 'getProxies') {
+            return {
+              '@type': 'proxies',
+              'proxies': [
+                if (enabled)
+                  {
+                    '@type': 'addedProxy',
+                    'is_enabled': true,
+                    'proxy': {
+                      '@type': 'proxy',
+                      'server': '127.0.0.1',
+                      'port': 1080,
+                    },
+                  },
+              ],
+            };
+          }
+          return {
+            '@type': 'connectionState',
+            'state': {'@type': 'connectionStateReady'},
+          };
+        },
+        activeSlot: () => 0,
+      );
+      addTearDown(proxy.dispose);
+      await pumpView(tester, controller, proxyStatus: proxy);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(probe.calls, isEmpty);
+
+      enabled = false;
+      await proxy.refresh();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        probe.calls.length,
+        5 * DatacenterLatencyTester.sampleCount,
+        reason: 'with the proxy off the direct probe measures again',
+      );
+      expect(find.text('代理已开启，直连探针已暂停。关闭代理后即可测量延迟。'), findsNothing);
+    });
+
+    testWidgets('a failed first proxy reading keeps the probe closed', (
+      tester,
+    ) async {
+      // An unknown proxy state is not "off": a TDLib error on the first
+      // getProxies must not start 15 direct handshakes, and the refresh/row
+      // controls stay disabled until a successful reading lands.
+      final probe = RecordingProbe();
+      final controller = DatacenterStatusController(
+        tester: DatacenterLatencyTester(probe: probe.call),
+      );
+      addTearDown(controller.dispose);
+      var readable = false;
+      final proxy = ProxyStatusController.forTesting(
+        queryForSlot: (request, slot) async {
+          if (!readable) throw StateError('TDLib is not ready');
+          if (request['@type'] == 'getProxies') {
+            return {'@type': 'proxies', 'proxies': []};
+          }
+          return {
+            '@type': 'connectionState',
+            'state': {'@type': 'connectionStateReady'},
+          };
+        },
+        activeSlot: () => 0,
+      );
+      addTearDown(proxy.dispose);
+      await pumpView(tester, controller, proxyStatus: proxy);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(probe.calls, isEmpty, reason: 'unknown is not disabled');
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is AppIcon && w.icon == HeroAppIcons.arrowsRotate,
+        ),
+        findsNothing,
+        reason: 'the header refresh waits for a reading too',
+      );
+      await tester.tap(find.byKey(const ValueKey('datacenter-status-2')));
+      await tester.pump();
+      expect(probe.calls, isEmpty, reason: 'a row tap cannot dial either');
+
+      // Once the reading succeeds with no proxy, the probe measures.
+      readable = true;
+      await proxy.refresh();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(probe.calls.length, 5 * DatacenterLatencyTester.sampleCount);
+    });
+
+    testWidgets('enabling the proxy mid-batch stops further samples', (
+      tester,
+    ) async {
+      // Hold the first sample of every datacenter open, enable the proxy,
+      // then let the held samples finish: the batch must not start its
+      // remaining direct attempts after the page already shows the pause.
+      final probe = RecordingProbe();
+      final gate = Completer<void>();
+      probe.gate = gate;
+      final controller = DatacenterStatusController(
+        tester: DatacenterLatencyTester(probe: probe.call),
+      );
+      addTearDown(controller.dispose);
+      var enabled = false;
+      final proxy = ProxyStatusController.forTesting(
+        queryForSlot: (request, slot) async {
+          if (request['@type'] == 'getProxies') {
+            return {
+              '@type': 'proxies',
+              'proxies': [
+                if (enabled)
+                  {
+                    '@type': 'addedProxy',
+                    'is_enabled': true,
+                    'proxy': {
+                      '@type': 'proxy',
+                      'server': '127.0.0.1',
+                      'port': 1080,
+                    },
+                  },
+              ],
+            };
+          }
+          return {
+            '@type': 'connectionState',
+            'state': {'@type': 'connectionStateReady'},
+          };
+        },
+        activeSlot: () => 0,
+      );
+      addTearDown(proxy.dispose);
+      await pumpView(tester, controller, proxyStatus: proxy);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(probe.calls.length, 5, reason: 'one open dial per datacenter');
+
+      enabled = true;
+      await proxy.refresh();
+      await tester.pump();
+      expect(find.text('代理已开启，直连探针已暂停。关闭代理后即可测量延迟。'), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        probe.calls.length,
+        5,
+        reason: 'the held samples finish, but no further dial starts',
+      );
+    });
+
+    testWidgets('an account switch mid-batch stops further samples', (
+      tester,
+    ) async {
+      final probe = RecordingProbe();
+      final gate = Completer<void>();
+      probe.gate = gate;
+      final controller = DatacenterStatusController(
+        tester: DatacenterLatencyTester(probe: probe.call),
+      );
+      addTearDown(controller.dispose);
+      var slot = 0;
+      final slots = StreamController<int>.broadcast();
+      addTearDown(slots.close);
+      final proxy = ProxyStatusController.forTesting(
+        queryForSlot: (request, s) async {
+          // The new account has no client yet: its reading fails, so the
+          // state stays unknown and the probe stays closed.
+          if (s != 0) throw StateError('no client for the new slot');
+          if (request['@type'] == 'getProxies') {
+            return {'@type': 'proxies', 'proxies': []};
+          }
+          return {
+            '@type': 'connectionState',
+            'state': {'@type': 'connectionStateReady'},
+          };
+        },
+        activeSlot: () => slot,
+        activeSlotChanges: slots.stream,
+      );
+      addTearDown(proxy.dispose);
+      await pumpView(tester, controller, proxyStatus: proxy);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(probe.calls.length, 5);
+
+      slot = 1;
+      slots.add(1);
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        probe.calls.length,
+        5,
+        reason: 'the previous account\'s batch does not keep dialing',
+      );
+    });
+  });
+
+  group('probe gate', () {
+    test(
+      'closing the gate stops an in-flight batch and caches nothing',
+      () async {
+        final probe = RecordingProbe();
+        final gate = Completer<void>();
+        probe.gate = gate;
+        final controller = DatacenterStatusController(
+          tester: DatacenterLatencyTester(probe: probe.call),
+        );
+        addTearDown(controller.dispose);
+
+        final running = controller.checkAll();
+        await Future<void>.delayed(Duration.zero);
+        expect(probe.calls.length, 5);
+        controller.allowProbes(false);
+        gate.complete();
+        await running;
+
+        expect(probe.calls.length, 5);
+        for (final dc in kTelegramDatacenters) {
+          final status = controller.statusOf(dc.id);
+          expect(status.checking, isFalse);
+          expect(
+            status.result,
+            isNull,
+            reason: 'a cancelled batch measured nothing, so nothing is cached',
+          );
+        }
+      },
+    );
+
+    test(
+      'a closed gate skips the remaining samples and the IPv6 fallback',
+      () async {
+        final dc = kTelegramDatacenters.first;
+        final calls = <String>[];
+        final tester = DatacenterLatencyTester(
+          probe: (address, port) async {
+            calls.add(address);
+            return null;
+          },
+        );
+        final result = await tester.ping(dc, shouldSample: () => false);
+        expect(calls, isEmpty);
+        expect(result.available, isFalse);
       },
     );
   });

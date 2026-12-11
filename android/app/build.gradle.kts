@@ -55,7 +55,12 @@ android {
         // whose supported Android floor is API 24.
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
+        // The direct-APK sequence is the monotonic value in
+        // android/version-code.txt (epoch-allocated), independent of the
+        // pubspec build number: a minor-series reset (1.16.0+0) must never
+        // downgrade an installed versionCode. Split-per-abi adds its
+        // +2000/+1000 ABI offset on top of this base.
+        versionCode = rootProject.file("version-code.txt").readText().trim().toInt()
         versionName = flutter.versionName
         manifestPlaceholders["sentryDsn"] = sentryDsn
         manifestPlaceholders["sentryEnvironment"] = sentryEnvironment

@@ -523,8 +523,32 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
     with WidgetsBindingObserver {
   void _updateState(VoidCallback fn) => setState(fn);
 
-  late final TdVideoStreamQuery _streamQuery =
-      widget.streamQuery ?? tdVideoStreamQueryForAccount(widget.accountSlot);
+  late final TdVideoStreamQuery _streamQuery = _trackDownloadOwnership(
+    widget.streamQuery ?? tdVideoStreamQueryForAccount(widget.accountSlot),
+  );
+
+  /// Whether this page may cancel the file's download when it closes. Only
+  /// a download the page itself started is its to cancel: a clip already
+  /// downloading elsewhere (a manual tap, auto-download) must survive the
+  /// gallery closing, and a page that never loaded never cancels anything.
+  bool _ownsDownload = false;
+  bool _fileStateObserved = false;
+  bool _fileWasAlreadyDownloading = false;
+
+  TdVideoStreamQuery _trackDownloadOwnership(TdVideoStreamQuery inner) {
+    return (request) async {
+      final response = await inner(request);
+      final type = request['@type'];
+      if (type == 'getFile' && !_fileStateObserved) {
+        _fileStateObserved = true;
+        _fileWasAlreadyDownloading =
+            response.obj('local')?.boolean('is_downloading_active') == true;
+      } else if (type == 'downloadFile' && !_fileWasAlreadyDownloading) {
+        _ownsDownload = true;
+      }
+      return response;
+    };
+  }
 
   VideoPlayerController? _controller;
   final FVideoThumbnailCache _scrubThumbnailCache = FVideoThumbnailCache();
@@ -573,6 +597,11 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
 
   Future<String?>? _completedFileDownloadOperation;
 
+  /// The load currently opening a player for this page. A swipe away and back
+  /// while the first load is still travelling joins it instead of opening a
+  /// second player beside it.
+  Future<void>? _loadOperation;
+
   int _automaticStreamRecoveryCount = 0;
 
   Object? _lastControllerInitializationError;
@@ -588,6 +617,11 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
   bool _retryFromPlaybackSnapshot = false;
 
   bool _lastKnownPlaybackWasPlaying = false;
+
+  /// The reader paused this clip. The active gate resumes a clip the swipe
+  /// itself paused, but never one the reader paused: coming back to the page
+  /// or uncovering the route must not start talking over their pause.
+  bool _userPaused = false;
 
   Duration _lastKnownPlaybackPosition = Duration.zero;
 
@@ -902,11 +936,19 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
       return;
     }
     if (_controller == null) {
-      if (resume) unawaited(_load(resumeOverride: _inactiveResume));
+      if (resume) {
+        unawaited(
+          _load(
+            resumeOverride: _inactiveResume,
+            playOverride: _userPaused ? false : null,
+          ),
+        );
+      }
       return;
     }
     final controller = _controller!;
     if (resume &&
+        !_userPaused &&
         !controller.value.isPlaying &&
         !controller.value.isCompleted) {
       unawaited(controller.play());
@@ -951,9 +993,30 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
   /// the new screen.
   bool _tickersEnabled = true;
 
+  /// The hosting route's transition animation, watched so a pop silences the
+  /// player on the first frame of the exit transition.
+  Animation<double>? _routeAnimation;
+
+  void _onRouteAnimationStatus(AnimationStatus status) {
+    if (status != AnimationStatus.reverse) return;
+    // The route is being popped. Pause now rather than waiting for the exit
+    // animation to finish and the async dispose chain (PiP cancel + platform
+    // dispose) to run — otherwise the soundtrack lingers for a few hundred ms.
+    final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      unawaited(controller.pause());
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final routeAnimation = ModalRoute.of(context)?.animation;
+    if (!identical(routeAnimation, _routeAnimation)) {
+      _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
+      _routeAnimation = routeAnimation;
+      _routeAnimation?.addStatusListener(_onRouteAnimationStatus);
+    }
     final enabled = TickerMode.valuesOf(context).enabled;
     if (enabled != _tickersEnabled) {
       _tickersEnabled = enabled;
@@ -1001,6 +1064,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
     _cancelHeldSpeed();
     // A write already on the wire is not recalled; the pump re-checks this
     // flag after every completion and must not touch the player again.
@@ -1040,7 +1104,8 @@ class _VideoPlayerViewState extends State<VideoPlayerView>
         streamServer: _streamServer,
       ),
     );
-    if (!_systemPiPHandoff &&
+    if (_ownsDownload &&
+        !_systemPiPHandoff &&
         !_openedCompletedLocalFile &&
         _progress?.isCompleted != true) {
       unawaited(_cancelIncompleteDownload());

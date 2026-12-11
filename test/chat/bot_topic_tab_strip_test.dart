@@ -593,7 +593,7 @@ void main() {
       stripHost(chatId: 11, topics: topics, onTogglePlacement: () => toggles++),
     );
 
-    // Tabs on top offer exteraless's first step: dock at the side.
+    // Tabs on top offer the reference client's first step: dock at the side.
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -688,7 +688,7 @@ void main() {
     expect(reorderPinnedTopicIds([10, 20], 5, 0), [10, 20]);
   });
 
-  // exteraless's side tabs (`TopicsTabsView`'s `VerticalTabView`s): a 64dp
+  // The reference client's side tabs (`TopicsTabsView`'s `VerticalTabView`s): a 64dp
   // column docked at the conversation's left edge, the glyph above up to
   // three lines of the name, the unread pill on the glyph and the brand bar
   // on the selected row's left edge.
@@ -833,7 +833,7 @@ void main() {
     expect(await store.load(0, 42), TopicTabsPlacement.side);
     await store.save(0, 42, TopicTabsPlacement.bottom);
     expect(await store.load(0, 42), TopicTabsPlacement.bottom);
-    // exteraless's cycle order is top → side → bottom → top.
+    // The reference client's cycle order is top → side → bottom → top.
     expect(
       nextTopicTabsPlacement(TopicTabsPlacement.top),
       TopicTabsPlacement.side,

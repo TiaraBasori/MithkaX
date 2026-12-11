@@ -110,17 +110,30 @@ class DatacenterLatencyTester {
   static const int sampleCount = 3;
   static const int port = 443;
 
-  Future<DatacenterPingResult> ping(DatacenterEndpoint endpoint) async {
-    var samples = await _collect(endpoint.ipv4);
-    if (samples.isEmpty) samples = await _collect(endpoint.ipv6);
+  /// [shouldSample] is consulted before every connect attempt (and before
+  /// the IPv6 fallback): a batch that is already in flight stops starting new
+  /// samples the moment the caller closes the gate, e.g. because a proxy was
+  /// enabled or the account changed mid-measurement.
+  Future<DatacenterPingResult> ping(
+    DatacenterEndpoint endpoint, {
+    bool Function()? shouldSample,
+  }) async {
+    var samples = await _collect(endpoint.ipv4, shouldSample);
+    if (samples.isEmpty && (shouldSample == null || shouldSample())) {
+      samples = await _collect(endpoint.ipv6, shouldSample);
+    }
     if (samples.isEmpty) return const DatacenterPingResult();
     samples.sort();
     return DatacenterPingResult(latencyMs: samples[samples.length ~/ 2]);
   }
 
-  Future<List<int>> _collect(String address) async {
+  Future<List<int>> _collect(
+    String address,
+    bool Function()? shouldSample,
+  ) async {
     final samples = <int>[];
     for (var i = 0; i < sampleCount; i++) {
+      if (shouldSample != null && !shouldSample()) break;
       final ms = await _probe(address, port);
       if (ms != null) samples.add(ms);
     }

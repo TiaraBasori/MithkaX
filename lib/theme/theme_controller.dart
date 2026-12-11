@@ -10,6 +10,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui show PlatformDispatcher;
+import 'package:flutter/cupertino.dart'
+    show CupertinoTextThemeData, NoDefaultCupertinoThemeData;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -29,6 +31,7 @@ import 'message_bubble_background.dart';
 import 'platform_font_defaults.dart';
 import 'system_font_catalog.dart';
 import 'telegram_cloud_theme.dart';
+import 'text_theme_mapping.dart';
 
 enum AppearanceMode {
   system(AppStringKeys.appLocaleFollowSystem, HeroAppIcons.circleHalfStroke),
@@ -1180,7 +1183,6 @@ class ThemeController extends ChangeNotifier {
     );
     _showAvatarOnlineStatus =
         _prefs.getBool(_showAvatarOnlineStatusKey) ?? false;
-    _showChannelPostStats = _prefs.getBool(_showChannelPostStatsKey) ?? true;
     _enterToSend = _prefs.getBool(_enterToSendKey) ?? false;
     _openChatsAtLatest = _prefs.getBool(_openChatsAtLatestKey) ?? false;
     // Wide chats show the group context pane on arrival; this opts out.
@@ -1280,7 +1282,6 @@ class ThemeController extends ChangeNotifier {
   static const _doubleTapIncomingKey = 'doubleTapAction.incoming.v1';
   static const _doubleTapOutgoingKey = 'doubleTapAction.outgoing.v1';
   static const _showAvatarOnlineStatusKey = 'avatarOnlineStatus.v1';
-  static const _showChannelPostStatsKey = 'showChannelPostStats.v1';
   static const _themingEnabledKey = 'appearanceThemingEnabled';
   static const _brandKey = 'brandColor';
   static const _cloudThemeKey = 'telegramCloudTheme';
@@ -1402,6 +1403,11 @@ class ThemeController extends ChangeNotifier {
 
   final SharedPreferences _prefs;
   final EmojiFontCatalog _emojiFontCatalog;
+
+  /// The catalog this controller downloads and registers through. The picker
+  /// deletes through the same instance, so a delete unregisters the family
+  /// that the selection actually loaded.
+  EmojiFontCatalog get emojiFontCatalog => _emojiFontCatalog;
   int _activeAccountSlot;
   int? _activeAccountUserId;
   late bool _usePerAccountTheming;
@@ -1410,7 +1416,6 @@ class ThemeController extends ChangeNotifier {
   late MessageDoubleTapAction _doubleTapIncoming;
   late MessageDoubleTapAction _doubleTapOutgoing;
   bool _showAvatarOnlineStatus = false;
-  bool _showChannelPostStats = true;
   late AppearanceMode _mode;
   late Color _brandColor;
   TelegramCloudTheme? _lightCloudTheme;
@@ -1442,6 +1447,10 @@ class ThemeController extends ChangeNotifier {
   List<String>? _normalFontFamilyChainCache;
   List<String>? _effectiveFontFamilyChainCache;
   final Map<(TextStyle, bool), TextStyle> _appTextStyleCache = {};
+  // One instance per accent and bold-text setting, so a window builder that
+  // re-derives its Theme every frame hands Flutter an identical override.
+  final Map<(Color, bool), NoDefaultCupertinoThemeData>
+  _cupertinoOverrideCache = {};
   late double _fontScale;
   late double _interfaceScale;
   Timer? _scalePersistTimer;
@@ -2003,9 +2012,10 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether channel posts carry their view and forward counts in the band
-  /// under the bubble.
-  bool get showChannelPostStats => _showChannelPostStats;
+  /// Channel posts always carry their view and forward counts in the band
+  /// under the bubble. This is not a user setting — the counts are part of
+  /// reading a channel, so there is no switch to turn them off.
+  bool get showChannelPostStats => true;
   bool get enterToSend => _enterToSend;
   bool get openChatsAtLatest => _openChatsAtLatest;
 
@@ -2025,13 +2035,6 @@ class ThemeController extends ChangeNotifier {
     if (_channelBottomBarMode == value) return;
     _channelBottomBarMode = value;
     _prefs.setString(_channelBottomBarModeKey, value.name);
-    notifyListeners();
-  }
-
-  set showChannelPostStats(bool value) {
-    if (_showChannelPostStats == value) return;
-    _showChannelPostStats = value;
-    _prefs.setBool(_showChannelPostStatsKey, value);
     notifyListeners();
   }
 
@@ -2224,6 +2227,7 @@ class ThemeController extends ChangeNotifier {
     _normalFontFamilyChainCache = null;
     _effectiveFontFamilyChainCache = null;
     _appTextStyleCache.clear();
+    _cupertinoOverrideCache.clear();
   }
 
   /// The cached chains are shared with every caller; treat them as read-only.
@@ -2374,6 +2378,50 @@ class ThemeController extends ChangeNotifier {
       labelSmall: apply(textTheme.labelSmall, geometry.labelSmall),
     );
   }
+
+  /// Cupertino defaults that follow the app font chain and typography locale.
+  ///
+  /// Flutter's Cupertino text defaults are `inherit: false` styles on the
+  /// `CupertinoSystemText` sentinel family with no fallbacks, so a
+  /// CupertinoTextField (the desktop title-bar search, business settings),
+  /// CupertinoButton or picker ignored [effectiveFontFamilyChain] and
+  /// [effectiveTypographyLocale] entirely: on Windows its Han text went to
+  /// DirectWrite's own fallback, which is not ordered by the app language.
+  /// Install the result as [ThemeData.cupertinoOverrideTheme]; sizes, weights,
+  /// tracking and colours stay Flutter's.
+  NoDefaultCupertinoThemeData cupertinoOverrideTheme({
+    required Color primaryColor,
+    bool boldText = false,
+  }) => _cupertinoOverrideCache[(primaryColor, boldText)] ??=
+      _computeCupertinoOverrideTheme(primaryColor, boldText);
+
+  NoDefaultCupertinoThemeData _computeCupertinoOverrideTheme(
+    Color primaryColor,
+    bool boldText,
+  ) => NoDefaultCupertinoThemeData(
+    textTheme: mapCupertinoTextTheme(
+      CupertinoTextThemeData(primaryColor: primaryColor),
+      (style) => applyAppTextStyle(style, boldText: boldText),
+    ),
+  );
+
+  /// [base] with the app font chain and typography locale on everything that
+  /// draws text from the theme: both Material text themes and the Cupertino
+  /// defaults. Every window's theme goes through here — the [ThemeData] it
+  /// hands MaterialApp (which also styles overlays outside its builder) and
+  /// the bold-text-aware copy its builder installs.
+  ThemeData applyAppTypography(ThemeData base, {bool boldText = false}) =>
+      base.copyWith(
+        textTheme: applyAppTextTheme(base.textTheme, boldText: boldText),
+        primaryTextTheme: applyAppTextTheme(
+          base.primaryTextTheme,
+          boldText: boldText,
+        ),
+        cupertinoOverrideTheme: cupertinoOverrideTheme(
+          primaryColor: base.colorScheme.primary,
+          boldText: boldText,
+        ),
+      );
 
   TextStyle codeTextStyle(TextStyle base) {
     final code = _monospaceFontChoice.applyTextStyle(
