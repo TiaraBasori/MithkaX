@@ -54,7 +54,7 @@ class MithkaMessagingReceiver : BroadcastReceiver() {
         if (PushServiceBridge.isEngineAttached()) {
             PushServiceBridge.deliverPayload(payload) {
                 if (!PushFallbackNotifier.post(app, payload)) {
-                    PushKeepAliveService.start(app, quiet = true)
+                    PushKeepAliveService.start(app)
                 }
             }
             return
@@ -66,7 +66,7 @@ class MithkaMessagingReceiver : BroadcastReceiver() {
         // no message corresponds to, which is what a READ_HISTORY push
         // turned into.
         if (!PushFallbackNotifier.post(app, payload)) {
-            PushKeepAliveService.start(app, quiet = true)
+            PushKeepAliveService.start(app)
         }
     }
 

@@ -42,7 +42,6 @@ class PushServiceBridge(
                         ?: PushServiceStore.MODE_FCM,
                     arguments["gateway"] as? String
                         ?: PushServiceStore.DEFAULT_GATEWAY,
-                    arguments["resident"] as? Boolean ?: false,
                 )
                 result.success(status(context))
             }
@@ -145,11 +144,9 @@ class PushServiceBridge(
         context: Context,
         mode: Int,
         gateway: String,
-        resident: Boolean,
     ) {
         PushServiceStore.setMode(context, mode)
         PushServiceStore.setGateway(context, gateway)
-        PushServiceStore.setResident(context, resident)
         when (mode) {
             PushServiceStore.MODE_IN_APP -> {
                 UnifiedPushManager.unregister(context)
@@ -179,7 +176,6 @@ class PushServiceBridge(
         val registration = UnifiedPushManager.registration(context)
         return mapOf(
             "mode" to mode,
-            "resident" to PushServiceStore.resident(context),
             "distributors" to UnifiedPushManager.distributors(context),
             "distributor" to (
                 registration?.get("distributor")

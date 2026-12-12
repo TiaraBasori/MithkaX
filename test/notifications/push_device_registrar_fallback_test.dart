@@ -84,16 +84,13 @@ void main() {
 
     await settings.setKind(PushServiceKind.unifiedPush);
     await settings.setGateway('https://example.org');
-    await settings.setResidentNotification(true);
 
     expect(prefs.getString('mithka.push.kind.v1'), 'unifiedPush');
     expect(settings.gateway, 'https://example.org/');
-    expect(prefs.getBool('mithka.push.residentNotification.v1'), isTrue);
 
     // Back to defaults so later tests in this file start from the default.
     await settings.setKind(PushServiceKind.inApp);
     await settings.setGateway(kDefaultUnifiedPushGateway);
-    await settings.setResidentNotification(false);
   });
 
   test('unified push credentials build the two TDLib device tokens', () {
@@ -156,22 +153,42 @@ void main() {
     }
   });
 
-  test('the keep-alive keeps one silent foreground notification', () {
+  test('the keep-alive never posts a notification', () {
     final source = File(
       'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
     ).readAsStringSync();
-    // A non-resident run still has to stay in the foreground: dropping to a
-    // background service right after startForeground() is what the platform
-    // stops a few minutes later. An IMPORTANCE_NONE channel is what makes it
-    // invisible instead — the platform accepts the promotion and never renders
-    // the entry.
-    expect(source, contains('CHANNEL_HIDDEN'));
-    expect(source, contains('IMPORTANCE_NONE'));
-    // The promotion itself must be the last word: no stopForeground() on the
-    // start path.
+    // A foreground service's entry cannot be hidden: the platform raises a
+    // MIN/NONE channel to IMPORTANCE_LOW on the first FGS post and forbids
+    // the app from cancelling it. The service is a plain started service
+    // instead — no promotion, no channel, no entry in the shade.
+    final code = source.replaceAll(RegExp(r'//[^\n]*'), '');
+    expect(code, isNot(contains('startForeground(')));
+    expect(code, isNot(contains('stopForeground(')));
+    expect(code, isNot(contains('NotificationCompat')));
+    expect(code, isNot(contains('createNotificationChannel')));
+    expect(source, contains('context.applicationContext.startService'));
+    // Channels left by the foreground-service builds are deleted so the
+    // connection can never surface again.
     expect(
-      source.replaceAll(RegExp(r'//[^\n]*'), ''),
-      isNot(contains('stopForegroundCompat()\n        return entered')),
+      source,
+      contains('deleteNotificationChannel("mithka_push_keepalive_visible_v2")'),
+    );
+    expect(
+      source,
+      contains('deleteNotificationChannel("mithka_push_keepalive_hidden_v3")'),
+    );
+  });
+
+  test('a push wake lets go of the process after the sync grace', () {
+    final source = File(
+      'android/app/src/main/kotlin/x/empty/mithka/PushKeepAliveService.kt',
+    ).readAsStringSync();
+    // A wake in a transport that does not need the service keeps the process
+    // only long enough for the engine to sync and post, then stops.
+    expect(source, contains('WAKE_GRACE_MS'));
+    expect(
+      source,
+      contains('if (!PushServiceStore.keepAliveEnabled(this)) stopSelf()'),
     );
   });
 

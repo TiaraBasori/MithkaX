@@ -39,20 +39,18 @@ extension PushServiceKindLabel on PushServiceKind {
 /// because UnifiedPush distributors forward only the body.
 const kDefaultUnifiedPushGateway = 'https://p2p.belloworld.it/';
 
-/// User-facing push delivery choices: which transport to use, the UnifiedPush
-/// gateway, and whether the in-app keep-alive shows a resident notification.
+/// User-facing push delivery choices: which transport to use and the
+/// UnifiedPush gateway.
 ///
 /// Persisted separately from [NotificationPreferences] because the Android
 /// side reads the same values before Dart exists (the keep-alive service and
 /// the UnifiedPush service can start a cold process).
 class PushServiceSettings extends ChangeNotifier {
   PushServiceSettings._();
-
   static final PushServiceSettings shared = PushServiceSettings._();
 
   static const _kindKey = 'mithka.push.kind.v1';
   static const _gatewayKey = 'mithka.push.unifiedGateway.v1';
-  static const _residentKey = 'mithka.push.residentNotification.v1';
 
   SharedPreferences? _preferences;
 
@@ -65,11 +63,9 @@ class PushServiceSettings extends ChangeNotifier {
 
   PushServiceKind _kind = _defaultKind;
   String _gateway = kDefaultUnifiedPushGateway;
-  bool _residentNotification = false;
 
   bool get isInitialized => _preferences != null;
   PushServiceKind get kind => _kind;
-  bool get residentNotification => _residentNotification;
 
   /// The gateway normalized for building endpoint URLs: an explicit scheme,
   /// non-empty, one trailing slash.
@@ -97,7 +93,6 @@ class PushServiceSettings extends ChangeNotifier {
     final wasInitialized = _preferences != null;
     final previousKind = _kind;
     final previousGateway = _gateway;
-    final previousResident = _residentNotification;
     _preferences = preferences;
     final storedKind = preferences.getString(_kindKey);
     _kind = availablePushServiceKinds().firstWhere(
@@ -105,11 +100,8 @@ class PushServiceSettings extends ChangeNotifier {
       orElse: () => _defaultKind,
     );
     _gateway = preferences.getString(_gatewayKey) ?? kDefaultUnifiedPushGateway;
-    _residentNotification = preferences.getBool(_residentKey) ?? false;
     if (wasInitialized &&
-        (previousKind != _kind ||
-            previousGateway != _gateway ||
-            previousResident != _residentNotification)) {
+        (previousKind != _kind || previousGateway != _gateway)) {
       notifyListeners();
     }
   }
@@ -129,13 +121,6 @@ class PushServiceSettings extends ChangeNotifier {
     _gateway = normalized;
     notifyListeners();
     await _preferences?.setString(_gatewayKey, normalized);
-  }
-
-  Future<void> setResidentNotification(bool value) async {
-    if (value == _residentNotification) return;
-    _residentNotification = value;
-    notifyListeners();
-    await _preferences?.setBool(_residentKey, value);
   }
 }
 

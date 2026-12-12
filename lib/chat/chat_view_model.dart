@@ -807,6 +807,12 @@ class ChatViewModel extends ChangeNotifier {
 
   String peerRestrictionText = '';
 
+  // The chat itself cannot be opened (deleted, never joined, or the user was
+  // removed and TDLib refuses history). Distinct from isPeerRestricted, which
+  // is a content restriction on a chat that still loads. Drives an error page
+  // instead of a blank transcript.
+  bool isChatUnavailable = false;
+
   bool hasProtectedContent = false;
 
   /// The plan from the most recent protected-content copy forward, for the
@@ -2188,6 +2194,17 @@ class ChatViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       for (final request in requests) {
+        // The composer's captioned photo/file path used to query TDLib
+        // directly with the (null) "All"-view topic ref, so media never
+        // started a topic the way a text send does. Scope every batch through
+        // the same new-topic logic; a burst shares one created topic.
+        final startedBotTopicId = await _scopeSendToNewBotTopic(request);
+        if (_startsBotTopicFor(request)) {
+          // Topic creation failed: abort instead of sending unscoped into the
+          // bot's private chat (TDLib accepts and queues it even offline).
+          _publishBotTopicCreateFailure();
+          return;
+        }
         await _client.query(
           _withPaidMessageOptions(
             request,
@@ -2195,6 +2212,7 @@ class ChatViewModel extends ChangeNotifier {
             consumePendingConfiguration: false,
           ),
         );
+        _announceStartedBotTopic(startedBotTopicId);
       }
       _consumeReplyAnchorIfCurrent(replyRevision);
     } catch (error) {

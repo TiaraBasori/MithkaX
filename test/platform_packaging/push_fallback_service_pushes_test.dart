@@ -47,7 +47,7 @@ void main() {
     final receiver = read(
       'android/app/src/main/kotlin/x/empty/mithka/MithkaMessagingReceiver.kt',
     );
-    expect(receiver, contains('PushKeepAliveService.start(app, quiet = true)'));
+    expect(receiver, contains('PushKeepAliveService.start(app)'));
 
     final unified = read(
       'android/app/src/main/kotlin/x/empty/mithka/UnifiedPushManager.kt',

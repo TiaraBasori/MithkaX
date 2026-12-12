@@ -1,15 +1,14 @@
 //
 //  mithka_startup_crash_test.dart
 //
-//  Pins the two device crashes that killed the launch on the loading page, so
+//  Pins the device crashes that killed the launch on the loading page, so
 //  neither can come back silently:
 //
-//  1. `ForegroundServiceDidNotStartInTimeException` — every
-//     startForegroundService() delivery arms its own five-second timer and
-//     only a startForeground() from THAT delivery cancels it
-//     (ActiveServices.setServiceForegroundInnerLocked). A latch that answers
-//     the first delivery and skips the rest leaves the next timer armed, and
-//     the system throws on the main thread → process death.
+//  1. `ForegroundServiceDidNotStartInTimeException` — a
+//     startForegroundService() delivery arms a five-second timer that only
+//     startForeground() cancels. The keep-alive no longer uses that contract
+//     at all: it is a plain started service (a foreground service cannot
+//     hide its notification), so no delivery can arm the timer.
 //  2. `LOG(FATAL)` in Client.cpp `TdReceiver::receive` — td_receive is
 //     single-threaded per PROCESS. Killing the receive isolate cannot unwind a
 //     native frame it is blocked in (up to 1 s inside td_receive), so a
@@ -37,46 +36,28 @@ void main() {
   });
 
   group('keep-alive service', () {
-    test('every start answers startForeground', () {
+    test('no delivery can arm the foreground-start timer', () {
+      // The five-second crash came from startForegroundService() deliveries
+      // that never reached startForeground(). The keep-alive is a plain
+      // started service now — neither side of that contract exists.
+      final code = kt.replaceAll(RegExp(r'//[^\n]*'), '');
+      expect(code, isNot(contains('startForegroundService')));
+      expect(code, isNot(contains('startForeground(')));
+      expect(kt, contains('context.applicationContext.startService'));
       expect(
         kt.contains('private var foregroundRequirementSatisfied'),
         isFalse,
-        reason:
-            'a latch that skips startForeground leaves the next '
-            'startForegroundService timer armed → '
-            'ForegroundServiceDidNotStartInTimeException',
-      );
-      final command = kt.substring(
-        kt.indexOf('override fun onStartCommand'),
-        kt.indexOf('override fun onTaskRemoved'),
-      );
-      expect(command, contains('goForeground('));
-      expect(command, contains('startForeground('), reason: 'via goForeground');
-      expect(
-        command,
-        contains('stopSelf(startId)'),
-        reason:
-            'a refused startForeground() leaves the timer armed; only taking '
-            'the service down cancels it',
+        reason: 'there is no foreground requirement to latch anymore',
       );
     });
 
-    test('startForeground is reached from onStartCommand, not onCreate', () {
-      final create = kt.substring(
-        kt.indexOf('override fun onCreate'),
-        kt.indexOf('override fun onStartCommand'),
+    test('a refused start falls back to the job, not a crash', () {
+      final start = kt.substring(
+        kt.indexOf('fun start(context: Context)'),
+        kt.indexOf('fun scheduleRestart(context: Context)'),
       );
-      expect(
-        create.contains('goForeground'),
-        isFalse,
-        reason:
-            'onCreate is not a startForegroundService delivery; answering '
-            'there does not cancel the delivery timer',
-      );
-      expect(
-        kt.contains('ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING'),
-        isTrue,
-      );
+      expect(start, contains('catch (error: Throwable)'));
+      expect(start, contains('scheduleRestart(context.applicationContext)'));
     });
   });
 

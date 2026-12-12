@@ -136,7 +136,6 @@ void main() {
     // No build of this repo ships a Firebase config, so an FCM default would
     // only ever resolve to "unavailable".
     expect(PushServiceSettings.shared.kind, PushServiceKind.inApp);
-    expect(PushServiceSettings.shared.residentNotification, isFalse);
   });
 
   testWidgets('mode picker persists the transport and reveals its settings', (

@@ -273,9 +273,10 @@ object UnifiedPushManager {
         }
         // Start the engine instead of posting a notification with no content:
         // a "new message" nobody sent is worse than a silent wake, and the
-        // keep-alive service is what brings Dart back. Quiet: a wake must not
-        // paint the connection's notification over the message it fetches.
-        PushKeepAliveService.start(context, quiet = true)
+        // keep-alive service is what brings Dart back. The service posts no
+        // notification of its own, so the wake never covers the message it
+        // fetches.
+        PushKeepAliveService.start(context)
     }
 
     private fun startFallback(context: Context) {

@@ -529,6 +529,7 @@ abstract final class AppStringKeys {
   static const deleteTopic = 'deleteTopic';
   static const readAllFailed = 'readAllFailed';
   static const scheduledDeleteTitle = 'scheduledDeleteTitle';
+  static const autoDeleteNewChatsSection = 'autoDeleteNewChatsSection';
   static const scheduledDeleteEnable = 'scheduledDeleteEnable';
   static const scheduledDeleteDescription = 'scheduledDeleteDescription';
   static const scheduledDeleteDuration = 'scheduledDeleteDuration';
@@ -768,6 +769,7 @@ abstract final class AppStringKeys {
   static const appearanceRoundUnreadCountsHint =
       'appearanceRoundUnreadCountsHint';
   static const appearanceChatFolders = 'appearanceChatFolders';
+  static const chatFolderDisplayModeTitle = 'chatFolderDisplayModeTitle';
   static const appearanceChatFoldersHidden = 'appearanceChatFoldersHidden';
   static const appearanceChatFoldersMenu = 'appearanceChatFoldersMenu';
   static const appearanceChatFoldersTabs = 'appearanceChatFoldersTabs';
@@ -784,6 +786,7 @@ abstract final class AppStringKeys {
   static const chatBehaviorLinks = 'chatBehaviorLinks';
   static const chatBehaviorMedia = 'chatBehaviorMedia';
   static const chatBehaviorOpen = 'chatBehaviorOpen';
+  static const chatBehaviorPinsAndFavorites = 'chatBehaviorPinsAndFavorites';
   static const chatBehaviorSend = 'chatBehaviorSend';
   static const appearanceSimpleMode = 'appearanceSimpleMode';
   static const appearanceSimpleModeDescription =
@@ -1412,6 +1415,7 @@ abstract final class AppStringKeys {
       'chatRestrictedTelegramTosMessage';
   static const chatRestrictedTelegramTosMessageChannel =
       'chatRestrictedTelegramTosMessageChannel';
+  static const chatUnavailableMessage = 'chatUnavailableMessage';
   static const chatRestrictedTitle = 'chatRestrictedTitle';
   static const chatSendFailedBlocked = 'chatSendFailedBlocked';
   static const chatSendFailedGeneric = 'chatSendFailedGeneric';
@@ -2402,6 +2406,7 @@ abstract final class AppStringKeys {
       'groupManagementUsernameUnavailableOrForbidden';
   static const imageEditAdd = 'imageEditAdd';
   static const imageEditAddText = 'imageEditAddText';
+  static const imageEditArrow = 'imageEditArrow';
   static const imageEditBrush = 'imageEditBrush';
   static const imageEditCaptionInputPlaceholder =
       'imageEditCaptionInputPlaceholder';
@@ -2409,13 +2414,24 @@ abstract final class AppStringKeys {
   static const imageEditCropAvatar = 'imageEditCropAvatar';
   static const imageEditDescriptionPlaceholder =
       'imageEditDescriptionPlaceholder';
+  static const imageEditEllipse = 'imageEditEllipse';
+  static const imageEditFit = 'imageEditFit';
+  static const imageEditHighlighter = 'imageEditHighlighter';
+  static const imageEditMosaic = 'imageEditMosaic';
+  static const imageEditMove = 'imageEditMove';
+  static const imageEditNumber = 'imageEditNumber';
   static const imageEditObscure = 'imageEditObscure';
   static const imageEditProcessing = 'imageEditProcessing';
+  static const imageEditRectangle = 'imageEditRectangle';
+  static const imageEditRedo = 'imageEditRedo';
+  static const imageEditRegion = 'imageEditRegion';
   static const imageEditResetCrop = 'imageEditResetCrop';
   static const imageEditRotate = 'imageEditRotate';
+  static const imageEditSolid = 'imageEditSolid';
   static const imagePreviewTitle = 'imagePreviewTitle';
   static const imageEditTextTool = 'imageEditTextTool';
   static const imageEditTitle = 'imageEditTitle';
+  static const imageEditUndo = 'imageEditUndo';
   static const instantViewTitle = 'instantViewTitle';
   static const instantViewTextSize = 'instantViewTextSize';
   static const instantViewExtracting = 'instantViewExtracting';
@@ -2951,6 +2967,48 @@ abstract final class AppStringKeys {
   static const profileAddAccount = 'profileAddAccount';
   static const profileDayMode = 'profileDayMode';
   static const profileDetailAddFriend = 'profileDetailAddFriend';
+  static const profileCommonGroupsEmpty = 'profileCommonGroupsEmpty';
+  static const profileCommonGroupsLoadFailed = 'profileCommonGroupsLoadFailed';
+  static const profileCommonGroupsRetry = 'profileCommonGroupsRetry';
+  static const profileCommonGroupsTitle = 'profileCommonGroupsTitle';
+  static const profileDetailAddToGroup = 'profileDetailAddToGroup';
+  static const profileDetailAddToGroupFailed = 'profileDetailAddToGroupFailed';
+  static const profileDetailAddedToGroup = 'profileDetailAddedToGroup';
+  static const profileDetailNote = 'profileDetailNote';
+  static const profileDetailOpenApp = 'profileDetailOpenApp';
+  static const profileDetailPersonalChannel = 'profileDetailPersonalChannel';
+  static const profileDetailUnblockFailed = 'profileDetailUnblockFailed';
+  static const editProfileEmojiStatus = 'editProfileEmojiStatus';
+  static const editProfileMusic = 'editProfileMusic';
+  static const editProfileName = 'editProfileName';
+  static const editProfileNameFootnote = 'editProfileNameFootnote';
+  static const editProfilePersonalChannel = 'editProfilePersonalChannel';
+  static const editProfileRemovePersonalChannel =
+      'editProfileRemovePersonalChannel';
+  static const messageActionAddToProfileMusic =
+      'messageActionAddToProfileMusic';
+  static const messageActionAddToProfileMusicFailed =
+      'messageActionAddToProfileMusicFailed';
+  static const messageActionAddedToProfileMusic =
+      'messageActionAddedToProfileMusic';
+  static const profileMusicEmpty = 'profileMusicEmpty';
+  static const profileMusicHint = 'profileMusicHint';
+  static const profileMusicOnProfile = 'profileMusicOnProfile';
+  static const profileUsernameActiveSection = 'profileUsernameActiveSection';
+  static const profileUsernameCollectibleSection =
+      'profileUsernameCollectibleSection';
+  static const profileUsernameDisabledSection =
+      'profileUsernameDisabledSection';
+  static const profileUsernameManagerTitle = 'profileUsernameManagerTitle';
+  static const botInfoBotFatherNote = 'botInfoBotFatherNote';
+  static const botInfoDescription = 'botInfoDescription';
+  static const botInfoDescriptionHint = 'botInfoDescriptionHint';
+  static const botInfoEditTitle = 'botInfoEditTitle';
+  static const botInfoShortDescription = 'botInfoShortDescription';
+  static const botInfoShortDescriptionHint = 'botInfoShortDescriptionHint';
+  static const personalChatPickerEmpty = 'personalChatPickerEmpty';
+  static const profileDetailChannelSubscribers =
+      'profileDetailChannelSubscribers';
   static const profileDetailAddFriendDone = 'profileDetailAddFriendDone';
   static const profileDetailAddFriendFailed = 'profileDetailAddFriendFailed';
   static const profileDetailArchivedPosts = 'profileDetailArchivedPosts';
@@ -5283,6 +5341,9 @@ abstract final class AppStringKeys {
   static const appearancePreviewAlbumSenderTitle =
       'appearancePreviewAlbumSenderTitle';
   static const appearancePreviewAlbumCaption = 'appearancePreviewAlbumCaption';
+  static const appearancePreviewReplySenderName =
+      'appearancePreviewReplySenderName';
+  static const appearancePreviewReplyQuote = 'appearancePreviewReplyQuote';
   static const appearancePreviewGroupTitle = 'appearancePreviewGroupTitle';
   static const messageBubblePreviewRepositoryLong =
       'messageBubblePreviewRepositoryLong';
