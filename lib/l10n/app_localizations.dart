@@ -1415,6 +1415,7 @@ abstract final class AppStringKeys {
       'chatRestrictedTelegramTosMessage';
   static const chatRestrictedTelegramTosMessageChannel =
       'chatRestrictedTelegramTosMessageChannel';
+  static const chatUnavailableMessage = 'chatUnavailableMessage';
   static const chatRestrictedTitle = 'chatRestrictedTitle';
   static const chatSendFailedBlocked = 'chatSendFailedBlocked';
   static const chatSendFailedGeneric = 'chatSendFailedGeneric';
