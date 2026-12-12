@@ -3007,6 +3007,8 @@ abstract final class AppStringKeys {
   static const botInfoShortDescription = 'botInfoShortDescription';
   static const botInfoShortDescriptionHint = 'botInfoShortDescriptionHint';
   static const personalChatPickerEmpty = 'personalChatPickerEmpty';
+  static const profileDetailChannelSubscribers =
+      'profileDetailChannelSubscribers';
   static const profileDetailAddFriendDone = 'profileDetailAddFriendDone';
   static const profileDetailAddFriendFailed = 'profileDetailAddFriendFailed';
   static const profileDetailArchivedPosts = 'profileDetailArchivedPosts';
