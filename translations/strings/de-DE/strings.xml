@@ -4460,4 +4460,6 @@
     <string name="botInfoBotFatherNote">Befehle, Menü-Schaltfläche und weitere Einstellungen werden über @BotFather verwaltet.</string>
     <string name="personalChatPickerEmpty">Noch keine geeigneten Kanäle. Ein persönlicher Kanal muss ein Kanal sein, den du verwaltest.</string>
     <string name="profileDetailChannelSubscribers">{value1} Abonnenten</string>
+    <string name="topicChatBotNewThreadTitle">Neuer Thread</string>
+    <string name="topicChatBotNewThreadBody">Sende eine beliebige Nachricht, um einen neuen Thread zu erstellen.</string>
 </resources>

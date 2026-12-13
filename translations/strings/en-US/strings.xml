@@ -4460,4 +4460,6 @@
     <string name="botInfoBotFatherNote">Commands, menu button and other settings are managed via @BotFather.</string>
     <string name="personalChatPickerEmpty">No suitable channels yet. A personal channel must be a channel you administer.</string>
     <string name="profileDetailChannelSubscribers">{value1} subscribers</string>
+    <string name="topicChatBotNewThreadTitle">New Thread</string>
+    <string name="topicChatBotNewThreadBody">Type any message to create a new thread.</string>
 </resources>

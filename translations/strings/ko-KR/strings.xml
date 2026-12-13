@@ -4442,4 +4442,6 @@
     <string name="botInfoBotFatherNote">명령, 메뉴 버튼 등 기타 설정은 @BotFather에서 관리합니다.</string>
     <string name="personalChatPickerEmpty">아직 적절한 채널이 없습니다. 개인 채널은 관리 중인 채널이어야 합니다.</string>
     <string name="profileDetailChannelSubscribers">구독자 {value1}명</string>
+    <string name="topicChatBotNewThreadTitle">새 스레드</string>
+    <string name="topicChatBotNewThreadBody">아무 메시지나 입력하면 새 스레드가 만들어집니다.</string>
 </resources>

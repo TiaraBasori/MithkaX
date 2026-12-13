@@ -4460,4 +4460,6 @@
     <string name="botInfoBotFatherNote">Los comandos, el botón de menú y otros ajustes se gestionan mediante @BotFather.</string>
     <string name="personalChatPickerEmpty">Aún no hay canales adecuados. Un canal personal debe ser un canal que administres.</string>
     <string name="profileDetailChannelSubscribers">{value1} suscriptores</string>
+    <string name="topicChatBotNewThreadTitle">Nuevo hilo</string>
+    <string name="topicChatBotNewThreadBody">Escribe cualquier mensaje para crear un nuevo hilo.</string>
 </resources>
