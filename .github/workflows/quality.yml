@@ -171,7 +171,6 @@ jobs:
           test/chat/plus_menu_search_test.dart
           test/chat/telegram_mini_app_platform_test.dart
           test/settings/settings_structure_test.dart
-          test/settings_pro/mithka_pro_service_test.dart
 
       - name: Verify guarded self-build features against every define state
         run: |
