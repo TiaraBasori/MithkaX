@@ -450,6 +450,10 @@
     <string name="appearanceAlwaysShowMessageTime">始终显示消息时间</string>
     <string name="appearanceAvatarOnlineStatus">头像显示在线状态</string>
     <string name="appearanceAvatarOnlineStatusNote">在私聊头像右下角显示状态点：在线为绿色，离线后 15、30、60 分钟内依次为黄、橙、红色。</string>
+    <string name="desktopNextChat">下一个聊天</string>
+    <string name="desktopPinImage">图片置顶</string>
+    <string name="desktopPreviousChat">上一个聊天</string>
+    <string name="desktopReopenChat">重新打开已关闭的聊天窗口</string>
     <string name="doubleTapActionNone">无</string>
     <string name="doubleTapActionSendReaction">发送回应</string>
     <string name="doubleTapIncoming">双击收到的消息</string>
@@ -1597,6 +1601,7 @@
     <string name="downloadsPause">暂停下载</string>
     <string name="downloadsPauseAllDownloads">暂停所有下载</string>
     <string name="downloadsPausedProgress">已暂停 · {value1} / {value2}</string>
+    <string name="downloadsPrioritize">优先下载</string>
     <string name="downloadsRefreshDownloads">刷新下载</string>
     <string name="downloadsRemoveAndDeleteFile">移除并删除文件</string>
     <string name="downloadsRemoveAndKeepCachedFile">删除并保留缓存文件</string>
@@ -2115,6 +2120,7 @@
     <string name="historyTransferNote">导出包含当前账号的全部保留副本与媒体内容；导入整库替换当前账号的镜像。</string>
     <string name="historyTransferSection">数据管理</string>
     <string name="historyTransferTitle">导出与导入</string>
+    <string name="imageAutoMask">自动遮盖敏感文字</string>
     <string name="imageEditAdd">添加</string>
     <string name="imageEditAddText">添加文字</string>
     <string name="imageEditArrow">箭头</string>
@@ -2140,7 +2146,16 @@
     <string name="imageEditTextTool">文字</string>
     <string name="imageEditTitle">编辑图片</string>
     <string name="imageEditUndo">撤销</string>
+    <string name="imageExtractText">提取文字</string>
+    <string name="imageMaskNone">未检测到电话号码、长数字或邮箱地址</string>
+    <string name="imageMaskReview">请在发送前检查遮盖区域，可能有遗漏。</string>
+    <string name="imageNoText">未识别到文字</string>
     <string name="imagePreviewTitle">图片预览</string>
+    <string name="imageScanFailed">此设备无法识别文字</string>
+    <string name="imageShareFailed">无法分享图片</string>
+    <string name="imageStitch">拼接长截图</string>
+    <string name="imageStitchFailed">请按顺序选择宽度相同且有重叠部分的截图。</string>
+    <string name="imageWatermark">水印</string>
     <string name="instantViewTextSize">文字大小</string>
     <string name="instantViewExtracting">正在提取文章…</string>
     <string name="instantViewOpenLocal">在即时预览中打开</string>
@@ -2485,6 +2500,8 @@
     <plurals name="messagePollVotes">
         <item quantity="other">{count} 票</item>
     </plurals>
+    <string name="messageRemindMe">在收藏夹中提醒我</string>
+    <string name="messageReminderScheduled">已设置提醒</string>
     <string name="messageRepliesEmpty">暂无回复</string>
     <string name="messageRepliesTitle">回复</string>
     <string name="messageRepliesUnavailable">这条消息暂不能查看回复</string>
@@ -3195,6 +3212,8 @@
     <string name="savedMessagesSourceChat">源聊天</string>
     <string name="savedMessagesTagLabel">标签标签</string>
     <string name="savedMessagesTapToRetry">点击重试</string>
+    <string name="savedTags">标签</string>
+    <string name="savedTagsHint">给收藏的消息添加表情回应即可创建标签。</string>
     <string name="scheduledMessagesContentAnimation">GIF</string>
     <string name="scheduledMessagesContentDefault">定时消息</string>
     <string name="scheduledMessagesContentDocument">文件</string>
@@ -3221,6 +3240,7 @@
     <string name="scheduledMessagesSendWhenOnline">上线时发送</string>
     <string name="scheduledMessagesTitle">定时消息</string>
     <string name="scheduledMessagesTitleForChatValue1">定时 · {value1}</string>
+    <string name="searchDateRange">日期范围</string>
     <string name="searchHistoryClearAction">清空</string>
     <string name="searchHistoryClearMessage">确定要清空搜索历史吗？</string>
     <string name="searchHistoryClearTitle">清空搜索历史</string>
@@ -4030,6 +4050,7 @@
     <string name="updateStageExtracting">正在解压…</string>
     <string name="updateStageStaging">准备重启…</string>
     <string name="updateStageVerifying">正在校验…</string>
+    <string name="uploadTone">上传铃声</string>
     <string name="videoDebuggerBufferHealth">缓冲状态</string>
     <string name="videoDebuggerCache">缓存</string>
     <string name="videoDebuggerChunkDescription">区块 {value1}，{value2}，{value3}</string>

@@ -450,6 +450,10 @@
     <string name="appearanceAlwaysShowMessageTime">메시지 시간 항상 표시</string>
     <string name="appearanceAvatarOnlineStatus">프로필 사진에 온라인 상태 표시</string>
     <string name="appearanceAvatarOnlineStatusNote">비공개 채팅 프로필 사진의 오른쪽 아래에 색 점을 표시합니다. 온라인은 초록색이며, 마지막 접속이 15·30·60분 이내이면 노랑·주황·빨강입니다.</string>
+    <string name="desktopNextChat">다음 대화</string>
+    <string name="desktopPinImage">이미지 항상 위에 표시</string>
+    <string name="desktopPreviousChat">이전 대화</string>
+    <string name="desktopReopenChat">닫은 대화 창 다시 열기</string>
     <string name="doubleTapActionNone">없음</string>
     <string name="doubleTapActionSendReaction">리액션 보내기</string>
     <string name="doubleTapIncoming">받은 메시지 두 번 탭</string>
@@ -1597,6 +1601,7 @@
     <string name="downloadsPause">다운로드 일시 중지</string>
     <string name="downloadsPauseAllDownloads">모든 다운로드 일시정지</string>
     <string name="downloadsPausedProgress">일시정지됨 · {value1} / {value2}</string>
+    <string name="downloadsPrioritize">먼저 다운로드</string>
     <string name="downloadsRefreshDownloads">다운로드 새로 고침</string>
     <string name="downloadsRemoveAndDeleteFile">파일 제거 및 삭제</string>
     <string name="downloadsRemoveAndKeepCachedFile">캐시된 파일 제거 및 보관</string>
@@ -2115,6 +2120,7 @@
     <string name="historyTransferNote">내보내기는 이 계정의 모든 보관 복사본과 미디어 스냅샷을 포함합니다. 가져오기는 이 계정의 미러를 전체 교체합니다.</string>
     <string name="historyTransferSection">데이터 관리</string>
     <string name="historyTransferTitle">내보내기 및 가져오기</string>
+    <string name="imageAutoMask">민감한 텍스트 가리기</string>
     <string name="imageEditAdd">추가</string>
     <string name="imageEditAddText">텍스트 추가</string>
     <string name="imageEditArrow">화살표</string>
@@ -2140,7 +2146,16 @@
     <string name="imageEditTextTool">텍스트</string>
     <string name="imageEditTitle">이미지 편집</string>
     <string name="imageEditUndo">실행 취소</string>
+    <string name="imageExtractText">텍스트 추출</string>
+    <string name="imageMaskNone">전화번호, 긴 숫자 또는 이메일 주소를 찾지 못했습니다</string>
+    <string name="imageMaskReview">보내기 전에 빠진 곳이 없는지 확인하세요.</string>
+    <string name="imageNoText">텍스트를 찾을 수 없음</string>
     <string name="imagePreviewTitle">이미지 미리보기</string>
+    <string name="imageScanFailed">이 기기에서 텍스트를 인식하지 못했습니다</string>
+    <string name="imageShareFailed">이미지를 공유하지 못했습니다</string>
+    <string name="imageStitch">스크린샷 이어 붙이기</string>
+    <string name="imageStitchFailed">너비가 같고 일부가 겹치는 스크린샷을 순서대로 선택하세요.</string>
+    <string name="imageWatermark">워터마크</string>
     <string name="instantViewTextSize">글자 크기</string>
     <string name="instantViewExtracting">기사를 추출하는 중…</string>
     <string name="instantViewOpenLocal">인스턴트 뷰로 열기</string>
@@ -2485,6 +2500,8 @@
     <plurals name="messagePollVotes">
         <item quantity="other">{count}표</item>
     </plurals>
+    <string name="messageRemindMe">저장한 메시지에서 알림 받기</string>
+    <string name="messageReminderScheduled">알림이 예약되었습니다</string>
     <string name="messageRepliesEmpty">아직 답글이 없습니다</string>
     <string name="messageRepliesTitle">답글</string>
     <string name="messageRepliesUnavailable">이 메시지의 답글을 볼 수 없습니다</string>
@@ -3195,6 +3212,8 @@
     <string name="savedMessagesSourceChat">소스 채팅</string>
     <string name="savedMessagesTagLabel">태그 라벨</string>
     <string name="savedMessagesTapToRetry">다시 시도하려면 탭하세요.</string>
+    <string name="savedTags">태그</string>
+    <string name="savedTagsHint">저장한 메시지에 반응을 추가해 태그를 만드세요.</string>
     <string name="scheduledMessagesContentAnimation">GIF</string>
     <string name="scheduledMessagesContentDefault">예약 메시지</string>
     <string name="scheduledMessagesContentDocument">파일</string>
@@ -3221,6 +3240,7 @@
     <string name="scheduledMessagesSendWhenOnline">온라인일 때 보내기</string>
     <string name="scheduledMessagesTitle">예약 메시지</string>
     <string name="scheduledMessagesTitleForChatValue1">예약 · {value1}</string>
+    <string name="searchDateRange">날짜 범위</string>
     <string name="searchHistoryClearAction">지우기</string>
     <string name="searchHistoryClearMessage">검색 기록을 모두 지울까요?</string>
     <string name="searchHistoryClearTitle">검색 기록 지우기</string>
@@ -4030,6 +4050,7 @@
     <string name="updateStageExtracting">압축 푸는 중…</string>
     <string name="updateStageStaging">재시작 준비 중…</string>
     <string name="updateStageVerifying">확인 중…</string>
+    <string name="uploadTone">소리 업로드</string>
     <string name="videoDebuggerBufferHealth">버퍼 상태</string>
     <string name="videoDebuggerCache">캐시</string>
     <string name="videoDebuggerChunkDescription">청크 {value1}, {value2}, {value3}</string>

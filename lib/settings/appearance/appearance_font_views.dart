@@ -1688,7 +1688,6 @@ class _SystemEmojiPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final families = EmojiFontChoice.platformEmojiFontFallback();
     return SizedBox(
       width: 26,
       height: 26,
@@ -1697,10 +1696,10 @@ class _SystemEmojiPreview extends StatelessWidget {
           glyph,
           textAlign: TextAlign.center,
           style: TextStyle(
+            inherit: false,
+            color: DefaultTextStyle.of(context).style.color,
             fontSize: 22,
             height: 1,
-            fontFamily: families.firstOrNull,
-            fontFamilyFallback: families.skip(1).toList(),
           ),
         ),
       ),

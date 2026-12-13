@@ -115,10 +115,6 @@ void main() {
   });
 
   group('post-switch behaviour on Android', () {
-    // The app no longer exits after a switch: native defers the alias change
-    // while this window's task is based on an alias it would disable, applies
-    // it when the user leaves and retires the task then. The old moveToBack
-    // "step aside" behaviour is gone too.
     test('a successful Android switch no longer steps aside', () async {
       final calls = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -229,18 +225,7 @@ void main() {
     ).readAsStringSync();
 
     test('currentIcon and setIcon never run on the platform main thread', () {
-      expect(
-        kt.contains('"currentIcon" -> Thread {'),
-        isTrue,
-        reason:
-            'the up-to-61 PMS reads must leave the UI thread; a freeze '
-            'there is the crash-once signature on the first post-switch cold '
-            'start',
-      );
-      // Shape-independent: what matters is that the 61 component writes run
-      // inside the worker thread of the setIcon branch, not that they hang off
-      // a particular local helper name (an earlier pin on `fun applyIcon()`
-      // broke the moment the branch was restructured).
+      expect(kt, contains('"currentIcon" -> Thread {'));
       final branch = kt.substring(kt.indexOf('"setIcon" -> {'));
       final worker = branch.indexOf('Thread {');
       final write = branch.indexOf('setLauncherIcon(name)');
@@ -248,7 +233,7 @@ void main() {
       expect(
         write,
         greaterThan(worker),
-        reason: 'the 61 component writes must run on the worker thread',
+        reason: 'run the switch on the worker thread',
       );
     });
 
@@ -262,17 +247,8 @@ void main() {
         isTrue,
       );
       expect(kt.contains('private fun applyPendingLauncherIcon('), isTrue);
-      expect(
-        kt.contains(
-          'val baseAliases = aliases.values + '
-          'primordialDefaultAlias.className',
-        ),
-        isTrue,
-        reason:
-            'a task opened from the shipped default alias is just as '
-            'closeable as one on any other alias',
-      );
-      expect(kt.contains('baseAliases.contains(base.className)'), isTrue);
+      expect(kt, contains('base.className in aliases.values'));
+      expect(kt, contains('base.className != target'));
       expect(
         kt.contains(
           'if (leftByUser && !isInPictureInPictureMode && '
@@ -314,7 +290,7 @@ void main() {
       final quit = kt.substring(
         kt.indexOf('private fun quitAfterIconChange()'),
       );
-      final apply = quit.indexOf('applyLauncherIcon(pending)');
+      final apply = quit.indexOf('applyPendingLauncherIcon(closeTask = false)');
       final kill = quit.indexOf('Process.killProcess(Process.myPid())');
       expect(apply, isNonNegative);
       expect(
@@ -366,67 +342,41 @@ void main() {
       );
     });
 
-    test('cold start self-heals when every alias is dead', () {
-      // An update that removed the chosen alias can disable everything; the
-      // app then vanishes from the launcher. exteraless runs the same repair.
-      expect(
-        kt.contains('private fun ensureLauncherAliasEnabled()'),
-        isTrue,
-        reason: 'the self-heal must exist',
-      );
-      expect(
-        kt.contains('Thread { ensureLauncherAliasEnabled() }.start()'),
-        isTrue,
-        reason:
-            'the repair makes up to 62 PMS reads; on the main thread that '
-            'is the same launch freeze this round removed',
-      );
-      // The repair must re-root at the shipped default, which resolves live
-      // from its manifest state. Shape-independent: what matters is that the
-      // enabled-state write inside the repair targets `primordialDefaultAlias`
-      // (an earlier pin spelled out the indentation and broke on a wrap).
+    test(
+      'switching writes each live alias once with its manifest polarity',
+      () {
+        final apply = kt.substring(
+          kt.indexOf('private fun applyLauncherIcon('),
+          kt.indexOf('private fun listSystemFonts()'),
+        );
+        expect(apply, contains('changes[selected] = if (target == "default")'));
+        expect(apply, contains('for (key in activeLauncherIcons())'));
+        expect(apply, contains('if (key == target) continue'));
+        expect(
+          apply,
+          matches(
+            RegExp(
+              r'changes\[component\] = if \(key == "default"\) \{\s*'
+              r'PackageManager.COMPONENT_ENABLED_STATE_DISABLED\s*'
+              r'\} else \{\s*PackageManager.COMPONENT_ENABLED_STATE_DEFAULT',
+            ),
+          ),
+        );
+        expect(apply, contains('packageManager.setComponentEnabledSettings('));
+        expect(apply, contains('for ((component, state) in changes)'));
+      },
+    );
+
+    test('startup repairs missing and duplicate entries off the UI thread', () {
       final repair = kt.substring(
         kt.indexOf('private fun ensureLauncherAliasEnabled()'),
         kt.indexOf('/// Refreshes the recents/switcher entry'),
       );
-      final enableCall = repair.indexOf(
-        'packageManager.setComponentEnabledSetting(',
-      );
-      final target = repair.indexOf('primordialDefaultAlias,', enableCall);
-      final nextCall = repair.indexOf(
-        'packageManager.setComponentEnabledSetting(',
-        enableCall + 1,
-      );
-      expect(
-        enableCall,
-        isNonNegative,
-        reason: 'the repair must write a state',
-      );
-      expect(
-        target,
-        allOf(
-          greaterThan(enableCall),
-          lessThan(nextCall == -1 ? repair.length : nextCall),
-        ),
-        reason: 'repair targets the primordial alias',
-      );
-      expect(
-        repair,
-        contains('PackageManager.COMPONENT_ENABLED_STATE_ENABLED'),
-      );
-    });
-
-    test('non-target aliases return to STATE_DEFAULT, not DISABLED', () {
-      expect(
-        kt.contains(
-          'component,\n                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,',
-        ),
-        isTrue,
-        reason:
-            'STATE_DEFAULT on a manifest-disabled alias is the same '
-            'disabled component without the ENABLED->DISABLED runtime '
-            'transition that closes the task',
-      );
+      expect(kt, contains('Thread { ensureLauncherAliasEnabled() }.start()'));
+      expect(repair, contains('active.isEmpty() -> applyLauncherIcon('));
+      expect(repair, contains('active.size > 1'));
+      expect(repair, contains('preferredLauncherIcon(active)'));
+      expect(kt, contains('active.firstOrNull { it != "default" }'));
     });
 
     test('the native side no longer exposes moveToBack', () {

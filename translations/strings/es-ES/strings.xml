@@ -450,6 +450,10 @@
     <string name="appearanceAlwaysShowMessageTime">Mostrar siempre la hora del mensaje</string>
     <string name="appearanceAvatarOnlineStatus">Estado en línea en los avatares</string>
     <string name="appearanceAvatarOnlineStatusNote">Muestra un punto de color en la esquina inferior derecha del avatar de un chat privado: verde si está en línea y luego amarillo, naranja y rojo si se conectó por última vez hace 15, 30 o 60 minutos.</string>
+    <string name="desktopNextChat">Chat siguiente</string>
+    <string name="desktopPinImage">Mantener imagen al frente</string>
+    <string name="desktopPreviousChat">Chat anterior</string>
+    <string name="desktopReopenChat">Reabrir ventana de chat cerrada</string>
     <string name="doubleTapActionNone">Ninguna</string>
     <string name="doubleTapActionSendReaction">Enviar reacción</string>
     <string name="doubleTapIncoming">Doble toque en mensajes recibidos</string>
@@ -1604,6 +1608,7 @@
     <string name="downloadsPause">Pausar descarga</string>
     <string name="downloadsPauseAllDownloads">Pausar todas las descargas</string>
     <string name="downloadsPausedProgress">En pausa · {value1} / {value2}</string>
+    <string name="downloadsPrioritize">Descargar primero</string>
     <string name="downloadsRefreshDownloads">Actualizar descargas</string>
     <string name="downloadsRemoveAndDeleteFile">Quitar y eliminar archivo</string>
     <string name="downloadsRemoveAndKeepCachedFile">Eliminar y mantener el archivo en caché</string>
@@ -2122,6 +2127,7 @@
     <string name="historyTransferNote">La exportación cubre todas las copias guardadas e instantáneas de medios de esta cuenta; la importación reemplaza por completo el espejo de esta cuenta.</string>
     <string name="historyTransferSection">Gestión de datos</string>
     <string name="historyTransferTitle">Exportar e importar</string>
+    <string name="imageAutoMask">Ocultar datos sensibles</string>
     <string name="imageEditAdd">Añadir</string>
     <string name="imageEditAddText">Añadir texto</string>
     <string name="imageEditArrow">Flecha</string>
@@ -2147,7 +2153,16 @@
     <string name="imageEditTextTool">Texto</string>
     <string name="imageEditTitle">Editar imagen</string>
     <string name="imageEditUndo">Deshacer</string>
+    <string name="imageExtractText">Extraer texto</string>
+    <string name="imageMaskNone">No se encontraron teléfonos, números largos ni correos electrónicos</string>
+    <string name="imageMaskReview">Comprueba las zonas ocultas antes de enviar. Puede faltar algún dato.</string>
+    <string name="imageNoText">No se encontró texto</string>
     <string name="imagePreviewTitle">Vista previa de imagen</string>
+    <string name="imageScanFailed">No se pudo reconocer el texto en este dispositivo</string>
+    <string name="imageShareFailed">No se pudo compartir la imagen</string>
+    <string name="imageStitch">Unir capturas</string>
+    <string name="imageStitchFailed">Selecciona en orden capturas superpuestas del mismo ancho.</string>
+    <string name="imageWatermark">Marca de agua</string>
     <string name="instantViewTextSize">Tamaño del texto</string>
     <string name="instantViewExtracting">Extrayendo el artículo…</string>
     <string name="instantViewOpenLocal">Abrir vista instantánea</string>
@@ -2493,6 +2508,8 @@
         <item quantity="one">{count} voto</item>
         <item quantity="other">{count} votos</item>
     </plurals>
+    <string name="messageRemindMe">Recordarme en Mensajes guardados</string>
+    <string name="messageReminderScheduled">Recordatorio programado</string>
     <string name="messageRepliesEmpty">Aún no hay respuestas</string>
     <string name="messageRepliesTitle">Respuestas</string>
     <string name="messageRepliesUnavailable">Las respuestas no están disponibles para este mensaje</string>
@@ -3206,6 +3223,8 @@
     <string name="savedMessagesSourceChat">chat fuente</string>
     <string name="savedMessagesTagLabel">Etiqueta de etiqueta</string>
     <string name="savedMessagesTapToRetry">Toca para volver a intentarlo</string>
+    <string name="savedTags">Etiquetas</string>
+    <string name="savedTagsHint">Reacciona a un mensaje guardado para crear una etiqueta.</string>
     <string name="scheduledMessagesContentAnimation">GIF</string>
     <string name="scheduledMessagesContentDefault">Mensaje programado</string>
     <string name="scheduledMessagesContentDocument">Archivo</string>
@@ -3232,6 +3251,7 @@
     <string name="scheduledMessagesSendWhenOnline">Enviar cuando esté en línea</string>
     <string name="scheduledMessagesTitle">Mensajes programados</string>
     <string name="scheduledMessagesTitleForChatValue1">Programados · {value1}</string>
+    <string name="searchDateRange">Intervalo de fechas</string>
     <string name="searchHistoryClearAction">Borrar</string>
     <string name="searchHistoryClearMessage">¿Seguro que quieres borrar tu historial de búsqueda?</string>
     <string name="searchHistoryClearTitle">Borrar historial de búsqueda</string>
@@ -4043,6 +4063,7 @@
     <string name="updateStageExtracting">Descomprimiendo…</string>
     <string name="updateStageStaging">Preparando el reinicio…</string>
     <string name="updateStageVerifying">Verificando…</string>
+    <string name="uploadTone">Subir sonido</string>
     <string name="videoDebuggerBufferHealth">Estado del búfer</string>
     <string name="videoDebuggerCache">Caché</string>
     <string name="videoDebuggerChunkDescription">Bloque {value1}, {value2}, {value3}</string>
