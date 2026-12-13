@@ -450,6 +450,10 @@
     <string name="appearanceAlwaysShowMessageTime">Always show message time</string>
     <string name="appearanceAvatarOnlineStatus">Online status on avatars</string>
     <string name="appearanceAvatarOnlineStatusNote">Shows a coloured dot at the bottom-right of a private chat’s avatar: green while online, then yellow, orange and red for a last seen within 15, 30 and 60 minutes.</string>
+    <string name="desktopNextChat">Next chat</string>
+    <string name="desktopPinImage">Keep image on top</string>
+    <string name="desktopPreviousChat">Previous chat</string>
+    <string name="desktopReopenChat">Reopen closed chat window</string>
     <string name="doubleTapActionNone">None</string>
     <string name="doubleTapActionSendReaction">Send reaction</string>
     <string name="doubleTapIncoming">Double-tap incoming messages</string>
@@ -1604,6 +1608,7 @@
     <string name="downloadsPause">Pause download</string>
     <string name="downloadsPauseAllDownloads">Pause all downloads</string>
     <string name="downloadsPausedProgress">Paused · {value1} / {value2}</string>
+    <string name="downloadsPrioritize">Download first</string>
     <string name="downloadsRefreshDownloads">Refresh downloads</string>
     <string name="downloadsRemoveAndDeleteFile">Remove and delete file</string>
     <string name="downloadsRemoveAndKeepCachedFile">Remove and keep cached file</string>
@@ -2122,6 +2127,7 @@
     <string name="historyTransferNote">Export covers every kept copy and media snapshot of this account; import replaces this account’s mirror wholesale.</string>
     <string name="historyTransferSection">Data management</string>
     <string name="historyTransferTitle">Export and import</string>
+    <string name="imageAutoMask">Mask sensitive text</string>
     <string name="imageEditAdd">Add</string>
     <string name="imageEditAddText">Add text</string>
     <string name="imageEditArrow">Arrow</string>
@@ -2147,7 +2153,16 @@
     <string name="imageEditTextTool">Text</string>
     <string name="imageEditTitle">Edit Image</string>
     <string name="imageEditUndo">Undo</string>
+    <string name="imageExtractText">Extract text</string>
+    <string name="imageMaskNone">No phone numbers, long numbers or email addresses found</string>
+    <string name="imageMaskReview">Check the masks before sending. Some details may be missed.</string>
+    <string name="imageNoText">No text found</string>
     <string name="imagePreviewTitle">Image preview</string>
+    <string name="imageScanFailed">Couldn’t recognize text on this device</string>
+    <string name="imageShareFailed">Couldn’t share the image</string>
+    <string name="imageStitch">Stitch screenshots</string>
+    <string name="imageStitchFailed">Choose overlapping screenshots of the same width in order.</string>
+    <string name="imageWatermark">Watermark</string>
     <string name="instantViewTextSize">Text size</string>
     <string name="instantViewExtracting">Extracting article…</string>
     <string name="instantViewOpenLocal">Open instant view</string>
@@ -2493,6 +2508,8 @@
         <item quantity="one">{count} vote</item>
         <item quantity="other">{count} votes</item>
     </plurals>
+    <string name="messageRemindMe">Remind me in Saved Messages</string>
+    <string name="messageReminderScheduled">Reminder scheduled</string>
     <string name="messageRepliesEmpty">No replies yet</string>
     <string name="messageRepliesTitle">Replies</string>
     <string name="messageRepliesUnavailable">Replies are not available for this message</string>
@@ -3206,6 +3223,8 @@
     <string name="savedMessagesSourceChat">source chat</string>
     <string name="savedMessagesTagLabel">Tag label</string>
     <string name="savedMessagesTapToRetry">Tap to retry</string>
+    <string name="savedTags">Tags</string>
+    <string name="savedTagsHint">React to a saved message to create a tag.</string>
     <string name="scheduledMessagesContentAnimation">GIF</string>
     <string name="scheduledMessagesContentDefault">Scheduled message</string>
     <string name="scheduledMessagesContentDocument">File</string>
@@ -3232,6 +3251,7 @@
     <string name="scheduledMessagesSendWhenOnline">Send when online</string>
     <string name="scheduledMessagesTitle">Scheduled messages</string>
     <string name="scheduledMessagesTitleForChatValue1">Scheduled · {value1}</string>
+    <string name="searchDateRange">Date range</string>
     <string name="searchHistoryClearAction">Clear</string>
     <string name="searchHistoryClearMessage">Are you sure you want to clear your search history?</string>
     <string name="searchHistoryClearTitle">Clear search history</string>
@@ -4043,6 +4063,7 @@
     <string name="updateStageExtracting">Unpacking…</string>
     <string name="updateStageStaging">Preparing to restart…</string>
     <string name="updateStageVerifying">Verifying…</string>
+    <string name="uploadTone">Upload sound</string>
     <string name="videoDebuggerBufferHealth">Buffer health</string>
     <string name="videoDebuggerCache">Cache</string>
     <string name="videoDebuggerChunkDescription">Chunk {value1}, {value2}, {value3}</string>

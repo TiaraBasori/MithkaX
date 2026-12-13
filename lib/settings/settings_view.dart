@@ -26,6 +26,7 @@ import '../components/app_interactive_surface.dart';
 import '../components/settings_window_chrome.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
+import '../platform/ohos_support.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'about_view.dart';
@@ -126,18 +127,11 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   Widget build(BuildContext context) {
-    final destinations =
-        _destinations(context)
-            .where(
-              (destination) =>
-                  widget.allowSessionLifecycleActions ||
-                  destination.id != 'mithka-account-backup',
-            )
-            .toList()
-          ..sort((a, b) {
-            final groupOrder = a.group.compareTo(b.group);
-            return groupOrder != 0 ? groupOrder : a.order.compareTo(b.order);
-          });
+    final destinations = _destinations(context)
+      ..sort((a, b) {
+        final groupOrder = a.group.compareTo(b.group);
+        return groupOrder != 0 ? groupOrder : a.order.compareTo(b.order);
+      });
     final query = _searchController.text.trim().toLowerCase();
     final hits = query.isEmpty
         ? const <_SearchHit>[]
@@ -1000,16 +994,23 @@ class _SettingsViewState extends State<SettingsView> {
           'auto download',
         ],
       ),
-      _SettingsDestination(
-        id: 'mithka-account-backup',
-        owner: _SettingsOwner.mithka,
-        group: 5,
-        order: 10,
-        titleKey: AppStringKeys.accountBackupTitle,
-        icon: HeroAppIcons.cloudArrowDown,
-        destination: () => const AccountBackupView(),
-        searchTerms: const ['backup', 'restore', 'session', 'export', 'import'],
-      ),
+      if (widget.allowSessionLifecycleActions && !isOhosTarget)
+        _SettingsDestination(
+          id: 'mithka-account-backup',
+          owner: _SettingsOwner.mithka,
+          group: 5,
+          order: 10,
+          titleKey: AppStringKeys.accountBackupTitle,
+          icon: HeroAppIcons.cloudArrowDown,
+          destination: () => const AccountBackupView(),
+          searchTerms: const [
+            'backup',
+            'restore',
+            'session',
+            'export',
+            'import',
+          ],
+        ),
       _SettingsDestination(
         id: 'telegram-language',
         owner: _SettingsOwner.telegram,

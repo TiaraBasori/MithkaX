@@ -21,6 +21,10 @@ concurrency:
   group: platform-builds-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MDK_APPLE_SDK_URL: https://github.com/TiaraBasori/MithkaX/releases/download/mdk-apple-sdk-20261213/mdk-sdk-apple.zip
+  MDK_APPLE_SDK_SHA256: c74b912dc49b05021ee3980b1b9e44063301f793bd6c8b5f346ba76b397745ea
+
 jobs:
   ios:
     name: iOS release with Firebase

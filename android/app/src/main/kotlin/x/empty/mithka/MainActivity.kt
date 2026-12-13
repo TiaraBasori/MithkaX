@@ -113,44 +113,35 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun ensureLauncherAliasEnabled() {
-        // The common case is answered by ONE binder read: the primordial
-        // manifest-enabled alias still in (or explicitly) its DEFAULT state
-        // resolves as live — either the user never chose an icon, or the
-        // choice was made through this build's own switcher.
-        //
-        // This runs on a bare `Thread`, and Android installs its
-        // KillApplicationHandler as the DEFAULT uncaught-exception handler for
-        // every thread: one RuntimeException out of the PackageManager while
-        // the launcher's PACKAGE_CHANGED storm is still settling kills the
-        // process on the loading page. Repair is best-effort — never fatal.
         try {
-            val primordialState = packageManager.getComponentEnabledSetting(
-                primordialDefaultAlias,
-            )
-            if (primordialState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ||
-                primordialState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            ) {
-                return
-            }
-            for ((_, className) in launcherAliases()) {
-                val state = packageManager.getComponentEnabledSetting(
-                    ComponentName(packageName, className),
-                )
-                if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                    return
+            synchronized(launcherLock) {
+                val active = activeLauncherIcons()
+                when {
+                    active.isEmpty() -> applyLauncherIcon(pendingLauncherIcon() ?: "default")
+                    active.size > 1 -> {
+                        // Older builds accidentally re-enabled the shipped default
+                        // alongside the chosen icon. Respect the live task's alias
+                        // until the user leaves, just as for a manual switch.
+                        setLauncherIcon(pendingLauncherIcon() ?: preferredLauncherIcon(active))
+                    }
                 }
             }
-            // Nothing is live: re-root the launcher at the shipped default so this
-            // launch already resolves, and the home screen gets its icon back.
-            packageManager.setComponentEnabledSetting(
-                primordialDefaultAlias,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
         } catch (error: Exception) {
             Log.w("MainActivity", "Could not repair the launcher alias", error)
         }
     }
+
+    private fun activeLauncherIcons(): List<String> {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(packageName)
+        val activeClasses = packageManager.queryIntentActivities(intent, 0)
+            .mapTo(mutableSetOf()) { it.activityInfo.name }
+        return launcherAliases().filterValues { it in activeClasses }.keys.toList()
+    }
+
+    private fun preferredLauncherIcon(active: List<String>): String =
+        active.firstOrNull { it != "default" } ?: "default"
 
     /// Refreshes the recents/switcher entry so it always shows the app name
     /// and the current launcher icon. Flutter sets the task description via
@@ -158,10 +149,7 @@ class MainActivity : FlutterFragmentActivity() {
     /// (PlatformPlugin), which wipes the manifest icon; this re-applies the
     /// icon for the alias that is actually live.
     ///
-    /// The PackageManager reads live off the main thread: currentLauncherIcon()
-    /// can cost up to 40+ serialized binder reads, and doing them on the UI
-    /// thread during onResume blocks the first Flutter render frame
-    /// (cold-start crash-once after an icon switch).
+    /// Keep the launcher query off the first Flutter render frame.
     private fun updateTaskDescription() {
         Thread {
             // Like ensureLauncherAliasEnabled: this thread's failures must not
@@ -475,14 +463,7 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isSupported" -> result.success(true)
-                    // Up to 61 serialized PackageManager binder reads; on the
-                    // cold start right after the first icon switch these land
-                    // while PackageManager is still churning through the 60
-                    // component-state writes and their PACKAGE_CHANGED
-                    // broadcasts, which froze the loading page's main thread
-                    // until ANR (crash-once-then-fine). Off the main thread,
-                    // the loading page keeps painting and the Dart future just
-                    // resolves a few ms later.
+                    // Query the package manager off the platform thread.
                     "currentIcon" -> Thread {
                         try {
                             val current = currentLauncherIcon()
@@ -513,13 +494,6 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("invalid_icon", "Unknown app icon", null)
                             return@setMethodCallHandler
                         }
-                        // All 61 component writes go through the package
-                        // manager's serialized write lock. Doing them on the
-                        // platform main thread freezes every frame while the
-                        // writes land — and, right after the first switch,
-                        // while PACKAGE_CHANGED broadcasts storm every
-                        // launcher. A background thread keeps the switch UI
-                        // (and its result callback) off that lock.
                         Thread {
                             try {
                                 setLauncherIcon(name)
@@ -715,6 +689,10 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 var clipboardDescription: ClipDescription? = null
                 val requestedMimeType: String?
+                if (call.method == "recognizeText") {
+                    recognizeImageText(call.arguments as? ByteArray, result)
+                    return@setMethodCallHandler
+                }
                 if (call.method == "writeImage") {
                     val bytes = call.arguments as? ByteArray
                     if (bytes == null || bytes.isEmpty()) {
@@ -1108,6 +1086,9 @@ class MainActivity : FlutterFragmentActivity() {
         @Volatile
         private var flutterEngineDestroyedOrdinal = 0
 
+        // Activity recreation can overlap startup repair and an icon switch.
+        private val launcherLock = Any()
+
         /** A launcher icon chosen while its switch would close this window. */
         private const val PENDING_LAUNCHER_ICON = "pending"
 
@@ -1326,7 +1307,7 @@ class MainActivity : FlutterFragmentActivity() {
      * its alias until the user leaves the app; [applyPendingLauncherIcon] then
      * switches and retires the task, and the next open starts a fresh one.
      */
-    private fun setLauncherIcon(name: String) {
+    private fun setLauncherIcon(name: String) = synchronized(launcherLock) {
         val aliases = launcherAliases()
         // MithkaX ships the Mithka X mark as the default identity.
         val target = if (aliases.containsKey(name)) name else "mithkax_default"
@@ -1337,13 +1318,13 @@ class MainActivity : FlutterFragmentActivity() {
         val base = currentTaskBaseComponent()
         val baseIsOtherAlias = base == null ||
             (base.packageName == packageName &&
-                baseAliases.contains(base.className) &&
-                base.className != aliases[target])
+                base.className in aliases.values &&
+                base.className != target)
         if (baseIsOtherAlias) {
-            launcherIconPrefs().edit().putString(PENDING_LAUNCHER_ICON, target).apply()
-            return
+            launcherIconPrefs().edit().putString(PENDING_LAUNCHER_ICON, name).apply()
+        } else {
+            applyLauncherIcon(name)
         }
-        applyLauncherIcon(target)
     }
 
     private fun launcherIconPrefs() =
@@ -1354,7 +1335,7 @@ class MainActivity : FlutterFragmentActivity() {
             ?.takeIf { launcherAliases().containsKey(it) }
 
     /** Applies a deferred switch; [closeTask] retires the window it was waiting on. */
-    private fun applyPendingLauncherIcon(closeTask: Boolean) {
+    private fun applyPendingLauncherIcon(closeTask: Boolean) = synchronized(launcherLock) {
         val pending = pendingLauncherIcon() ?: return
         try {
             applyLauncherIcon(pending)
@@ -1376,13 +1357,7 @@ class MainActivity : FlutterFragmentActivity() {
      * would still start on the old alias.
      */
     private fun quitAfterIconChange() {
-        pendingLauncherIcon()?.let { pending ->
-            try {
-                applyLauncherIcon(pending)
-            } catch (e: Exception) {
-                Log.w("MainActivity", "Could not apply the chosen launcher icon", e)
-            }
-        }
+        applyPendingLauncherIcon(closeTask = false)
         endProcess()
     }
 
@@ -1418,44 +1393,38 @@ class MainActivity : FlutterFragmentActivity() {
     private fun applyLauncherIcon(target: String) {
         val aliases = launcherAliases()
 
-        // Enable the target alias first so there's never a window where no
-        // launcher icon alias is active — that can cause a crash when the
-        // user returns to the launcher before the switch completes.
-        val targetComponent = ComponentName(packageName, aliases[target]!!)
-        packageManager.setComponentEnabledSetting(
-            targetComponent,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-
-        // The manifest-enabled primordial alias must be explicitly
-        // disabled whenever another alias (including the default clone) is
-        // the target — STATE_DEFAULT would resolve it back to ENABLED and
-        // put a second launcher icon on the home screen. This transition
-        // (ENABLED -> DISABLED at runtime) is the one and only switch that
-        // Android answers by closing the app: it happens exactly once, on
-        // the user's first icon choice away from the shipped default.
-        packageManager.setComponentEnabledSetting(
-            primordialDefaultAlias,
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-
-        for ((key, className) in aliases) {
-            if (key == target) continue
-            val component = ComponentName(packageName, className)
-            // Every alias in the map ships disabled in the manifest. Returning
-            // a non-target alias to STATE_DEFAULT resolves to the same disabled
-            // alias but keeps the runtime transition off the ENABLED ->
-            // DISABLED path Android uses to force-close the task, so switches
-            // after the first never visibly close the app.
-            packageManager.setComponentEnabledSetting(
-                component,
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                PackageManager.DONT_KILL_APP,
-            )
+        // Only the shipped default is enabled in the manifest. Resetting it
+        // to STATE_DEFAULT while selecting another icon would show both.
+        val changes = linkedMapOf<ComponentName, Int>()
+        val selected = ComponentName(packageName, aliases.getValue(target))
+        changes[selected] = if (target == "default") {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         }
-        launcherIconPrefs().edit().remove(PENDING_LAUNCHER_ICON).apply()
+
+        // On older Android enable the new entry before retiring the previous
+        // ones. Android 13+ can publish the entire change atomically.
+        for (key in activeLauncherIcons()) {
+            if (key == target) continue
+            val component = ComponentName(packageName, aliases.getValue(key))
+            changes[component] = if (key == "default") {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.setComponentEnabledSettings(changes.map { (component, state) ->
+                PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+            })
+        } else {
+            for ((component, state) in changes) {
+                packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+            }
+        }
+        // quitAfterIconChange can kill the process immediately after this call.
+        launcherIconPrefs().edit().remove(PENDING_LAUNCHER_ICON).commit()
     }
 
     private fun listSystemFonts(): List<String> {

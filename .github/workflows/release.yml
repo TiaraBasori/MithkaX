@@ -58,6 +58,8 @@ env:
   FLUTTER_VERSION: '3.44.2'
   SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
   CI_COMMIT: ${{ inputs.source_commit || github.sha }}
+  MDK_APPLE_SDK_URL: https://github.com/TiaraBasori/MithkaX/releases/download/mdk-apple-sdk-20261213/mdk-sdk-apple.zip
+  MDK_APPLE_SDK_SHA256: c74b912dc49b05021ee3980b1b9e44063301f793bd6c8b5f346ba76b397745ea
 
 jobs:
   quality:
@@ -1169,6 +1171,7 @@ jobs:
           # is captured here and classified below instead: this is the only
           # way the signing-only tolerance can see a non-zero status at all.
           flutter build hap --target-platform ohos-arm64 --release \
+            --dart-define="MITHKA_OHOS=true" \
             --build-name="${{ needs.prepare.outputs.app_version }}" \
             --build-number="${{ needs.prepare.outputs.version_code }}" \
             --dart-define="I_DONT_FUCKING_CARE_ABOUT_TOS=false" \

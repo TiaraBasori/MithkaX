@@ -23,6 +23,7 @@ import '../chat/messages/message_double_tap_action.dart';
 import '../chat/messages/quick_reaction_choice.dart';
 import '../components/app_icons.dart';
 import '../platform/adaptive_platform.dart';
+import '../platform/windows_appearance.dart';
 import 'app_theme.dart';
 import 'custom_message_bubble_background.dart';
 import 'emoji_font_catalog.dart';
@@ -1524,7 +1525,8 @@ class ThemeController extends ChangeNotifier {
     AppearanceMode.light => Brightness.light,
     AppearanceMode.dark => Brightness.dark,
     AppearanceMode.system =>
-      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      WindowsAppearance.shared.value ??
+          WidgetsBinding.instance.platformDispatcher.platformBrightness,
   };
 
   bool get themingEnabled => _themingEnabled;
@@ -2253,12 +2255,8 @@ class ThemeController extends ChangeNotifier {
     final cached = _effectiveFontFamilyChainCache;
     if (cached != null) return cached;
     final textFamilies = _normalFontFamilyChain(base);
-    // Emoji families go LAST: every emoji pack font carries its own ASCII
-    // digits, spaces and punctuation at emoji-scale metrics, and any position
-    // ahead of a text face lets those glyphs claim characters the text font
-    // did not cover — inflating number spacing and word gaps app-wide. At the
-    // tail only true emoji (codepoints no text face has) fall through, which
-    // is exactly "render emoji with the emoji font".
+    // Only the downloaded pack's private alias can extend the text chain.
+    // Native emoji resolution belongs to the engine's own fallback.
     return _effectiveFontFamilyChainCache = dedupeFontFamilies([
       ...textFamilies,
       ...effectiveEmojiFontFamilies,
@@ -2783,8 +2781,7 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The emoji families that actually paint: the selected pack, or the
-  /// platform emoji font when the system row is selected.
+  /// Explicit emoji fallback: the registered pack alias, if one is loaded.
   List<String> get effectiveEmojiFontFamilies => _emojiFontChoice.fontFamilies;
 
   Future<void> loadSelectedEmojiFontIfAvailable() async {

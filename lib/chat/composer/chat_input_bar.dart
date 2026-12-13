@@ -1403,7 +1403,7 @@ class _ChatInputBarState extends State<ChatInputBar>
   bool get _mentionSuggestionsVisible {
     if (!_focus.hasFocus || _mentionCandidates.isEmpty) return false;
     final expected = _mentionQuery;
-    final active = activeMentionQuery(_controller.text, _controller.selection);
+    final active = _currentMentionQuery();
     return expected != null &&
         active != null &&
         active.start == expected.start &&
@@ -1831,7 +1831,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                       else if (_botCommandCandidates.isNotEmpty)
                         _botCommandMenu()
                       else if (_mentionSuggestionsVisible)
-                        _mentionMenu()
+                        _MentionPopup(child: _mentionMenu())
                       else if (_quickReplyContextVisible &&
                           _quickReplies.isNotEmpty)
                         _quickReplyContextMenu(),
@@ -2290,6 +2290,8 @@ class _ChatInputBarState extends State<ChatInputBar>
   }
 
   Widget _mentionMenu() {
+    // A lazy list may finish building rows after a tap clears the live list.
+    final candidates = _mentionCandidates;
     final c = context.colors;
     return TextFieldTapRegion(
       child: Padding(
@@ -2300,10 +2302,11 @@ class _ChatInputBarState extends State<ChatInputBar>
           child: ListView.separated(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
-            itemCount: _mentionCandidates.length,
+            itemCount: candidates.length,
+            primary: false,
             separatorBuilder: (_, _) => const InsetDivider(leadingInset: 54),
             itemBuilder: (context, index) {
-              final candidate = _mentionCandidates[index];
+              final candidate = candidates[index];
               return GestureDetector(
                 key: ValueKey('mentionCandidate-${candidate.userId}'),
                 behavior: HitTestBehavior.opaque,
@@ -4622,7 +4625,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                     active: false,
                     onTap: _pickAudio,
                   ),
-                  if (!Platform.isMacOS)
+                  if (supportsLocationLookup)
                     _desktopIcon(
                       key: const ValueKey('desktopComposerLocationAction'),
                       icon: HeroAppIcons.locationDot,
@@ -5275,7 +5278,7 @@ class _ChatInputBarState extends State<ChatInputBar>
           ),
           () => widget.onStartCall(false),
         ),
-      if (!Platform.isMacOS)
+      if (supportsLocationLookup)
         (
           HeroAppIcons.locationDot.data,
           AppStrings.t(AppStringKeys.composerLocation),
@@ -5396,7 +5399,7 @@ class _ChatInputBarState extends State<ChatInputBar>
               : AppStringKeys.composerVoiceCall,
           () => widget.onStartCall(false),
         ),
-      if (!Platform.isMacOS)
+      if (supportsLocationLookup)
         (
           HeroAppIcons.locationDot,
           AppStringKeys.composerLocation,
@@ -6568,57 +6571,54 @@ class _ChatInputBarState extends State<ChatInputBar>
     ),
   );
 
-  /// Fixed slots inside the 318pt panel, so nothing moves between states:
-
-  /// switcher 8–42, status line 82–126, record button 142–226 (centre 184,
-
-  /// halo 128–240), helper line centred on 260.
-
   Widget _mobileVoicePanel() {
+    final showVideo = !isOhosTarget;
+    final switcherHeight = showVideo ? 42.0 : 0.0;
     final recordingBusy =
         _recording || _startingRecording || _stoppingRecording;
     return Container(
       key: const ValueKey('composerMobileVoicePanel'),
-      height: 318,
+      height: 276 + switcherHeight,
       width: double.infinity,
       color: _composerDockedSurfaceColor,
       child: Stack(
         children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: _composerSegmentSwitcher(
-              key: const ValueKey('voicePanelSegments'),
-              segments: [
-                (
-                  key: const ValueKey('voicePanelVoiceMessage'),
-                  icon: HeroAppIcons.microphone,
-                  label: AppStrings.t(
-                    AppStringKeys.voiceNotePreviewVoiceMessage,
+          if (showVideo)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: _composerSegmentSwitcher(
+                key: const ValueKey('voicePanelSegments'),
+                segments: [
+                  (
+                    key: const ValueKey('voicePanelVoiceMessage'),
+                    icon: HeroAppIcons.microphone,
+                    label: AppStrings.t(
+                      AppStringKeys.voiceNotePreviewVoiceMessage,
+                    ),
+                    selected: true,
+                    onTap: () {},
                   ),
-                  selected: true,
-                  onTap: () {},
-                ),
-                (
-                  key: const ValueKey('voicePanelVideoMessage'),
-                  icon: HeroAppIcons.video,
-                  label: AppStrings.t(
-                    AppStringKeys.videoNotePreviewVideoMessage,
+                  (
+                    key: const ValueKey('voicePanelVideoMessage'),
+                    icon: HeroAppIcons.video,
+                    label: AppStrings.t(
+                      AppStringKeys.videoNotePreviewVideoMessage,
+                    ),
+                    selected: false,
+                    onTap: recordingBusy
+                        ? null
+                        : () {
+                            _setPanel(_Panel.none);
+                            unawaited(_recordVideoNote());
+                          },
                   ),
-                  selected: false,
-                  onTap: recordingBusy
-                      ? null
-                      : () {
-                          _setPanel(_Panel.none);
-                          unawaited(_recordVideoNote());
-                        },
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Positioned(
-            top: 82,
+            top: 40 + switcherHeight,
             height: 44,
             left: 24,
             right: 24,
@@ -6626,16 +6626,14 @@ class _ChatInputBarState extends State<ChatInputBar>
           ),
           Positioned(
             // The 112pt halo's box, centred on the record button.
-            top: 128,
+            top: 86 + switcherHeight,
             height: 112,
             left: 0,
             right: 0,
             child: _mobileVoiceRecordControls(),
           ),
           Positioned(
-            // The 242–278 helper slot, grown by 4pt each way so the Settings
-            // button keeps a 44pt hit area; its text stays centred on 260.
-            top: 238,
+            top: 196 + switcherHeight,
             height: 44,
             left: 24,
             right: 24,

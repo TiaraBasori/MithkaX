@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../platform/ohos_support.dart';
+
 const mithkaProMonthlyProductId = 'x.empty.mithka.pro.monthly';
 const mithkaProYearlyProductId = 'x.empty.mithka.pro.yearly';
 
@@ -190,6 +192,7 @@ bool supporterIconsAvailableForPlatform(
   bool isWeb = kIsWeb,
 }) =>
     !isWeb &&
+    !isOhosTarget &&
     (platform == TargetPlatform.iOS || platform == TargetPlatform.android);
 
 class MithkaProService extends ChangeNotifier {

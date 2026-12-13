@@ -450,6 +450,10 @@
     <string name="appearanceAlwaysShowMessageTime">メッセージ時刻を常に表示</string>
     <string name="appearanceAvatarOnlineStatus">アイコンにオンライン状態を表示</string>
     <string name="appearanceAvatarOnlineStatusNote">プライベートチャットのアイコン右下に色付きの点を表示します。オンラインは緑、最終接続が 15・30・60 分以内なら黄・橙・赤になります。</string>
+    <string name="desktopNextChat">次のチャット</string>
+    <string name="desktopPinImage">画像を最前面に固定</string>
+    <string name="desktopPreviousChat">前のチャット</string>
+    <string name="desktopReopenChat">閉じたチャットウィンドウを再度開く</string>
     <string name="doubleTapActionNone">なし</string>
     <string name="doubleTapActionSendReaction">リアクションを送信</string>
     <string name="doubleTapIncoming">受信メッセージをダブルタップ</string>
@@ -1597,6 +1601,7 @@
     <string name="downloadsPause">ダウンロードを一時停止</string>
     <string name="downloadsPauseAllDownloads">すべてのダウンロードを一時停止</string>
     <string name="downloadsPausedProgress">一時停止中 · {value1} / {value2}</string>
+    <string name="downloadsPrioritize">優先してダウンロード</string>
     <string name="downloadsRefreshDownloads">ダウンロードを更新する</string>
     <string name="downloadsRemoveAndDeleteFile">ファイルの削除と削除</string>
     <string name="downloadsRemoveAndKeepCachedFile">キャッシュされたファイルを削除して保持する</string>
@@ -2115,6 +2120,7 @@
     <string name="historyTransferNote">エクスポートはこのアカウントの全保持コピーとメディアスナップショットを含みます。インポートはこのアカウントのミラー全体を置き換えます。</string>
     <string name="historyTransferSection">データ管理</string>
     <string name="historyTransferTitle">エクスポートとインポート</string>
+    <string name="imageAutoMask">機密情報を隠す</string>
     <string name="imageEditAdd">追加</string>
     <string name="imageEditAddText">テキストを追加</string>
     <string name="imageEditArrow">矢印</string>
@@ -2140,7 +2146,16 @@
     <string name="imageEditTextTool">テキスト</string>
     <string name="imageEditTitle">画像を編集</string>
     <string name="imageEditUndo">元に戻す</string>
+    <string name="imageExtractText">テキストを抽出</string>
+    <string name="imageMaskNone">電話番号、長い数字、メールアドレスは見つかりませんでした</string>
+    <string name="imageMaskReview">見落としがないか送信前に確認してください。</string>
+    <string name="imageNoText">テキストが見つかりません</string>
     <string name="imagePreviewTitle">画像プレビュー</string>
+    <string name="imageScanFailed">この端末でテキストを認識できませんでした</string>
+    <string name="imageShareFailed">画像を共有できませんでした</string>
+    <string name="imageStitch">スクリーンショットを連結</string>
+    <string name="imageStitchFailed">幅が同じで一部が重なる画像を順番に選択してください。</string>
+    <string name="imageWatermark">透かし</string>
     <string name="instantViewTextSize">文字サイズ</string>
     <string name="instantViewExtracting">記事を抽出中…</string>
     <string name="instantViewOpenLocal">インスタントビューで開く</string>
@@ -2485,6 +2500,8 @@
     <plurals name="messagePollVotes">
         <item quantity="other">{count}票</item>
     </plurals>
+    <string name="messageRemindMe">保存したメッセージでリマインド</string>
+    <string name="messageReminderScheduled">リマインダーを設定しました</string>
     <string name="messageRepliesEmpty">返信はまだありません</string>
     <string name="messageRepliesTitle">返信</string>
     <string name="messageRepliesUnavailable">このメッセージの返信は表示できません</string>
@@ -3195,6 +3212,8 @@
     <string name="savedMessagesSourceChat">ソースチャット</string>
     <string name="savedMessagesTagLabel">タグラベル</string>
     <string name="savedMessagesTapToRetry">タップして再試行してください</string>
+    <string name="savedTags">タグ</string>
+    <string name="savedTagsHint">保存したメッセージにリアクションしてタグを作成します。</string>
     <string name="scheduledMessagesContentAnimation">GIF</string>
     <string name="scheduledMessagesContentDefault">予約メッセージ</string>
     <string name="scheduledMessagesContentDocument">ファイル</string>
@@ -3221,6 +3240,7 @@
     <string name="scheduledMessagesSendWhenOnline">オンライン時に送信</string>
     <string name="scheduledMessagesTitle">予約メッセージ</string>
     <string name="scheduledMessagesTitleForChatValue1">予約 · {value1}</string>
+    <string name="searchDateRange">日付範囲</string>
     <string name="searchHistoryClearAction">消去</string>
     <string name="searchHistoryClearMessage">検索履歴をすべて削除しますか？</string>
     <string name="searchHistoryClearTitle">検索履歴を削除</string>
@@ -4030,6 +4050,7 @@
     <string name="updateStageExtracting">展開中…</string>
     <string name="updateStageStaging">再起動の準備中…</string>
     <string name="updateStageVerifying">検証中…</string>
+    <string name="uploadTone">音をアップロード</string>
     <string name="videoDebuggerBufferHealth">バッファ状態</string>
     <string name="videoDebuggerCache">キャッシュ</string>
     <string name="videoDebuggerChunkDescription">チャンク {value1}、{value2}、{value3}</string>

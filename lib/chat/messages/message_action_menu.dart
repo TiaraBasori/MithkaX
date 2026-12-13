@@ -57,6 +57,7 @@ enum MessageAction {
   multiSelect(HeroAppIcons.circleCheck, AppStringKeys.messageActionMultiSelect),
   pinTodo(HeroAppIcons.pin, AppStringKeys.messageActionSetTodo),
   unpinTodo(HeroAppIcons.pin, AppStringKeys.messageActionUnsetTodo),
+  remind(HeroAppIcons.clock, AppStringKeys.messageRemindMe),
   save(HeroAppIcons.thumbtack, AppStringKeys.messageActionFavorite),
   saveSticker(HeroAppIcons.circlePlus, AppStringKeys.imageEditAdd),
   viewStickerSet(HeroAppIcons.tableCells, AppStringKeys.messageActionSticker),
@@ -497,6 +498,7 @@ class MessageActionMenu extends StatelessWidget {
     required this.isPinned,
     required this.onSelect,
     this.allowForwarding = true,
+    this.allowReminder = false,
     this.allowTranslation = true,
     this.allowReply = true,
     this.allowQuote = false,
@@ -515,6 +517,7 @@ class MessageActionMenu extends StatelessWidget {
   final bool isPinned;
   final ValueChanged<MessageAction> onSelect;
   final bool allowForwarding;
+  final bool allowReminder;
   final bool allowTranslation;
 
   /// Offer reply, and quote along with it: a quote is a reply carrying a
@@ -796,7 +799,6 @@ class MessageActionMenu extends StatelessWidget {
   List<MessageAction> _actions(
     TranslationController translation, {
     required bool isDesktop,
-    required bool isMacOS,
   }) {
     // Call logs aren't reactable, but their delivery metadata stays useful.
     if (message.isCall) {
@@ -820,7 +822,7 @@ class MessageActionMenu extends StatelessWidget {
         result.add(MessageAction.translate);
       }
     }
-    if (isMacOS &&
+    if (isDesktop &&
         allowForwarding &&
         message.isPhoto &&
         message.image != null &&
@@ -876,6 +878,13 @@ class MessageActionMenu extends StatelessWidget {
     result.add(MessageAction.multiSelect);
     result.add(isPinned ? MessageAction.unpinTodo : MessageAction.pinTodo);
     if (allowForwarding) result.add(MessageAction.save);
+    if (allowForwarding &&
+        allowReminder &&
+        !message.isService &&
+        !message.isSending &&
+        message.id > 0) {
+      result.add(MessageAction.remind);
+    }
     // 添加 — add any sticker (tgs / webm / webp) to favorites.
     // Non-premium users can't add custom emoji / emoji sets, so hide 添加 + 表情包
     // on single-emoji messages for them (regular stickers stay addable).
@@ -900,7 +909,6 @@ class MessageActionMenu extends StatelessWidget {
     final actions = _actions(
       context.read<TranslationController>(),
       isDesktop: isDesktopTargetPlatform(Theme.of(context).platform),
-      isMacOS: Theme.of(context).platform == TargetPlatform.macOS,
     );
     final availableHeight = MediaQuery.sizeOf(context).height - 24;
     return isDesktopTargetPlatform(Theme.of(context).platform)
@@ -924,7 +932,6 @@ class MessageActionMenu extends StatelessWidget {
     final actions = _actions(
       context.read<TranslationController>(),
       isDesktop: false,
-      isMacOS: platform == TargetPlatform.macOS,
     );
     return mobileDropdownWidthFor(
       longestLabelWidth: _widestLabelWidth(context, actions),
@@ -960,7 +967,6 @@ class MessageActionMenu extends StatelessWidget {
     final actions = _actions(
       context.watch<TranslationController>(),
       isDesktop: isDesktopTargetPlatform(Theme.of(context).platform),
-      isMacOS: Theme.of(context).platform == TargetPlatform.macOS,
     );
     if (_usesVerticalLayout(context)) {
       return _VerticalActionList(
