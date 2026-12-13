@@ -131,6 +131,15 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private fun activeLauncherIcons(): List<String> {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(packageName)
+        val activeClasses = packageManager.queryIntentActivities(intent, 0)
+            .mapTo(mutableSetOf()) { it.activityInfo.name }
+        return launcherAliases().filterValues { it in activeClasses }.keys.toList()
+    }
+
     private fun preferredLauncherIcon(active: List<String>): String =
         active.firstOrNull { it != "default" } ?: "default"
 
