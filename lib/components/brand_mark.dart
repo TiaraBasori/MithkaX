@@ -91,7 +91,10 @@ class BrandMark extends StatelessWidget {
     required double size,
     this.opacity = 1,
     this.colors,
-    this.ring = true,
+    // Off by default: the white rim only reads as separation on the splash's
+    // brand-ladder background; on cards, sheets and title bars it is a stray
+    // halo around every logo placement.
+    this.ring = false,
   }) : box = size,
        ink = null;
 
@@ -117,10 +120,10 @@ class BrandMark extends StatelessWidget {
   /// Overrides the theme-derived gradient (the splash keeps the pale one).
   final List<Color>? colors;
 
-  /// Draws a hairline stroke along the glyph's own edge. On by default for
-  /// the square mark so every logo placement carries the same rim;
-  /// [BrandMark.ink] defaults to off because its box hugs the glyph and the
-  /// stroke would fall outside the box.
+  /// Draws a hairline stroke along the glyph's own edge. Only the splash
+  /// turns it on (the mark and the page share the brand ladder, so the white
+  /// rim is what separates them there); [BrandMark.ink] never wears it
+  /// because its box hugs the glyph and the stroke would fall outside.
   final bool ring;
 
   @override

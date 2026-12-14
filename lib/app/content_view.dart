@@ -978,7 +978,7 @@ class SplashView extends StatelessWidget {
             // The mark's body and the page are both the brand ladder, so a
             // white ring is what separates them; it is drawn inside the mark's
             // box (the box itself is transparent), hugging the ink.
-            BrandMark(size: AppMetric.splashMarkSize),
+            BrandMark(size: AppMetric.splashMarkSize, ring: true),
             const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
             const SizedBox(
               width: AppMetric.splashSpinnerSize,
