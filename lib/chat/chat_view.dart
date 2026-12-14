@@ -78,6 +78,7 @@ import '../settings/ai_translation/apple_pcc_api.dart';
 import '../settings/ai_translation/translation_api.dart';
 import '../settings/ai_translation/translation_controller.dart';
 import '../settings/business/business_tools_views.dart';
+import '../settings/downloads_storage/desktop_document_download.dart';
 import '../settings/privacy_security/blocked_user_service.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/sensitive_content_controller.dart';
@@ -925,6 +926,7 @@ class _ChatViewState extends State<ChatView> {
   bool? _actionMessageLinkAvailable;
   bool? _actionCanReply;
   bool? _actionCanForward;
+  DocumentSaveTarget? _actionSavableDocument;
 
   /// `messageProperties.can_be_deleted_*`. Null while the query is in flight
   /// and whenever it failed: the menu keeps its Delete row hidden until the
@@ -5489,6 +5491,7 @@ class _ChatViewState extends State<ChatView> {
       message: target,
       isPinned: _vm.pinnedMessage?.id == target.id,
       allowForwarding: _vm.canForwardContent,
+      savableDocument: _canSaveDocuments ? _actionSavableDocument : null,
       allowReminder: !_vm.isSecretChat && _actionCanForward == true,
       allowProtectedCopyForward: _protectedCopyEnabled && !target.isService,
       allowTranslation:
