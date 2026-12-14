@@ -1219,6 +1219,8 @@
     <string name="chatRestrictedTelegramTosMessageChannel">此頻道違反 Telegram 服務條款，無法顯示內容。你可以返回聊天列表，或離開此頻道。</string>
     <string name="chatRestrictedTitle">安全提示</string>
     <string name="chatSaveFailed">儲存失敗：{value1}</string>
+    <string name="chatSaveFolderAccessFailed">無法儲存檔案。請確認資料夾是否可用，以及你是否有寫入權限。</string>
+    <string name="chatSaveNotEnoughDiskSpace">磁碟空間不足，無法儲存檔案。</string>
     <string name="chatSaveToFolderFailed">儲存檔案失敗。</string>
     <string name="chatSaveToPhotosFailed">儲存到相簿失敗。</string>
     <string name="chatSaveToPhotosPermissionDenied">請允許存取照片以儲存媒體。</string>
@@ -2949,6 +2951,7 @@
     <string name="profileDetailCopied">已複製</string>
     <string name="profileDetailCopyFailed">複製失敗</string>
     <string name="profileDetailCopyLink">複製連結</string>
+    <string name="profileDetailCopyUsername">複製使用者名稱</string>
     <string name="profileDetailFeaturedPhotos">精選照片</string>
     <string name="profileDetailGifts">禮物</string>
     <string name="profileDetailLocation">所在地</string>
@@ -4442,4 +4445,11 @@
     <string name="botInfoBotFatherNote">命令、選單按鈕等設定請透過 @BotFather 管理。</string>
     <string name="personalChatPickerEmpty">還沒有合適的頻道。個人頻道必須是您管理的頻道。</string>
     <string name="profileDetailChannelSubscribers">{value1} 位訂閱者</string>
+    <string name="profileDetailTelegramId">Telegram ID</string>
+    <string name="profileDetailCopyId">複製 ID</string>
+    <string name="profileDetailCopyLinkAndroid">複製連結 (Android)</string>
+    <string name="profileDetailCopyLinkIos">複製連結 (iOS)</string>
+    <string name="profileDetailChannel">頻道</string>
+    <string name="topicChatBotNewThreadTitle">新話題</string>
+    <string name="topicChatBotNewThreadBody">傳送任意訊息即可建立新話題。</string>
 </resources>

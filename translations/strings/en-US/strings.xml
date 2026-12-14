@@ -1221,6 +1221,8 @@
     <string name="chatRestrictedTelegramTosMessageChannel">This channel can't display content because it violated Telegram's Terms of Service. You can return to the chat list or leave the channel.</string>
     <string name="chatRestrictedTitle">Safety notice</string>
     <string name="chatSaveFailed">Save failed: {value1}</string>
+    <string name="chatSaveFolderAccessFailed">Couldn’t save the file. Check that the folder is available and you have permission to save there.</string>
+    <string name="chatSaveNotEnoughDiskSpace">Not enough disk space to save the file.</string>
     <string name="chatSaveToFolderFailed">Couldn’t save the file.</string>
     <string name="chatSaveToPhotosFailed">Couldn’t save to Photos.</string>
     <string name="chatSaveToPhotosPermissionDenied">Allow Photos access to save this media.</string>
@@ -2960,6 +2962,7 @@
     <string name="profileDetailCopied">Copied</string>
     <string name="profileDetailCopyFailed">Couldn’t copy</string>
     <string name="profileDetailCopyLink">Copy link</string>
+    <string name="profileDetailCopyUsername">Copy username</string>
     <string name="profileDetailFeaturedPhotos">Featured photos</string>
     <string name="profileDetailGifts">Gifts</string>
     <string name="profileDetailLocation">Location</string>
@@ -4460,4 +4463,11 @@
     <string name="botInfoBotFatherNote">Commands, menu button and other settings are managed via @BotFather.</string>
     <string name="personalChatPickerEmpty">No suitable channels yet. A personal channel must be a channel you administer.</string>
     <string name="profileDetailChannelSubscribers">{value1} subscribers</string>
+    <string name="profileDetailTelegramId">Telegram ID</string>
+    <string name="profileDetailCopyId">Copy ID</string>
+    <string name="profileDetailCopyLinkAndroid">Copy link (Android)</string>
+    <string name="profileDetailCopyLinkIos">Copy link (iOS)</string>
+    <string name="profileDetailChannel">Channel</string>
+    <string name="topicChatBotNewThreadTitle">New Thread</string>
+    <string name="topicChatBotNewThreadBody">Type any message to create a new thread.</string>
 </resources>

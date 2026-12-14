@@ -1221,6 +1221,8 @@
     <string name="chatRestrictedTelegramTosMessageChannel">Este canal no puede mostrar contenido porque infringió los Términos de servicio de Telegram. Puedes volver a la lista de chats o salir del canal.</string>
     <string name="chatRestrictedTitle">Aviso de seguridad</string>
     <string name="chatSaveFailed">No se pudo guardar: {value1}</string>
+    <string name="chatSaveFolderAccessFailed">No se pudo guardar el archivo. Comprueba que la carpeta esté disponible y que tengas permiso de escritura.</string>
+    <string name="chatSaveNotEnoughDiskSpace">No hay suficiente espacio en disco para guardar el archivo.</string>
     <string name="chatSaveToFolderFailed">No se pudo guardar el archivo.</string>
     <string name="chatSaveToPhotosFailed">No se pudo guardar en Fotos.</string>
     <string name="chatSaveToPhotosPermissionDenied">Permite el acceso a Fotos para guardar este archivo.</string>
@@ -2960,6 +2962,7 @@
     <string name="profileDetailCopied">Copiado</string>
     <string name="profileDetailCopyFailed">No se pudo copiar</string>
     <string name="profileDetailCopyLink">Copiar enlace</string>
+    <string name="profileDetailCopyUsername">Copiar nombre de usuario</string>
     <string name="profileDetailFeaturedPhotos">Fotos destacadas</string>
     <string name="profileDetailGifts">Regalos</string>
     <string name="profileDetailLocation">Ubicación</string>
@@ -4460,4 +4463,11 @@
     <string name="botInfoBotFatherNote">Los comandos, el botón de menú y otros ajustes se gestionan mediante @BotFather.</string>
     <string name="personalChatPickerEmpty">Aún no hay canales adecuados. Un canal personal debe ser un canal que administres.</string>
     <string name="profileDetailChannelSubscribers">{value1} suscriptores</string>
+    <string name="profileDetailTelegramId">ID de Telegram</string>
+    <string name="profileDetailCopyId">Copiar ID</string>
+    <string name="profileDetailCopyLinkAndroid">Copiar enlace (Android)</string>
+    <string name="profileDetailCopyLinkIos">Copiar enlace (iOS)</string>
+    <string name="profileDetailChannel">Canal</string>
+    <string name="topicChatBotNewThreadTitle">Nuevo hilo</string>
+    <string name="topicChatBotNewThreadBody">Escribe cualquier mensaje para crear un nuevo hilo.</string>
 </resources>

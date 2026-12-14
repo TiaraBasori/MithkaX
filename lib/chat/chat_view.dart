@@ -34,6 +34,7 @@ import '../app/video_split_controller.dart';
 import '../auth/account_store.dart';
 import '../auth/telegram_country_names.dart';
 import '../call/call_manager.dart';
+import '../channels/bot_topic_prompt.dart';
 import '../channels/topic_list_actions.dart';
 import '../channels/topic_list_host.dart';
 import '../channels/topic_list_row.dart';
@@ -77,6 +78,7 @@ import '../settings/ai_translation/apple_pcc_api.dart';
 import '../settings/ai_translation/translation_api.dart';
 import '../settings/ai_translation/translation_controller.dart';
 import '../settings/business/business_tools_views.dart';
+import '../settings/downloads_storage/desktop_document_download.dart';
 import '../settings/privacy_security/blocked_user_service.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/sensitive_content_controller.dart';
@@ -924,6 +926,7 @@ class _ChatViewState extends State<ChatView> {
   bool? _actionMessageLinkAvailable;
   bool? _actionCanReply;
   bool? _actionCanForward;
+  DocumentSaveTarget? _actionSavableDocument;
 
   /// `messageProperties.can_be_deleted_*`. Null while the query is in flight
   /// and whenever it failed: the menu keeps its Delete row hidden until the
@@ -3143,6 +3146,66 @@ class _ChatViewState extends State<ChatView> {
               showsUnreadCount: true,
             ),
           ),
+        // The new-topic island: the card and the corner circle cross-fade in
+        // their own fixed slots, while the PLUS is one shared element that
+        // flies between them — the corner circle's big plus hops up and
+        // shrinks into the card glyph's badge, and back, so the two states
+        // read as the same affordance changing clothes, not two widgets
+        // swapping.
+        if (_showsBotTopicIsland && _vm.canCreateForumTopics)
+          Positioned(
+            left: AppSpacing.lg,
+            right: AppSpacing.lg,
+            bottom: 12,
+            child: IgnorePointer(
+              // The hidden card still occupies its slot while fading; it
+              // must not eat taps meant for the transcript beneath it.
+              ignoring: !_botTopicIslandVisible,
+              child: AnimatedScale(
+                scale: _botTopicIslandVisible ? 1 : 0.96,
+                duration: AppMotion.duration(context, AppMotion.quick),
+                curve: _botTopicIslandVisible
+                    ? AppMotion.standard
+                    : AppMotion.accelerate,
+                child: AnimatedOpacity(
+                  opacity: _botTopicIslandVisible ? 1 : 0,
+                  duration: AppMotion.duration(context, AppMotion.quick),
+                  curve: _botTopicIslandVisible
+                      ? AppMotion.standard
+                      : AppMotion.accelerate,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppMetric.maxBannerWidth,
+                      ),
+                      child: BotTopicNewTopicButton(
+                        onTap: () => unawaited(_openCreateTopicDialog()),
+                        // The badge is drawn by the flying overlay below.
+                        flyBadge: false,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (_showsBotTopicIsland && _vm.canCreateForumTopics)
+          AnimatedPositioned(
+            right: _botTopicCornerRightInset(
+              newMessagesPlacement,
+              bottomIndicator,
+            ),
+            bottom: 12,
+            duration: AppMotion.duration(context, AppMotion.quick),
+            curve: AppMotion.standard,
+            child: IgnorePointer(
+              // The faded circle must not steal taps meant for the card.
+              ignoring: _botTopicIslandVisible,
+              child: _botTopicNewTopicCornerButton(),
+            ),
+          ),
+        if (_showsBotTopicIsland && _vm.canCreateForumTopics)
+          _botTopicFlyingPlus(newMessagesPlacement, bottomIndicator),
         if (transcriptReady &&
             newMessagesPlacement == ChatNewMessagesControlPlacement.bottom)
           Positioned(
@@ -3206,7 +3269,6 @@ class _ChatViewState extends State<ChatView> {
   }
 
   /// The floating suggestion or hint card, or null when neither applies.
-
   Widget? get _searchOverlay {
     if (!_search.isActive) return null;
     final showsSuggestions = _search.activeToken != null;
@@ -3337,6 +3399,155 @@ class _ChatViewState extends State<ChatView> {
   /// Small button (bottom-right of the transcript) to return to the newest
 
   /// message; shown only when the user has scrolled up.
+
+  /// Whether the bot-forum All view shows its "new topic" affordances at all:
+  /// the transcript is live and nothing else (selection, search, a single
+  /// topic view, missing rights) has claimed the corner.
+  bool get _showsBotTopicIsland =>
+      _initialTranscriptReady &&
+      !_isSelecting &&
+      !_search.isActive &&
+      _vm.isBotTopicChat &&
+      !_vm.isForumTopicTranscript &&
+      _vm.canCreateForumTopics;
+
+  /// The tall card owns the corner while the reader rests at the bottom;
+  /// scrolling away hands the corner to the compact circle + jump controls.
+  bool get _botTopicIslandVisible => !_showJumpDown;
+
+  /// Estimated width of the unread/new-messages pill, so the new-topic
+  /// circle can clear it without measuring a widget that may not exist yet.
+  static const double _unreadPillEstimatedWidth = 120;
+
+  /// The circle's corner inset: it rides 8pt left of the live corner
+  /// control — the jump button's 40pt slot, or the wider new-messages pill
+  /// when that is what the reader sees. The AnimatedPositioned turns the
+  /// swap into a slide, so the circle glides to whichever control appears.
+  double _botTopicCornerRightInset(
+    ChatNewMessagesControlPlacement placement,
+    ChatBottomIndicator indicator,
+  ) {
+    var inset = 16.0 + 40 + 8;
+    if (placement == ChatNewMessagesControlPlacement.bottom &&
+        indicator != ChatBottomIndicator.jumpToBottom) {
+      inset += _unreadPillEstimatedWidth - 40;
+    }
+    return inset;
+  }
+
+  /// The compact new-topic affordance for a scrolled-up transcript: an
+  /// accent-filled circle with a white plus, the same language as the
+  /// reference client's corner cluster.
+  Widget _botTopicNewTopicCornerButton() {
+    // Exactly the jump button's 40pt circle. The plus is not drawn here: it
+    // is the flying shared element, so the icon visibly hops from here into
+    // the card instead of fading in two places at once.
+    return GestureDetector(
+      key: const ValueKey('chat-new-topic-corner-button'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => unawaited(_openCreateTopicDialog()),
+      child: AnimatedScale(
+        scale: _botTopicIslandVisible ? 0.6 : 1,
+        duration: AppMotion.duration(context, AppMotion.quick),
+        curve: _botTopicIslandVisible
+            ? AppMotion.accelerate
+            : AppMotion.emphasized,
+        child: AnimatedOpacity(
+          opacity: _botTopicIslandVisible ? 0 : 1,
+          duration: AppMotion.duration(context, AppMotion.quick),
+          curve: _botTopicIslandVisible
+              ? AppMotion.accelerate
+              : AppMotion.emphasized,
+          child: Container(
+            width: botTopicCornerBadgeSize,
+            height: botTopicCornerBadgeSize,
+            decoration: BoxDecoration(
+              color: AppTheme.brand,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The shared plus badge: one widget that IS the plus in both states. At
+  /// rest it sits as the card glyph's badge; scrolled away it inflates to
+  /// the corner circle itself. The corner circle fades beneath it while the
+  /// badge flies between the two spots, so the plus is never seen twice.
+  Widget _botTopicFlyingPlus(
+    ChatNewMessagesControlPlacement placement,
+    ChatBottomIndicator indicator,
+  ) {
+    final overlay = context.findRenderObject() as RenderBox?;
+    final slot =
+        botTopicCardBadgeSlotKey.currentContext?.findRenderObject()
+            as RenderBox?;
+    Rect? cardRect;
+    if (slot != null && slot.attached && slot.hasSize && overlay != null) {
+      cardRect = slot.localToGlobal(Offset.zero, ancestor: overlay) & slot.size;
+    }
+    final circleRight = _botTopicCornerRightInset(placement, indicator);
+    const circleBottom = 12.0;
+    const circleSize = botTopicCornerBadgeSize;
+    const circleTop = -circleBottom - circleSize;
+    final circleLeft = -circleRight - circleSize;
+    final target = _botTopicIslandVisible
+        ? (cardRect ??
+              const Rect.fromLTWH(
+                -140,
+                -190,
+                botTopicCardBadgeSize,
+                botTopicCardBadgeSize,
+              ))
+        : Rect.fromLTWH(
+            circleLeft + (circleSize - botTopicCardBadgeSize) / 2,
+            circleTop + (circleSize - botTopicCardBadgeSize) / 2,
+            botTopicCardBadgeSize,
+            botTopicCardBadgeSize,
+          );
+    // At rest (card) the badge is the glyph's small 18.5pt badge; scrolled
+    // away it inflates to the full 40pt corner circle.
+    final t = _botTopicIslandVisible ? 0.0 : 1.0;
+    // Grow from the card badge to the full circle: the size change and the
+    // position flight run on the same curve so the badge stretches along
+    // its own path. The plus icon rides the same interpolation, so it grows
+    // with the badge instead of snapping between two sizes.
+    final size =
+        botTopicCardBadgeSize +
+        (botTopicCornerBadgeSize - botTopicCardBadgeSize) * t;
+    final center = target.center;
+    return AnimatedPositioned(
+      key: const ValueKey('chat-new-topic-flying-plus'),
+      left: center.dx - size / 2,
+      top: center.dy - size / 2,
+      width: size,
+      height: size,
+      duration: AppMotion.duration(context, AppMotion.quick),
+      curve: AppMotion.emphasized,
+      child: IgnorePointer(
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppTheme.brand,
+            shape: BoxShape.circle,
+          ),
+          child: AppIcon(
+            HeroAppIcons.plus,
+            size: botTopicBadgePlusSize(size),
+            color: AppTheme.onBrand,
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _jumpToBottomButton() {
     final c = context.colors;
@@ -4192,10 +4403,11 @@ class _ChatViewState extends State<ChatView> {
             ],
           )
         : titleText;
-    // A group often has no idle subtitle. Keep one scaled status line so
-    // typing, cancellation and fallback glyphs cannot move the transcript.
-    final hasStatusLine =
-        subtitle.isNotEmpty || (!_vm.isChannel && !_vm.isSavedMessages);
+    // The status line renders only when it has something to say. An empty
+    // placeholder line would still claim its height and push the title high
+    // off the header's midline, so a private chat with no online status
+    // keeps the header title centered instead.
+    final hasStatusLine = subtitle.isNotEmpty;
     final statusStyle = DefaultTextStyle.of(context).style.copyWith(
       fontSize: 12,
       height: 1.35,
@@ -4811,7 +5023,21 @@ class _ChatViewState extends State<ChatView> {
                 SliverToBoxAdapter(
                   child: _historyLoadingGap('chat-latest-history-gap'),
                 ),
-              const SliverToBoxAdapter(child: SizedBox(height: 8)),
+              // The floating new-topic island rides over the bottom edge in a
+              // bot forum's All view; the tail grows by its footprint so the
+              // resting bottom keeps the newest message fully above it with
+              // exactly the island's gap between them.
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height:
+                      (_vm.isBotTopicChat &&
+                              !_vm.isForumTopicTranscript &&
+                              _vm.canCreateForumTopics
+                          ? botTopicIslandFootprint + botTopicIslandGap
+                          : 0) +
+                      8,
+                ),
+              ),
             ],
           ),
         ),
@@ -5445,6 +5671,7 @@ class _ChatViewState extends State<ChatView> {
       message: target,
       isPinned: _vm.pinnedMessage?.id == target.id,
       allowForwarding: _vm.canForwardContent,
+      savableDocument: _canSaveDocuments ? _actionSavableDocument : null,
       allowReminder: !_vm.isSecretChat && _actionCanForward == true,
       allowProtectedCopyForward: _protectedCopyEnabled && !target.isService,
       allowTranslation:

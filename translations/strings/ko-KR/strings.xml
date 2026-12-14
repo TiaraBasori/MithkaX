@@ -1219,6 +1219,8 @@
     <string name="chatRestrictedTelegramTosMessageChannel">이 채널은 Telegram 서비스 약관을 위반하여 콘텐츠를 표시할 수 없습니다. 채팅 목록으로 돌아가거나 채널을 떠날 수 있습니다.</string>
     <string name="chatRestrictedTitle">안전 안내</string>
     <string name="chatSaveFailed">저장 실패: {value1}</string>
+    <string name="chatSaveFolderAccessFailed">파일을 저장하지 못했습니다. 폴더를 사용할 수 있는지, 쓰기 권한이 있는지 확인하세요.</string>
+    <string name="chatSaveNotEnoughDiskSpace">디스크 공간이 부족해 파일을 저장할 수 없습니다.</string>
     <string name="chatSaveToFolderFailed">파일을 저장하지 못했습니다.</string>
     <string name="chatSaveToPhotosFailed">사진에 저장하지 못했습니다.</string>
     <string name="chatSaveToPhotosPermissionDenied">미디어를 저장하려면 사진 접근을 허용하세요.</string>
@@ -2949,6 +2951,7 @@
     <string name="profileDetailCopied">복사됨</string>
     <string name="profileDetailCopyFailed">복사하지 못했습니다</string>
     <string name="profileDetailCopyLink">링크 복사</string>
+    <string name="profileDetailCopyUsername">사용자 이름 복사</string>
     <string name="profileDetailFeaturedPhotos">대표 사진</string>
     <string name="profileDetailGifts">선물</string>
     <string name="profileDetailLocation">위치</string>
@@ -4442,4 +4445,11 @@
     <string name="botInfoBotFatherNote">명령, 메뉴 버튼 등 기타 설정은 @BotFather에서 관리합니다.</string>
     <string name="personalChatPickerEmpty">아직 적절한 채널이 없습니다. 개인 채널은 관리 중인 채널이어야 합니다.</string>
     <string name="profileDetailChannelSubscribers">구독자 {value1}명</string>
+    <string name="profileDetailTelegramId">Telegram ID</string>
+    <string name="profileDetailCopyId">ID 복사</string>
+    <string name="profileDetailCopyLinkAndroid">링크 복사 (Android)</string>
+    <string name="profileDetailCopyLinkIos">링크 복사 (iOS)</string>
+    <string name="profileDetailChannel">채널</string>
+    <string name="topicChatBotNewThreadTitle">새 스레드</string>
+    <string name="topicChatBotNewThreadBody">아무 메시지나 입력하면 새 스레드가 만들어집니다.</string>
 </resources>

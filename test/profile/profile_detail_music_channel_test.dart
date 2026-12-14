@@ -63,9 +63,13 @@ void main() {
                 '@type': 'chat',
                 'id': request['chat_id'],
                 'title': 'Chat ${request['chat_id']}',
+                'type': {'@type': 'chatTypeSupergroup', 'supergroup_id': 77},
               };
-            case 'getChatFullInfo':
-              return {'@type': 'chatFullInfo', 'member_count': memberCount};
+            case 'getSupergroupFullInfo':
+              return {
+                '@type': 'supergroupFullInfo',
+                'member_count': memberCount,
+              };
             case 'createPrivateChat':
               return {'@type': 'chat', 'id': 901};
             default:
@@ -160,7 +164,8 @@ void main() {
     memberCount = 1234;
     await pumpProfile(tester);
     expect(find.text('Chat 601'), findsOneWidget);
-    expect(find.text('1234 subscribers'), findsOneWidget);
+    expect(find.text('Channel'), findsOneWidget);
+    expect(find.text('1.2K subscribers'), findsOneWidget);
     while (tester.takeException() != null) {}
   });
 }

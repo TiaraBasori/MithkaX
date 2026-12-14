@@ -1455,6 +1455,8 @@ abstract final class AppStringKeys {
   static const chatSavedToPhotos = 'chatSavedToPhotos';
   static const chatSavedToSavedMessages = 'chatSavedToSavedMessages';
   static const chatSaveFailed = 'chatSaveFailed';
+  static const chatSaveFolderAccessFailed = 'chatSaveFolderAccessFailed';
+  static const chatSaveNotEnoughDiskSpace = 'chatSaveNotEnoughDiskSpace';
   static const chatSaveToFolderFailed = 'chatSaveToFolderFailed';
   static const chatSaveToPhotosFailed = 'chatSaveToPhotosFailed';
   static const chatSaveToPhotosPermissionDenied =
@@ -3041,6 +3043,12 @@ abstract final class AppStringKeys {
   static const profileDetailCopied = 'profileDetailCopied';
   static const profileDetailCopyFailed = 'profileDetailCopyFailed';
   static const profileDetailCopyLink = 'profileDetailCopyLink';
+  static const profileDetailTelegramId = 'profileDetailTelegramId';
+  static const profileDetailCopyId = 'profileDetailCopyId';
+  static const profileDetailCopyUsername = 'profileDetailCopyUsername';
+  static const profileDetailCopyLinkAndroid = 'profileDetailCopyLinkAndroid';
+  static const profileDetailCopyLinkIos = 'profileDetailCopyLinkIos';
+  static const profileDetailChannel = 'profileDetailChannel';
   static const profileDetailFeaturedPhotos = 'profileDetailFeaturedPhotos';
   static const profileDetailGifts = 'profileDetailGifts';
   static const profileDetailLocation = 'profileDetailLocation';
@@ -3759,6 +3767,8 @@ abstract final class AppStringKeys {
   static const topicChatAllTopics = 'topicChatAllTopics';
   static const topicChatAwaitingYourPost = 'topicChatAwaitingYourPost';
   static const topicChatBeKindPrompt = 'topicChatBeKindPrompt';
+  static const topicChatBotNewThreadBody = 'topicChatBotNewThreadBody';
+  static const topicChatBotNewThreadTitle = 'topicChatBotNewThreadTitle';
   static const topicChatBrowseCount = 'topicChatBrowseCount';
   static const topicChatChannelMembers = 'topicChatChannelMembers';
   static const topicChatChannelMessages = 'topicChatChannelMessages';

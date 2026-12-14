@@ -1221,6 +1221,8 @@
     <string name="chatRestrictedTelegramTosMessageChannel">Dieser Kanal kann keine Inhalte anzeigen, da er gegen die Telegram-Nutzungsbedingungen verstößt. Du kannst zur Chatliste zurückkehren oder den Kanal verlassen.</string>
     <string name="chatRestrictedTitle">Sicherheitshinweis</string>
     <string name="chatSaveFailed">Speichern fehlgeschlagen: {value1}</string>
+    <string name="chatSaveFolderAccessFailed">Datei konnte nicht gespeichert werden. Prüfe, ob der Ordner verfügbar ist und du dort Dateien speichern darfst.</string>
+    <string name="chatSaveNotEnoughDiskSpace">Nicht genug Speicherplatz auf dem Laufwerk, um die Datei zu speichern.</string>
     <string name="chatSaveToFolderFailed">Datei konnte nicht gespeichert werden.</string>
     <string name="chatSaveToPhotosFailed">In Fotos konnte nicht gesichert werden.</string>
     <string name="chatSaveToPhotosPermissionDenied">Erlaube den Fotozugriff, um dieses Medium zu sichern.</string>
@@ -2960,6 +2962,7 @@
     <string name="profileDetailCopied">Kopiert</string>
     <string name="profileDetailCopyFailed">Kopieren fehlgeschlagen</string>
     <string name="profileDetailCopyLink">Link kopieren</string>
+    <string name="profileDetailCopyUsername">Benutzernamen kopieren</string>
     <string name="profileDetailFeaturedPhotos">Ausgewählte Fotos</string>
     <string name="profileDetailGifts">Geschenke</string>
     <string name="profileDetailLocation">Standort</string>
@@ -4460,4 +4463,11 @@
     <string name="botInfoBotFatherNote">Befehle, Menü-Schaltfläche und weitere Einstellungen werden über @BotFather verwaltet.</string>
     <string name="personalChatPickerEmpty">Noch keine geeigneten Kanäle. Ein persönlicher Kanal muss ein Kanal sein, den du verwaltest.</string>
     <string name="profileDetailChannelSubscribers">{value1} Abonnenten</string>
+    <string name="profileDetailTelegramId">Telegram-ID</string>
+    <string name="profileDetailCopyId">ID kopieren</string>
+    <string name="profileDetailCopyLinkAndroid">Link kopieren (Android)</string>
+    <string name="profileDetailCopyLinkIos">Link kopieren (iOS)</string>
+    <string name="profileDetailChannel">Kanal</string>
+    <string name="topicChatBotNewThreadTitle">Neuer Thread</string>
+    <string name="topicChatBotNewThreadBody">Sende eine beliebige Nachricht, um einen neuen Thread zu erstellen.</string>
 </resources>

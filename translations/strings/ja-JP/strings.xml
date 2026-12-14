@@ -1219,6 +1219,8 @@
     <string name="chatRestrictedTelegramTosMessageChannel">このチャンネルはTelegramの利用規約に違反しているため、コンテンツを表示できません。チャット一覧に戻るか、チャンネルを退出できます。</string>
     <string name="chatRestrictedTitle">安全に関するお知らせ</string>
     <string name="chatSaveFailed">保存に失敗しました：{value1}</string>
+    <string name="chatSaveFolderAccessFailed">ファイルを保存できませんでした。保存先のフォルダが利用できるか、書き込み権限があるかを確認してください。</string>
+    <string name="chatSaveNotEnoughDiskSpace">ディスクの空き容量が不足しているため、ファイルを保存できません。</string>
     <string name="chatSaveToFolderFailed">ファイルを保存できませんでした。</string>
     <string name="chatSaveToPhotosFailed">写真への保存に失敗しました。</string>
     <string name="chatSaveToPhotosPermissionDenied">メディアを保存するには写真へのアクセスを許可してください。</string>
@@ -2949,6 +2951,7 @@
     <string name="profileDetailCopied">コピーしました</string>
     <string name="profileDetailCopyFailed">コピーできませんでした</string>
     <string name="profileDetailCopyLink">リンクをコピー</string>
+    <string name="profileDetailCopyUsername">ユーザー名をコピー</string>
     <string name="profileDetailFeaturedPhotos">おすすめ写真</string>
     <string name="profileDetailGifts">ギフト</string>
     <string name="profileDetailLocation">所在地</string>
@@ -4442,4 +4445,11 @@
     <string name="botInfoBotFatherNote">コマンド、メニューボタンなどの設定は @BotFather で管理します。</string>
     <string name="personalChatPickerEmpty">適切なチャンネルがまだありません。個人チャンネルには管理中のチャンネルが必要です。</string>
     <string name="profileDetailChannelSubscribers">登録者数 {value1} 人</string>
+    <string name="profileDetailTelegramId">Telegram ID</string>
+    <string name="profileDetailCopyId">IDをコピー</string>
+    <string name="profileDetailCopyLinkAndroid">リンクをコピー (Android)</string>
+    <string name="profileDetailCopyLinkIos">リンクをコピー (iOS)</string>
+    <string name="profileDetailChannel">チャンネル</string>
+    <string name="topicChatBotNewThreadTitle">新しいスレッド</string>
+    <string name="topicChatBotNewThreadBody">任意のメッセージを送信すると新しいスレッドが作成されます。</string>
 </resources>
