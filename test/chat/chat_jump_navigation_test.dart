@@ -760,7 +760,11 @@ void main() {
       final readPos = await pumpChat(tester, _bottom);
       await settleTranscript(tester, readPos);
       final sourceTop = rowTopOf(tester, 397);
-      expect(sourceTop, greaterThan(0), reason: 'the reply source is on screen');
+      expect(
+        sourceTop,
+        greaterThan(0),
+        reason: 'the reply source is on screen',
+      );
 
       await tester.tap(replyQuoteOf(397));
       await tester.pump();
@@ -872,57 +876,62 @@ void main() {
     await disposeChat(tester);
   });
 
-  testWidgets('an album reply marker returns to the album, not the newest row', (
-    tester,
-  ) async {
-    // The album's reply marker carries the album's FIRST message id (395),
-    // while the transcript entry is keyed by its LAST one (397). Looking the
-    // raw id up in the mounted-entry maps found nothing, so the return fell
-    // through to the newest message instead of the album.
-    seedAlbumImages();
-    final readPos = await pumpChat(tester, _albumChat);
-    await settleTranscript(tester, readPos);
-    final marker = find.byKey(const ValueKey('messageAlbumReplyQuote-395'));
-    expect(marker, findsOneWidget, reason: 'the album reply marker is on screen');
-    final markerTop = tester.getRect(marker).top;
+  testWidgets(
+    'an album reply marker returns to the album, not the newest row',
+    (tester) async {
+      // The album's reply marker carries the album's FIRST message id (395),
+      // while the transcript entry is keyed by its LAST one (397). Looking the
+      // raw id up in the mounted-entry maps found nothing, so the return fell
+      // through to the newest message instead of the album.
+      seedAlbumImages();
+      final readPos = await pumpChat(tester, _albumChat);
+      await settleTranscript(tester, readPos);
+      final marker = find.byKey(const ValueKey('messageAlbumReplyQuote-395'));
+      expect(
+        marker,
+        findsOneWidget,
+        reason: 'the album reply marker is on screen',
+      );
+      final markerTop = tester.getRect(marker).top;
 
-    await tester.tap(marker);
-    await tester.pump();
-    await settleTranscript(tester, readPos);
-    expect(
-      find.byKey(const ValueKey('messageTextBubble-300')),
-      findsOneWidget,
-      reason: 'the reply jump reached the quoted message',
-    );
-    expect(find.byKey(_arrowKey), findsOneWidget);
+      await tester.tap(marker);
+      await tester.pump();
+      await settleTranscript(tester, readPos);
+      expect(
+        find.byKey(const ValueKey('messageTextBubble-300')),
+        findsOneWidget,
+        reason: 'the reply jump reached the quoted message',
+      );
+      expect(find.byKey(_arrowKey), findsOneWidget);
 
-    await tester.tap(find.byKey(_arrowKey));
-    await tester.pump();
-    expect(
-      await pumpUntilGlow(tester),
-      isTrue,
-      reason: 'the return marks the album that carried the marker',
-    );
-    expect(
-      glowOn(397),
-      isTrue,
-      reason: 'the mark sits on the album entry (keyed by its last message)',
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(seconds: 1));
-    await settleTranscript(tester, readPos);
+      await tester.tap(find.byKey(_arrowKey));
+      await tester.pump();
+      expect(
+        await pumpUntilGlow(tester),
+        isTrue,
+        reason: 'the return marks the album that carried the marker',
+      );
+      expect(
+        glowOn(397),
+        isTrue,
+        reason: 'the mark sits on the album entry (keyed by its last message)',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 1));
+      await settleTranscript(tester, readPos);
 
-    expect(
-      tester.getRect(marker).top,
-      moreOrLessEquals(markerTop, epsilon: 2),
-      reason: 'the return lands on the album, not the newest message',
-    );
-    expect(
-      readPos().pixels,
-      moreOrLessEquals(readPos().maxScrollExtent, epsilon: 12),
-      reason: 'the return lands flush with the newest edge',
-    );
+      expect(
+        tester.getRect(marker).top,
+        moreOrLessEquals(markerTop, epsilon: 2),
+        reason: 'the return lands on the album, not the newest message',
+      );
+      expect(
+        readPos().pixels,
+        moreOrLessEquals(readPos().maxScrollExtent, epsilon: 12),
+        reason: 'the return lands flush with the newest edge',
+      );
 
-    await disposeChat(tester);
-  });
+      await disposeChat(tester);
+    },
+  );
 }

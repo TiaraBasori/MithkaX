@@ -275,7 +275,9 @@ void main() {
     },
   );
 
-  testWidgets('an incoming tab keeps a gap from the strip edge', (tester) async {
+  testWidgets('an incoming tab keeps a gap from the strip edge', (
+    tester,
+  ) async {
     await _pumpChatList(tester, updates);
     final scrollable = _tabStripScrollable(tester);
     final stripRect = tester.getRect(
@@ -297,7 +299,8 @@ void main() {
         expect(
           stripRect.right - capsule.right,
           greaterThanOrEqualTo(11.5),
-          reason: 'the incoming tab keeps a gap from the strip edge, step $step',
+          reason:
+              'the incoming tab keeps a gap from the strip edge, step $step',
         );
       }
     }
