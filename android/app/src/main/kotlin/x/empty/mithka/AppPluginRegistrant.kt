@@ -39,7 +39,6 @@ internal object AppPluginRegistrant {
         "io.flutter.plugins.flutter_plugin_android_lifecycle.FlutterAndroidLifecyclePlugin",
         "com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin",
         "xyz.canardoux.fluttersound.FlutterSound",
-        "com.mediadevkit.fvp.FvpPlugin",
         "com.baseflow.geolocator.GeolocatorPlugin",
         "io.flutter.plugins.imagepicker.ImagePickerPlugin",
         "com.fluttercandies.photo_manager.PhotoManagerPlugin",

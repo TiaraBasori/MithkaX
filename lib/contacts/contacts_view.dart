@@ -18,7 +18,7 @@ import '../chat/chat_view.dart';
 import '../chat/links_search/telegram_link.dart';
 import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
-import '../components/drawer_controller.dart' as dc;
+import '../components/drawer_avatar.dart';
 import '../components/photo_avatar.dart';
 import '../components/ui_components.dart';
 import '../platform/adaptive_platform.dart';
@@ -161,8 +161,6 @@ class _ContactsViewState extends State<ContactsView> {
   Contact? _resolvedUserById;
   bool _resolvedUserIsBot = false;
   bool _resolvingUserById = false;
-  String _meName = AppStringKeys.chatMeLabel;
-  TdFileRef? _mePhoto;
   int _tab = 0; // 0 好友, 1 群聊, 2 频道, 3 机器人
 
   @override
@@ -172,7 +170,6 @@ class _ContactsViewState extends State<ContactsView> {
       if (mounted) setState(() {});
     });
     _vm.onAppear();
-    _loadMe();
   }
 
   @override
@@ -202,18 +199,6 @@ class _ContactsViewState extends State<ContactsView> {
       return;
     }
     Navigator.of(context).push(route);
-  }
-
-  Future<void> _loadMe() async {
-    try {
-      final me = await TdClient.shared.query({'@type': 'getMe'});
-      if (!mounted) return;
-      setState(() {
-        final name = TDParse.userName(me);
-        if (name.isNotEmpty) _meName = name;
-        _mePhoto = TDParse.smallPhoto(me.obj('profile_photo'));
-      });
-    } catch (_) {}
   }
 
   @override
@@ -379,7 +364,9 @@ class _ContactsViewState extends State<ContactsView> {
 
   Widget _header() {
     final c = context.colors;
-    final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
+    // A settings page above the split shell must not replace its avatar.
+    final canPop =
+        widget.onOpenDetail == null && ModalRoute.of(context)?.isFirst == false;
     return Container(
       key: const ValueKey('contacts-root-header'),
       color: c.listHeaderTint,
@@ -409,24 +396,8 @@ class _ContactsViewState extends State<ContactsView> {
                 ),
               )
             else
-              AppInteractiveSurface(
-                semanticLabel: _meName.l10n(context),
-                onTap: () => context.read<dc.DrawerController>().open(),
-                borderRadius: BorderRadius.circular(17),
-                child: PhotoAvatar(
-                  title: _meName,
-                  photo: _mePhoto,
-                  size: AppMetric.chatHeaderAvatarSize(),
-                ),
-              ),
-            // The larger transparent hit box borrows from the existing gap
-            // the same way the chat list's header does.
-            SizedBox(
-              width:
-                  AppSpacing.lg -
-                  (AppMetric.chatHeaderHitTarget() -
-                      AppMetric.chatHeaderAvatarSize()),
-            ),
+              const DrawerAvatar(),
+            const SizedBox(width: 12),
             Text(
               AppStringKeys.tabContacts.l10n(context),
               style: TextStyle(
@@ -459,11 +430,14 @@ class _ContactsViewState extends State<ContactsView> {
   }
 
   Widget _searchPill() {
+    final c = context.colors;
     // Exactly the chat list's pill slot: 16pt side insets and the 33pt field
     // centered in the 47pt slot (7 above and below), so the contacts search
     // box lands at the same place the home screen's does when no folder tab
-    // strip is showing.
-    return Padding(
+    // strip is showing. The slot paints the header's wash so the search row
+    // reads as one block with the avatar row above it, like the chat list.
+    return Container(
+      color: c.listHeaderTint,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xxl,
         AppSpacing.sm + 1,
@@ -511,62 +485,88 @@ class _ContactsViewState extends State<ContactsView> {
 
   Widget _searchField() {
     final c = context.colors;
+    // The chat list pill's exact visual recipe: its field radius, its fill,
+    // and its 12pt inner side insets (the 16pt inset lives on the slot).
+    final touch = isTouchTargetPlatform();
     return Container(
       key: const ValueKey('contacts-search-field'),
       height: AppMetric.chatSearchHeight(),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       decoration: BoxDecoration(
         color: c.searchFill,
         // The chat list's pill language: the card radius on touch, the
         // control radius on pointer/desktop.
         borderRadius: BorderRadius.circular(
-          isTouchTargetPlatform() ? AppRadius.card : AppRadius.control,
+          touch ? AppRadius.card : AppRadius.control,
         ),
       ),
-      child: Row(
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          // The chat list's pill language: the same 18pt glyph and 16pt
-          // placeholder, so the two search rows read as one control.
-          AppIcon(
-            HeroAppIcons.magnifyingGlass,
-            size: isTouchTargetPlatform() ? 18 : 16,
-            color: c.textTertiary,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
+          // The editable field fills the pill and centers its text, the same
+          // resting look as the chat list's search pill.
+          Positioned.fill(
             child: TextField(
               controller: _searchController,
+              textAlign: TextAlign.center,
+              textAlignVertical: TextAlignVertical.center,
               textInputAction: TextInputAction.search,
               onChanged: _onSearchChanged,
               style: TextStyle(
-                fontSize: isTouchTargetPlatform() ? 16 : 14,
+                fontSize: touch ? 16 : AppTextSize.callout,
                 color: c.textPrimary,
               ),
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
-                hintText: AppStringKeys.topicChatSearch.l10n(context),
-                hintStyle: TextStyle(
-                  fontSize: isTouchTargetPlatform() ? 16 : 14,
-                  color: c.textTertiary,
-                ),
               ),
             ),
           ),
+          // Resting placeholder: the glyph and hint centered together as one
+          // group, exactly the chat list pill's look. It hides once the reader
+          // types and never eats taps meant for the field beneath it.
+          if (_searchController.text.isEmpty)
+            IgnorePointer(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppIcon(
+                    HeroAppIcons.magnifyingGlass,
+                    size: AppMetric.chatSearchIcon(),
+                    color: c.textTertiary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      AppStringKeys.topicChatSearch.l10n(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: touch ? 16 : AppTextSize.callout,
+                        color: c.textTertiary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (_searchController.text.isNotEmpty)
-            AppInteractiveSurface(
-              semanticLabel: AppStringKeys.countryPickerCancel.l10n(context),
-              onTap: () {
-                _searchController.clear();
-                _onSearchChanged('');
-              },
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: AppIcon(
-                  HeroAppIcons.xmark,
-                  size: 14,
-                  color: c.textTertiary,
+            Align(
+              alignment: Alignment.centerRight,
+              child: AppInteractiveSurface(
+                semanticLabel: AppStringKeys.countryPickerCancel.l10n(context),
+                onTap: () {
+                  _searchController.clear();
+                  _onSearchChanged('');
+                },
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: AppIcon(
+                    HeroAppIcons.xmark,
+                    size: 14,
+                    color: c.textTertiary,
+                  ),
                 ),
               ),
             ),
@@ -591,7 +591,6 @@ class _ContactsViewState extends State<ContactsView> {
     ];
     return Container(
       key: const ValueKey('contacts-tabs'),
-      margin: const EdgeInsets.only(top: 4),
       decoration: BoxDecoration(
         color: c.card,
         border: Border(bottom: BorderSide(color: c.divider, width: 0.5)),

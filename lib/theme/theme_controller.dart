@@ -1184,6 +1184,7 @@ class ThemeController extends ChangeNotifier {
     );
     _showAvatarOnlineStatus =
         _prefs.getBool(_showAvatarOnlineStatusKey) ?? false;
+    _showChannelPostStats = _prefs.getBool(_showChannelPostStatsKey) ?? true;
     _enterToSend = _prefs.getBool(_enterToSendKey) ?? false;
     _openChatsAtLatest = _prefs.getBool(_openChatsAtLatestKey) ?? false;
     // Wide chats show the group context pane on arrival; this opts out.
@@ -1224,6 +1225,7 @@ class ThemeController extends ChangeNotifier {
     // Restricted media the user wants on screen without confirming per message.
     _autoRevealRestrictedMedia =
         _prefs.getBool(_autoRevealRestrictedMediaKey) ?? false;
+    _hideBottomBar = _prefs.getBool(_hideBottomBarKey) ?? false;
     _liquidGlassBottomBar = _prefs.getBool(_liquidGlassBottomBarKey) ?? false;
     _replyQuoteSenderStyle =
         _prefs.getBool(_replyQuoteSenderStyleKey) ??
@@ -1283,6 +1285,7 @@ class ThemeController extends ChangeNotifier {
   static const _doubleTapIncomingKey = 'doubleTapAction.incoming.v1';
   static const _doubleTapOutgoingKey = 'doubleTapAction.outgoing.v1';
   static const _showAvatarOnlineStatusKey = 'avatarOnlineStatus.v1';
+  static const _showChannelPostStatsKey = 'showChannelPostStats.v1';
   static const _themingEnabledKey = 'appearanceThemingEnabled';
   static const _brandKey = 'brandColor';
   static const _cloudThemeKey = 'telegramCloudTheme';
@@ -1363,6 +1366,7 @@ class ThemeController extends ChangeNotifier {
   static const _groupImageMessagesKey = 'groupImageMessages';
   static const _hideBlockedUserMessagesKey = 'hideBlockedUserMessages';
   static const _autoRevealRestrictedMediaKey = 'autoRevealRestrictedMedia';
+  static const _hideBottomBarKey = 'hideBottomBar';
   static const _liquidGlassBottomBarKey = 'liquidGlassBottomBar';
   static const _replyQuoteSenderStyleKey = 'replyQuoteSenderStyle';
   static const _stickerMediaSizeKey = 'stickerMediaSize';
@@ -1417,6 +1421,7 @@ class ThemeController extends ChangeNotifier {
   late MessageDoubleTapAction _doubleTapIncoming;
   late MessageDoubleTapAction _doubleTapOutgoing;
   bool _showAvatarOnlineStatus = false;
+  bool _showChannelPostStats = true;
   late AppearanceMode _mode;
   late Color _brandColor;
   TelegramCloudTheme? _lightCloudTheme;
@@ -1496,6 +1501,7 @@ class ThemeController extends ChangeNotifier {
   bool _groupImageMessages = true;
   bool _hideBlockedUserMessages = false;
   bool _autoRevealRestrictedMedia = false;
+  bool _hideBottomBar = false;
   bool _liquidGlassBottomBar = false;
   bool _replyQuoteSenderStyle = true;
 
@@ -2014,10 +2020,17 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Channel posts always carry their view and forward counts in the band
-  /// under the bubble. This is not a user setting — the counts are part of
-  /// reading a channel, so there is no switch to turn them off.
-  bool get showChannelPostStats => true;
+  /// Whether channel posts carry their view and forward counts in the band
+  /// under the bubble.
+  bool get showChannelPostStats => _showChannelPostStats;
+
+  set showChannelPostStats(bool value) {
+    if (_showChannelPostStats == value) return;
+    _showChannelPostStats = value;
+    _prefs.setBool(_showChannelPostStatsKey, value);
+    notifyListeners();
+  }
+
   bool get enterToSend => _enterToSend;
   bool get openChatsAtLatest => _openChatsAtLatest;
 
@@ -2073,6 +2086,7 @@ class ThemeController extends ChangeNotifier {
   /// `ignore_sensitive_content_restrictions`, so it cannot lift a restriction
   /// the server still enforces.
   bool get autoRevealRestrictedMedia => _autoRevealRestrictedMedia;
+  bool get hideBottomBar => _hideBottomBar;
   bool get liquidGlassBottomBar => _liquidGlassBottomBar;
 
   /// Reply markers use the quoted author's name colour and emoji status,
@@ -3429,6 +3443,13 @@ class ThemeController extends ChangeNotifier {
     if (_replyQuoteSenderStyle == value) return;
     _replyQuoteSenderStyle = value;
     _prefs.setBool(_replyQuoteSenderStyleKey, value);
+    notifyListeners();
+  }
+
+  set hideBottomBar(bool value) {
+    if (_hideBottomBar == value) return;
+    _hideBottomBar = value;
+    _prefs.setBool(_hideBottomBarKey, value);
     notifyListeners();
   }
 

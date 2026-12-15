@@ -89,6 +89,7 @@ import '../media/image_edit_view.dart';
 import '../media/media_download_service.dart';
 import '../media/media_library_saver.dart';
 import '../media_tile_action_sheet.dart';
+import '../message_text_clipboard.dart';
 import '../messages/bot_button_presentation.dart';
 import '../messages/forward_options.dart' show isForwardProtectedError;
 import '../messages/message_preview_text.dart';
@@ -531,6 +532,24 @@ class _SendComposerIntent extends Intent {
 
 class _InsertComposerLineBreakIntent extends Intent {
   const _InsertComposerLineBreakIntent();
+}
+
+Map<ShortcutActivator, Intent> _composerEnterShortcuts({
+  required bool enterToSend,
+  required bool macOS,
+}) {
+  const send = _SendComposerIntent();
+  const lineBreak = _InsertComposerLineBreakIntent();
+  return {
+    for (final key in const [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+    ]) ...{
+      SingleActivator(key): enterToSend ? send : lineBreak,
+      SingleActivator(key, control: true): enterToSend ? lineBreak : send,
+      if (macOS) SingleActivator(key, meta: true, includeRepeats: false): send,
+    },
+  };
 }
 
 class _SendComposerAction extends Action<_SendComposerIntent> {
@@ -1784,11 +1803,11 @@ class _ChatInputBarState extends State<ChatInputBar>
         _voiceDraft == null;
     // In an opened iPhone Duo's detail pane the icon row ends level with the
     // tab labels in the list column instead of above a phone's home-bar gap;
-    // the strip keeps its own 8pt under the row.
+    // the strip keeps its own 6pt under the row.
     final splitEdge = splitPaneBottomEdgeOf(context);
     final bottomSafeArea = splitEdge == null
         ? MediaQuery.paddingOf(context).bottom
-        : math.max(0.0, splitEdge - 8);
+        : math.max(0.0, splitEdge - 6);
     final mediaPanelVisible =
         _panel == _Panel.emoji || _panel == _Panel.sticker;
     final simpleComposer = !desktopComposer && widget.simpleMode;
@@ -3558,39 +3577,13 @@ class _ChatInputBarState extends State<ChatInputBar>
                             ],
                             Expanded(
                               child: Shortcuts(
-                                shortcuts: widget.enterToSend
-                                    ? const {
-                                        SingleActivator(
-                                          LogicalKeyboardKey.enter,
-                                        ): _SendComposerIntent(),
-                                        SingleActivator(
-                                          LogicalKeyboardKey.numpadEnter,
-                                        ): _SendComposerIntent(),
-                                        SingleActivator(
-                                          LogicalKeyboardKey.enter,
-                                          control: true,
-                                        ): _InsertComposerLineBreakIntent(),
-                                        SingleActivator(
-                                          LogicalKeyboardKey.numpadEnter,
-                                          control: true,
-                                        ): _InsertComposerLineBreakIntent(),
-                                      }
-                                    : const {
-                                        SingleActivator(
-                                          LogicalKeyboardKey.enter,
-                                        ): _InsertComposerLineBreakIntent(),
-                                        SingleActivator(
-                                          LogicalKeyboardKey.numpadEnter,
-                                        ): _InsertComposerLineBreakIntent(),
-                                        SingleActivator(
-                                          LogicalKeyboardKey.enter,
-                                          control: true,
-                                        ): _SendComposerIntent(),
-                                        SingleActivator(
-                                          LogicalKeyboardKey.numpadEnter,
-                                          control: true,
-                                        ): _SendComposerIntent(),
-                                      },
+                                shortcuts: _composerEnterShortcuts(
+                                  enterToSend: widget.enterToSend,
+                                  macOS:
+                                      desktop &&
+                                      Theme.of(context).platform ==
+                                          TargetPlatform.macOS,
+                                ),
                                 child: Actions(
                                   actions: {
                                     PasteTextIntent:
@@ -4882,9 +4875,10 @@ class _ChatInputBarState extends State<ChatInputBar>
     return Padding(
       // The input row already carries its own bottom inset (6), so the
       // strip only needs a hair of its own: 8 above made the field feel
-      // detached from its toolbar. The full breathing room stays below the
-      // strip, facing the bottom edge and the docked panels.
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      // detached from its toolbar. Below, only a 6pt hair separates the icon
+      // cells from the home indicator — the bottom edge is the docked
+      // panels' breathing room, not the strip's.
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
       child: Row(
         children: [
           if (_canSendVoiceNotes)

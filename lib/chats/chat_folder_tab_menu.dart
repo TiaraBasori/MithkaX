@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:mithka/l10n/app_localizations.dart';
+import '../app/bottom_bar_layout.dart';
 import '../components/app_icons.dart';
 import '../components/chat_folder_icons.dart';
 import '../components/toast.dart';
@@ -46,6 +47,10 @@ Future<void> showChatFolderReorderSheet({
     canMoveMainList: canMoveMainList,
     saveMainListOnServer: saveMainListOnServer,
     onMainListPositionSaved: onMainListPositionSaved,
+    // The classic bottom bar is a footer the body sits above; the sheet lives
+    // in the root overlay, so it reads the footer height from the calling
+    // context and keeps clear of the bar instead of covering it.
+    bottomInset: BottomBarInset.footerOf(context),
   ),
 );
 
@@ -64,7 +69,12 @@ class ChatFolderReorderSheet extends StatefulWidget {
     this.canMoveMainList = true,
     this.saveMainListOnServer = true,
     this.onMainListPositionSaved,
+    this.bottomInset = 0,
   });
+
+  /// Height of the shell's classic bottom bar (plus a docked music player):
+  /// the sheet keeps this much room at the bottom so it sits above the bar.
+  final double bottomInset;
 
   final List<ChatFolderRecord> folders;
   final int mainListPosition;
@@ -173,10 +183,13 @@ class _ChatFolderReorderSheetState extends State<ChatFolderReorderSheet> {
     );
     return SafeArea(
       top: false,
+      // The footer height already carries the system bottom inset, so the
+      // safe area must not add it a second time.
+      bottom: widget.bottomInset == 0,
       child: Container(
         key: const ValueKey('chat-folder-reorder-sheet'),
         height: height,
-        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        margin: EdgeInsets.fromLTRB(14, 0, 14, 14 + widget.bottomInset),
         decoration: BoxDecoration(
           color: c.card,
           borderRadius: BorderRadius.circular(AppRadius.lg),
