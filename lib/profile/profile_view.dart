@@ -188,7 +188,9 @@ class ProfileViewModel extends ChangeNotifier {
 }
 
 class ProfileView extends StatefulWidget {
-  const ProfileView({super.key});
+  const ProfileView({super.key, this.tabNavigation});
+
+  final Widget? tabNavigation;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -259,6 +261,10 @@ class _ProfileViewState extends State<ProfileView> {
             child: ListView(
               padding: const EdgeInsets.only(),
               children: [
+                if (widget.tabNavigation != null) ...[
+                  widget.tabNavigation!,
+                  const SizedBox(height: 12),
+                ],
                 _rowsCard(),
                 const SizedBox(height: 12),
                 _accountsCard(),

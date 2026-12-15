@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -38,11 +40,16 @@ class BottomBarLayout extends StatefulWidget {
   const BottomBarLayout({
     super.key,
     required this.overlay,
+    this.respectBottomSafeArea = false,
     required this.body,
     required this.footer,
   });
 
   final bool overlay;
+
+  /// When there is no tab bar, only the portion of the system inset not
+  /// already covered by a docked player needs trailing scroll padding.
+  final bool respectBottomSafeArea;
   final Widget body;
   final Widget footer;
 
@@ -53,6 +60,12 @@ class BottomBarLayout extends StatefulWidget {
 class _BottomBarLayoutState extends State<BottomBarLayout> {
   double _footerHeight = 0;
 
+  double _scrollInset(BuildContext context) {
+    if (widget.overlay) return _footerHeight;
+    if (!widget.respectBottomSafeArea) return 0;
+    return math.max(0, MediaQuery.paddingOf(context).bottom - _footerHeight);
+  }
+
   @override
   Widget build(BuildContext context) => CustomMultiChildLayout(
     delegate: _BottomBarDelegate(overlay: widget.overlay),
@@ -60,7 +73,7 @@ class _BottomBarLayoutState extends State<BottomBarLayout> {
       LayoutId(
         id: _BottomBarPart.body,
         child: BottomBarInset(
-          bottom: widget.overlay ? _footerHeight : 0,
+          bottom: _scrollInset(context),
           // The classic bar is a footer the body sits above; the glass bar is
           // an overlay, so its height already rides [bottom].
           footer: widget.overlay ? 0 : _footerHeight,

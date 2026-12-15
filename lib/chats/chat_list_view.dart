@@ -1709,7 +1709,8 @@ class _ChatListViewState extends State<ChatListView>
         widget.controller != null &&
         !kIsWeb &&
         (widget.desktopSidebar ||
-            (defaultTargetPlatform == TargetPlatform.iOS &&
+            (!theme.hideBottomBar &&
+                defaultTargetPlatform == TargetPlatform.iOS &&
                 SideNavigationGeometry.of(
                       context,
                     )?.fits(tabCount, SideNavigationGeometry.itemExtent) ==

@@ -1225,6 +1225,7 @@ class ThemeController extends ChangeNotifier {
     // Restricted media the user wants on screen without confirming per message.
     _autoRevealRestrictedMedia =
         _prefs.getBool(_autoRevealRestrictedMediaKey) ?? false;
+    _hideBottomBar = _prefs.getBool(_hideBottomBarKey) ?? false;
     _liquidGlassBottomBar = _prefs.getBool(_liquidGlassBottomBarKey) ?? false;
     _replyQuoteSenderStyle =
         _prefs.getBool(_replyQuoteSenderStyleKey) ??
@@ -1365,6 +1366,7 @@ class ThemeController extends ChangeNotifier {
   static const _groupImageMessagesKey = 'groupImageMessages';
   static const _hideBlockedUserMessagesKey = 'hideBlockedUserMessages';
   static const _autoRevealRestrictedMediaKey = 'autoRevealRestrictedMedia';
+  static const _hideBottomBarKey = 'hideBottomBar';
   static const _liquidGlassBottomBarKey = 'liquidGlassBottomBar';
   static const _replyQuoteSenderStyleKey = 'replyQuoteSenderStyle';
   static const _stickerMediaSizeKey = 'stickerMediaSize';
@@ -1499,6 +1501,7 @@ class ThemeController extends ChangeNotifier {
   bool _groupImageMessages = true;
   bool _hideBlockedUserMessages = false;
   bool _autoRevealRestrictedMedia = false;
+  bool _hideBottomBar = false;
   bool _liquidGlassBottomBar = false;
   bool _replyQuoteSenderStyle = true;
 
@@ -2083,6 +2086,7 @@ class ThemeController extends ChangeNotifier {
   /// `ignore_sensitive_content_restrictions`, so it cannot lift a restriction
   /// the server still enforces.
   bool get autoRevealRestrictedMedia => _autoRevealRestrictedMedia;
+  bool get hideBottomBar => _hideBottomBar;
   bool get liquidGlassBottomBar => _liquidGlassBottomBar;
 
   /// Reply markers use the quoted author's name colour and emoji status,
@@ -3439,6 +3443,13 @@ class ThemeController extends ChangeNotifier {
     if (_replyQuoteSenderStyle == value) return;
     _replyQuoteSenderStyle = value;
     _prefs.setBool(_replyQuoteSenderStyleKey, value);
+    notifyListeners();
+  }
+
+  set hideBottomBar(bool value) {
+    if (_hideBottomBar == value) return;
+    _hideBottomBar = value;
+    _prefs.setBool(_hideBottomBarKey, value);
     notifyListeners();
   }
 
