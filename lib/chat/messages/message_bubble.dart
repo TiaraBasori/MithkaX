@@ -214,6 +214,7 @@ class MessageBubble extends StatelessWidget {
     this.showChannelPostStats = false,
     this.showAvatarOnlineStatus = false,
     this.peerPresence = AvatarPresence.none,
+    this.peerIsDeleted = false,
     this.onToggleReaction,
     this.onShowReactionUsers,
     this.onRedial,
@@ -345,6 +346,11 @@ class MessageBubble extends StatelessWidget {
 
   /// Private-chat peer's presence; group messages read the sender's own.
   final AvatarPresence peerPresence;
+
+  /// The private-chat peer is a deleted account: its avatar carries the
+  /// deleted-account silhouette instead of a monogram (group messages read
+  /// the sender's own flag).
+  final bool peerIsDeleted;
   final ValueChanged<MessageReaction>? onToggleReaction;
   final void Function(ChatMessage message, MessageReaction reaction)?
   onShowReactionUsers;
@@ -1858,8 +1864,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
                           ? message.senderPhoto
                           : widget.bubble.peerPhoto,
                       size: 38 * ContentSizeScope.of(context).appScale,
-                      isDeleted:
-                          widget.bubble.isGroup && message.senderIsDeleted,
+                      isDeleted: widget.bubble.isGroup
+                          ? message.senderIsDeleted
+                          : widget.bubble.peerIsDeleted,
                       onlinePresence: widget.bubble.showAvatarOnlineStatus
                           ? widget.bubble.isGroup
                                 ? message.senderPresence
@@ -5726,6 +5733,15 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   // matched as mentions/tags.
   static final _linkRegExp = RegExp(
     r'((?:https?:\/\/|www\.|t\.me\/|tg:\/\/)[^\s]+)|(?<![\w@])(@[A-Za-z0-9_]{4,32})|(?<![\w#])(#[A-Za-z0-9_\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+)',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// The URL branch of [_linkRegExp] on its own: a URL run in the message text
+  /// that may run across an entity boundary, the way the reference client's
+  /// Linkify pass covers the whole link.
+  static final _detectedLinkRegExp = RegExp(
+    r'(?:https?:\/\/|www\.|t\.me\/|tg:\/\/)[^\s]+',
     caseSensitive: false,
     unicode: true,
   );

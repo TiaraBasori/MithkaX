@@ -13,8 +13,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FlutterView;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'
-    show clampDouble, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
@@ -1214,6 +1213,8 @@ class _ChatInputBarState extends State<ChatInputBar>
   bool _dockHold = false;
   bool _dockHoldCollapsing = false;
   Timer? _dockHoldTimer;
+  double? _dockHoldKeyboard;
+  double _dockHoldFull = 0;
 
   void _beginDockHold() {
     if (_usesNativeDesktopComposer(context)) return;
@@ -1222,6 +1223,11 @@ class _ChatInputBarState extends State<ChatInputBar>
         keyboard < ComposerPanelKeyboardMetrics.minKeyboardHeight) {
       return;
     }
+    // Freeze the dock's size for the whole hold: the keyboard height record
+    // follows the IME's own opening animation frame by frame, and a rebuild
+    // mid-slide must not shrink the space the hold is keeping.
+    _dockHoldKeyboard = keyboard;
+    _dockHoldFull = _dockedPanelHeight(context, 0);
     _dockHoldTimer?.cancel();
     _dockHold = true;
     _dockHoldCollapsing = false;
@@ -1240,11 +1246,13 @@ class _ChatInputBarState extends State<ChatInputBar>
     if (!mounted) {
       _dockHold = false;
       _dockHoldCollapsing = false;
+      _dockHoldKeyboard = null;
       return;
     }
     _updateState(() {
       _dockHold = false;
       _dockHoldCollapsing = false;
+      _dockHoldKeyboard = null;
     });
     widget.onPanelGeometryChanged?.call();
   }
@@ -1255,6 +1263,7 @@ class _ChatInputBarState extends State<ChatInputBar>
     _updateState(() {
       _dockHold = false;
       _dockHoldCollapsing = false;
+      _dockHoldKeyboard = null;
     });
     widget.onPanelGeometryChanged?.call();
   }
@@ -1279,10 +1288,8 @@ class _ChatInputBarState extends State<ChatInputBar>
       orientation,
       bottomPadding: view.padding.bottom / ratio,
     );
-    final keyboardHeight = ComposerPanelKeyboardMetrics.instance.heightFor(
-      orientation,
-    );
-    if (_dockHold && keyboardHeight != null && inset >= keyboardHeight - 1) {
+    final holdKeyboard = _dockHoldKeyboard;
+    if (_dockHold && holdKeyboard != null && inset >= holdKeyboard - 1) {
       // The keyboard has taken the dock's place: release the hold. The slot
       // is already at zero height at this inset, so nothing moves.
       _endDockHold();
@@ -2089,8 +2096,8 @@ class _ChatInputBarState extends State<ChatInputBar>
                         hold: true,
                         collapsing: _dockHoldCollapsing,
                         onCollapsed: _finishDockCollapse,
-                        fullHeight: _dockedPanelHeight(context, 0),
-                        keyboardHeight: _keyboardHeight(context),
+                        fullHeight: _dockHoldFull,
+                        keyboardHeight: _dockHoldKeyboard,
                         bottomInset: bottomSafeArea,
                         child: null,
                       ),
@@ -7562,11 +7569,12 @@ class _ComposerDockSlotState extends State<_ComposerDockSlot>
     final inset = _inset;
     final tracking = inset > 0.5;
     final collapsing = widget.collapsing;
-    final revealed = clampDouble(
-      keyboard - inset - widget.bottomInset,
-      0.0,
-      full,
-    );
+    // What the keyboard no longer covers. Never clamped to [full]: while the
+    // keyboard's inset still counts an area the layout's bottom padding has
+    // not taken over yet (Android reports padding as 0 until the IME is
+    // gone), that difference is what keeps inset + padding + slot equal to
+    // the keyboard's height on every frame.
+    final revealed = math.max(0.0, keyboard - inset - widget.bottomInset);
     final double height;
     if (hold && !visible) {
       height = collapsing ? 0.0 : revealed;
@@ -7649,6 +7657,7 @@ class _ComposerDockSizeState extends State<_ComposerDockSize>
   );
   double _from = 0;
   double _to = 0;
+  bool _wasFollowing = false;
 
   @override
   void initState() {
@@ -7666,11 +7675,23 @@ class _ComposerDockSizeState extends State<_ComposerDockSize>
       _controller.stop();
       _from = _to = widget.height;
       _controller.value = 1;
+      _wasFollowing = widget.follow;
       return;
     }
     if (widget.height == _to) return;
+    final following = _wasFollowing;
+    _wasFollowing = false;
     _from = _current;
     _to = widget.height;
+    if (following) {
+      // Leaving a tracked slide: the keyboard's last frame hands over to the
+      // resting padding, so the size difference is the platform's own doing
+      // (a few pixels at most). Snap instead of easing it over the close
+      // animation's whole duration.
+      _from = _to;
+      _controller.value = 1;
+      return;
+    }
     _controller
       ..duration = widget.duration
       ..forward(from: 0);

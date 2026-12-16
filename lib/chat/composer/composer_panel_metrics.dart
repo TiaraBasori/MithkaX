@@ -33,19 +33,29 @@ class ComposerPanelKeyboardMetrics {
   final Map<Orientation, double> _restingBottomInsets = {};
   Orientation? _orientation;
   double? _previousInset;
+  bool _closing = false;
 
   /// Feeds the current bottom view inset (and the bottom padding the layout
-  /// sees) into the record. Call on every MediaQuery change: the running
-  /// maximum over the keyboard's opening animation is the height it settles
-  /// at, and the closing animation must not lower it.
+  /// sees) into the record. Call on every MediaQuery change.
+  ///
+  /// The keyboard's height is the inset it settles at, so every value seen
+  /// while the inset grows replaces the stored one — the same rule the
+  /// reference client applies when it updates its keyboard height on every
+  /// size change. A height remembered from an earlier, taller keyboard (a
+  /// suggestion bar, another IME) would make a docked panel taller than the
+  /// keyboard it replaces, and the composer would hop by that difference on
+  /// every switch. While the keyboard closes (or is dragged down) the stored
+  /// height stays as it was.
   void observe(double inset, Orientation orientation, {double? bottomPadding}) {
     if (orientation != _orientation) {
       _orientation = orientation;
       _previousInset = null;
+      _closing = false;
     }
     final previous = _previousInset;
     _previousInset = inset;
     if (inset <= 0) {
+      _closing = false;
       // With the keyboard away the layout's bottom padding is the resting
       // inset (the home indicator); remember it. A docked panel opens above
       // that inset, exactly where the keyboard's top edge was.
@@ -55,11 +65,15 @@ class ComposerPanelKeyboardMetrics {
       return;
     }
     // The keyboard is closing (or the reader is dragging it down): keep the
-    // full height it reached.
-    if (previous != null && inset < previous) return;
+    // height it had. The latch stays until the keyboard is gone: the platform
+    // repeats the same (already lower) inset over several callbacks per frame
+    // while it slides away, and those repeats must not read as a new height.
+    if ((previous != null && inset < previous) || _closing) {
+      _closing = true;
+      return;
+    }
     if (inset < minKeyboardHeight) return;
-    final stored = _heights[orientation];
-    if (stored == null || inset > stored) _heights[orientation] = inset;
+    _heights[orientation] = inset;
   }
 
   /// The last keyboard height seen in [orientation], or null when none has
@@ -99,5 +113,6 @@ class ComposerPanelKeyboardMetrics {
     _restingBottomInsets.clear();
     _orientation = null;
     _previousInset = null;
+    _closing = false;
   }
 }

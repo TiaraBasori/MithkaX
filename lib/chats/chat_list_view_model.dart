@@ -3688,8 +3688,9 @@ class ChatListViewModel extends ChangeNotifier {
     final userId = user.int64('id');
     if (userId == null) return;
     var changed = false;
-    final isBot = TDParse.isBotUser(user);
-    final supportsBotTopics = TDParse.botUserHasTopics(user);
+    final isDeleted = TDParse.isDeletedUser(user);
+    final isBot = !isDeleted && TDParse.isBotUser(user);
+    final supportsBotTopics = isBot && TDParse.botUserHasTopics(user);
     final isPremium = user.boolean('is_premium') ?? false;
     final isContact = user.boolean('is_contact') ?? false;
     final phoneNumber = user.str('phone_number');
@@ -3697,6 +3698,7 @@ class ChatListViewModel extends ChangeNotifier {
     final profileAccent = user.integer('profile_accent_color_id') ?? -1;
     final status = TDParse.emojiStatusCustomEmojiId(user.obj('emoji_status'));
     final presence = TDParse.userAvatarPresence(user);
+    final deletedTitle = AppStrings.t(AppStringKeys.chatDeletedAccountName);
     for (final chatId in _chatsByPeerUser[userId] ?? const <int>[]) {
       final chat = _map[chatId] ?? _communityDirectoryChats[chatId];
       if (chat == null) continue;
@@ -3705,7 +3707,14 @@ class ChatListViewModel extends ChangeNotifier {
           : chat.kind == ChatKind.bot
           ? ChatKind.privateChat
           : chat.kind;
-      if (chat.peerIsPremium == isPremium &&
+      // A deleted peer (its chat title came back empty) keeps the
+      // deleted-account label even when the user record only lands now.
+      final nextTitle = chat.title.trim().isEmpty && isDeleted
+          ? deletedTitle
+          : chat.title;
+      if (chat.title == nextTitle &&
+          chat.peerIsDeleted == isDeleted &&
+          chat.peerIsPremium == isPremium &&
           chat.peerIsContact == isContact &&
           chat.peerPhoneNumber == phoneNumber &&
           chat.peerAccentColorId == accent &&
@@ -3716,6 +3725,8 @@ class ChatListViewModel extends ChangeNotifier {
           chat.supportsBotTopics == supportsBotTopics) {
         continue;
       }
+      chat.title = nextTitle;
+      chat.peerIsDeleted = isDeleted;
       chat.peerIsPremium = isPremium;
       chat.peerIsContact = isContact;
       chat.peerPhoneNumber = phoneNumber;

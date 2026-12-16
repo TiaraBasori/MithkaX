@@ -150,20 +150,32 @@ void main() {
   /// Applies an IME inset the way Android reports it: the inset counts the
   /// area from the screen's bottom edge, and the layout's bottom padding is
   /// whatever the inset does not cover (the home indicator drops to zero as
-  /// soon as the keyboard is up).
-  void applyInset(WidgetTester tester, double logicalInset) {
+  /// soon as the keyboard is up). With [latePadding] the platform instead
+  /// keeps reporting zero padding until the keyboard is fully gone — the
+  /// composer must line up on that path too.
+  void applyInset(
+    WidgetTester tester,
+    double logicalInset, {
+    bool latePadding = false,
+  }) {
     tester.view.viewInsets = FakeViewPadding(bottom: logicalInset * 3);
-    final padding = (_restInsetPhysical - logicalInset * 3).clamp(
-      0.0,
-      _restInsetPhysical,
-    );
+    final padding = latePadding
+        ? (logicalInset > 0 ? 0.0 : _restInsetPhysical)
+        : (_restInsetPhysical - logicalInset * 3).clamp(
+            0.0,
+            _restInsetPhysical,
+          );
     tester.view.padding = FakeViewPadding(bottom: padding);
     tester.binding.handleMetricsChanged();
   }
 
-  Future<void> raiseKeyboard(WidgetTester tester) async {
+  Future<void> raiseKeyboard(
+    WidgetTester tester, {
+    double height = _keyboardLogical,
+    bool latePadding = false,
+  }) async {
     for (var i = 1; i <= 10; i++) {
-      applyInset(tester, _keyboardLogical * i / 10);
+      applyInset(tester, height * i / 10, latePadding: latePadding);
       await tester.pump(const Duration(milliseconds: 20));
     }
     await tester.pump(const Duration(milliseconds: 120));
@@ -173,6 +185,18 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 40));
     }
+  }
+
+  Future<void> lowerKeyboard(
+    WidgetTester tester, {
+    double height = _keyboardLogical,
+    bool latePadding = false,
+  }) async {
+    for (var i = 9; i >= 0; i--) {
+      applyInset(tester, height * i / 10, latePadding: latePadding);
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await settle(tester);
   }
 
   Future<void> teardownChat(WidgetTester tester) async {
@@ -289,6 +313,80 @@ void main() {
     await tester.pump();
     await settle(tester);
     expect(fieldTop(tester), moreOrLessEquals(restTop, epsilon: 0.6));
+    await teardownChat(tester);
+  });
+
+  testWidgets('platforms that report the home indicator late still line up', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    await raiseKeyboard(tester, latePadding: true);
+    final keyboardTop = fieldTop(tester);
+    await tester.tap(find.byKey(const ValueKey('composerMediaAction')));
+    await tester.pump();
+    final tops = <double>[];
+    for (var i = 9; i >= 0; i--) {
+      applyInset(tester, _keyboardLogical * i / 10, latePadding: true);
+      await tester.pump(const Duration(milliseconds: 20));
+      tops.add(fieldTop(tester));
+    }
+    await settle(tester);
+    for (final top in tops) {
+      expect(
+        top,
+        moreOrLessEquals(keyboardTop, epsilon: 0.6),
+        reason: 'the composer moved while the panel opened: $tops',
+      );
+    }
+    expect(fieldTop(tester), moreOrLessEquals(keyboardTop, epsilon: 0.6));
+    // And back to the keyboard.
+    await tester.tap(find.byType(TextField).first);
+    final back = <double>[];
+    for (var i = 1; i <= 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      applyInset(tester, _keyboardLogical * i / 10, latePadding: true);
+      await tester.pump(const Duration(milliseconds: 16));
+      back.add(fieldTop(tester));
+    }
+    await settle(tester);
+    for (final top in back) {
+      expect(
+        top,
+        moreOrLessEquals(keyboardTop, epsilon: 0.6),
+        reason: 'the composer moved while the keyboard returned: $back',
+      );
+    }
+    expect(fieldTop(tester), moreOrLessEquals(keyboardTop, epsilon: 0.6));
+    await teardownChat(tester);
+  });
+
+  testWidgets('a keyboard shorter than the last one still matches the panel', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    // A tall keyboard shows once (a suggestion bar, another IME) ...
+    await raiseKeyboard(tester, height: 340);
+    await lowerKeyboard(tester, height: 340);
+    // ... and later the keyboard is back at a shorter height.
+    await raiseKeyboard(tester);
+    final keyboardTop = fieldTop(tester);
+    await tester.tap(find.byKey(const ValueKey('composerMediaAction')));
+    await tester.pump();
+    final tops = <double>[];
+    for (var i = 9; i >= 0; i--) {
+      applyInset(tester, 300 * i / 10);
+      await tester.pump(const Duration(milliseconds: 20));
+      tops.add(fieldTop(tester));
+    }
+    await settle(tester);
+    for (final top in tops) {
+      expect(
+        top,
+        moreOrLessEquals(keyboardTop, epsilon: 0.6),
+        reason: 'a stale taller keyboard height shifted the panel: $tops',
+      );
+    }
+    expect(fieldTop(tester), moreOrLessEquals(keyboardTop, epsilon: 0.6));
     await teardownChat(tester);
   });
 }

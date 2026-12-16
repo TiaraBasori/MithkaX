@@ -381,6 +381,7 @@ class ChatRowView extends StatelessWidget {
                   photo: chat.photo,
                   size: avatarSize,
                   square: chat.usesSquareAvatar && !circleGroups,
+                  isDeleted: chat.peerIsDeleted,
                   allowAnimation: false,
                   // exteraless draws the private peer's presence dot in the
                   // dialog cell; the setting is off by default.
