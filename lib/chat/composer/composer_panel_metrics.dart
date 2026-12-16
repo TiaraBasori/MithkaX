@@ -30,21 +30,30 @@ class ComposerPanelKeyboardMetrics {
   static const double maxPanelScreenFraction = 0.62;
 
   final Map<Orientation, double> _heights = {};
+  final Map<Orientation, double> _restingBottomInsets = {};
   Orientation? _orientation;
   double? _previousInset;
 
-  /// Feeds the current bottom view inset into the record. Call on every
-  /// MediaQuery change: the running maximum over the keyboard's opening
-  /// animation is the height it settles at, and the closing animation must
-  /// not lower it.
-  void observe(double inset, Orientation orientation) {
+  /// Feeds the current bottom view inset (and the bottom padding the layout
+  /// sees) into the record. Call on every MediaQuery change: the running
+  /// maximum over the keyboard's opening animation is the height it settles
+  /// at, and the closing animation must not lower it.
+  void observe(double inset, Orientation orientation, {double? bottomPadding}) {
     if (orientation != _orientation) {
       _orientation = orientation;
       _previousInset = null;
     }
     final previous = _previousInset;
     _previousInset = inset;
-    if (inset <= 0) return;
+    if (inset <= 0) {
+      // With the keyboard away the layout's bottom padding is the resting
+      // inset (the home indicator); remember it. A docked panel opens above
+      // that inset, exactly where the keyboard's top edge was.
+      if (bottomPadding != null && bottomPadding >= 0) {
+        _restingBottomInsets[orientation] = bottomPadding;
+      }
+      return;
+    }
     // The keyboard is closing (or the reader is dragging it down): keep the
     // full height it reached.
     if (previous != null && inset < previous) return;
@@ -56,6 +65,17 @@ class ComposerPanelKeyboardMetrics {
   /// The last keyboard height seen in [orientation], or null when none has
   /// been measured on this device yet.
   double? heightFor(Orientation orientation) => _heights[orientation];
+
+  /// The bottom padding observed while no keyboard was up, in [orientation].
+  ///
+  /// Panel heights derive from this resting value rather than the live
+  /// `MediaQuery.padding`, which does not hold still while a keyboard
+  /// animates (Android reports it as 0 the whole time an IME is visible and
+  /// jumps to the home indicator's height once the IME is gone): a panel
+  /// height computed from the live value changed by that inset in the last
+  /// frame of the animation, moving the composer by it.
+  double? restingBottomInsetFor(Orientation orientation) =>
+      _restingBottomInsets[orientation];
 
   /// The height a docked panel should take for a keyboard of [keyboardHeight]
   /// when the panel's bottom edge sits [bottomSafeArea] above the screen edge
@@ -76,6 +96,7 @@ class ComposerPanelKeyboardMetrics {
   @visibleForTesting
   void resetForTesting() {
     _heights.clear();
+    _restingBottomInsets.clear();
     _orientation = null;
     _previousInset = null;
   }

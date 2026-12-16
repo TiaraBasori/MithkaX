@@ -207,7 +207,11 @@ extension _ChatInputBarPanels on _ChatInputBarState {
     if (_panel == _Panel.voice && next != _Panel.voice) {
       _cancelVoiceRecording();
     }
-    if (next != _Panel.none) _hideDesktopPopovers(rebuild: false);
+    if (next != _Panel.none) {
+      _hideDesktopPopovers(rebuild: false);
+      _dockHoldTimer?.cancel();
+      _dockHold = false;
+    }
     _updateState(() {
       _panel = next;
       _quickReplyContextVisible = false;
@@ -490,42 +494,6 @@ extension _ChatInputBarPanels on _ChatInputBarState {
 
   /// through the panel's own persistence — never through this animation.
 
-  Widget _animatedDockedPanel({
-    required bool visible,
-    required Widget Function() builder,
-  }) {
-    final reduceMotion = AppMotion.isReduced(context);
-    // Collapse runs on the accelerate curve (content leaving gets out of the
-    // way quickly — the drag-dismiss the user called "not clean"), expansion
-    // keeps the standard decelerate. AnimatedSize has no reverseCurve, so the
-    // snappier collapse comes from the shorter reverseDuration alone.
-    return AnimatedSize(
-      duration: reduceMotion
-          ? Duration.zero
-          : AppMotion.duration(context, AppMotion.responsive),
-      reverseDuration: reduceMotion
-          ? Duration.zero
-          : AppMotion.duration(context, AppMotion.quick),
-      curve: AppMotion.standard,
-      alignment: Alignment.topCenter,
-      clipBehavior: Clip.none,
-      child: AnimatedSwitcher(
-        duration: reduceMotion
-            ? Duration.zero
-            : AppMotion.duration(context, AppMotion.quick),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
-        child: visible
-            ? KeyedSubtree(
-                key: const ValueKey('dockedPanelContent'),
-                child: builder(),
-              )
-            : const SizedBox(width: double.infinity),
-      ),
-    );
-  }
   // MARK: Sticker panel
 
   /// The packs the sticker panel lists vertically, in strip order: recents
