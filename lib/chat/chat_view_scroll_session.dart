@@ -2299,6 +2299,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     _updateState(() => _initialTranscriptReady = true);
     _saveSessionScrollSnapshot();
     _scheduleShortTranscriptFill();
+    _settleBotTopicIslandForRestingPosition();
   }
 
   Future<void> _restoreSessionScrollPosition() async {
