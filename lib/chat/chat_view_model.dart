@@ -2168,17 +2168,30 @@ class ChatViewModel extends ChangeNotifier {
     entities: entities,
   );
 
-  Future<void> sendAttachments(
+  Future<bool> sendAttachments(
     List<OutgoingAttachment> attachments, {
     String caption = '',
     List<Map<String, dynamic>> captionEntities = const [],
     MessageSendConfiguration sendConfiguration =
         const MessageSendConfiguration(),
   }) async {
-    if (attachments.isEmpty) return;
+    if (attachments.isEmpty) return false;
     // Capture the reply before re-encoding can yield to a reply change.
     final replyRevision = _replyRevision;
-    final replyTo = replyToInput;
+    final replyTarget = replyTo;
+    final replyToBody = replyToInput;
+    // A reply in a bot-topic All view resolves into the replied-to message's
+    // topic. Only the first batch carries reply_to, so every batch also needs
+    // that topic ref; otherwise later batches look like fresh All-view sends
+    // and start another topic, splitting one picker operation in two.
+    final replyTopicId = _replyToChatId == null
+        ? replyTarget?.forumTopicId
+        : null;
+    final sendTopicRef =
+        _forumTopicRef ??
+        (replyTopicId == null
+            ? null
+            : {'@type': 'messageTopicForum', 'forum_topic_id': replyTopicId});
     // The picker hands over measured originals, so composers that skip
     // resolveAttachmentDimensions still need Telegram's photo limits applied.
     attachments = await Future.wait(attachments.map(fitPhotoToTelegramLimits));
@@ -2189,15 +2202,13 @@ class ChatViewModel extends ChangeNotifier {
     ];
     final requests = buildAttachmentSendRequests(
       chatId: chatId,
-      topicId: _forumTopicRef,
+      topicId: sendTopicRef,
       attachments: attachments,
       caption: spaced.text,
       captionEntities: allEntities,
-      replyTo: replyTo,
+      replyTo: replyToBody,
       sendConfiguration: sendConfiguration,
     );
-    _clearDraft();
-    notifyListeners();
     try {
       for (final request in requests) {
         // The composer's captioned photo/file path used to query TDLib
@@ -2208,8 +2219,10 @@ class ChatViewModel extends ChangeNotifier {
         if (_startsBotTopicFor(request)) {
           // Topic creation failed: abort instead of sending unscoped into the
           // bot's private chat (TDLib accepts and queues it even offline).
+          // The draft and reply anchor stay put so the caption survives for a
+          // retry and the caller sees a failed send instead of success.
           _publishBotTopicCreateFailure();
-          return;
+          return false;
         }
         await _client.query(
           _withPaidMessageOptions(
@@ -2221,6 +2234,9 @@ class ChatViewModel extends ChangeNotifier {
         _announceStartedBotTopic(startedBotTopicId);
       }
       _consumeReplyAnchorIfCurrent(replyRevision);
+      _clearDraft();
+      notifyListeners();
+      return true;
     } catch (error) {
       _publishSendFailure(
         ChatSendFailure.fromError(
