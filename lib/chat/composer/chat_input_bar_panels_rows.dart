@@ -212,6 +212,14 @@ extension _ChatInputBarPanels on _ChatInputBarState {
       _dockHoldTimer?.cancel();
       _dockHold = false;
     }
+    // A panel handing the dock to another panel is a straight content swap:
+    // the two dock slots would otherwise ease against each other (the old
+    // one closing in 140 ms, the new one opening in 190 ms), so the dock
+    // would be shorter than a panel for a few frames and the input row would
+    // bob back and forth. The keyboard <-> panel slides keep their animation.
+    if (_panel != _Panel.none && next != _Panel.none && next != _panel) {
+      _dockSwap = true;
+    }
     _updateState(() {
       _panel = next;
       _quickReplyContextVisible = false;

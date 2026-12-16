@@ -270,6 +270,89 @@ void main() {
     await teardownChat(tester);
   });
 
+  testWidgets('a panel opened after the keyboard has come and gone eases open', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    await raiseKeyboard(tester);
+    await lowerKeyboard(tester);
+    final restTop = fieldTop(tester);
+    expect(restTop, greaterThan(500));
+
+    // No keyboard on screen now: the panel opens into its full height. A
+    // keyboard slide that ended on the same height must not leave the dock
+    // in "follow" mode, which turned this opening into a snap.
+    await tester.tap(find.byKey(const ValueKey('composerMediaAction')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    final early = fieldTop(tester);
+    await settle(tester);
+    final openTop = fieldTop(tester);
+    expect(openTop, lessThan(restTop - 100));
+    expect(
+      early,
+      greaterThan(openTop + 5),
+      reason:
+          'the panel snapped open instead of easing: early=$early open=$openTop',
+    );
+    await teardownChat(tester);
+  });
+
+  testWidgets('a panel replacing a panel keeps the input row still', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    await raiseKeyboard(tester);
+    await tester.tap(find.byKey(const ValueKey('composerMediaAction')));
+    await tester.pump();
+    for (var i = 9; i >= 0; i--) {
+      applyInset(tester, _keyboardLogical * i / 10);
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await settle(tester);
+    final openTop = fieldTop(tester);
+    expect(openTop, lessThan(500));
+
+    Future<void> expectStill(Key key, String label) async {
+      await tester.tap(find.byKey(key));
+      await tester.pump();
+      final tops = <double>[fieldTop(tester)];
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        tops.add(fieldTop(tester));
+      }
+      await settle(tester);
+      tops.add(fieldTop(tester));
+      for (final top in tops) {
+        expect(
+          top,
+          moreOrLessEquals(openTop, epsilon: 0.6),
+          reason: '$label moved the composer: $tops',
+        );
+      }
+    }
+
+    await expectStill(
+      const ValueKey('composerFunctionAction'),
+      'emoji -> tools',
+    );
+    await expectStill(const ValueKey('composerVoiceAction'), 'tools -> voice');
+    await expectStill(const ValueKey('composerMediaAction'), 'voice -> emoji');
+    await expectStill(const ValueKey('composerVoiceAction'), 'emoji -> voice');
+    await expectStill(
+      const ValueKey('composerFunctionAction'),
+      'voice -> tools',
+    );
+    await expectStill(const ValueKey('composerMediaAction'), 'tools -> emoji');
+    expect(find.byKey(const ValueKey('composerMediaPanel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('composerFunctionPanel')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('composerMobileVoicePanel')),
+      findsNothing,
+    );
+    await teardownChat(tester);
+  });
+
   testWidgets('a panel replaced by a keyboard that never shows still settles', (
     tester,
   ) async {

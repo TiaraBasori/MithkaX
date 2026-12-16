@@ -1211,6 +1211,10 @@ class _ChatInputBarState extends State<ChatInputBar>
   /// for a frame and climbs back with the IME; the hold ends as soon as the
   /// keyboard arrives (or after a short timeout if it never does).
   bool _dockHold = false;
+
+  /// A panel is replacing a panel right now: the dock holds its height
+  /// instead of easing, so the input row cannot move on the swap frame.
+  bool _dockSwap = false;
   bool _dockHoldCollapsing = false;
   Timer? _dockHoldTimer;
   double? _dockHoldKeyboard;
@@ -1962,6 +1966,8 @@ class _ChatInputBarState extends State<ChatInputBar>
     // tab labels in the list column instead of above a phone's home-bar gap;
     // the strip keeps its own 6pt under the row.
     final bottomSafeArea = _composerBottomSafeArea(context);
+    final dockSwap = _dockSwap;
+    _dockSwap = false;
     final mediaPanelVisible =
         _panel == _Panel.emoji || _panel == _Panel.sticker;
     final simpleComposer = !desktopComposer && widget.simpleMode;
@@ -2055,7 +2061,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                         fullHeight: _dockedPanelHeight(context, 0),
                         keyboardHeight: _keyboardHeight(context),
                         bottomInset: bottomSafeArea,
-                        instant: _dockHold,
+                        instant: _dockHold || dockSwap,
                         child: _panel == _Panel.function
                             ? (simpleComposer
                                   ? _simpleMorePanel()
@@ -2069,7 +2075,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                         fullHeight: _dockedPanelHeight(context, 0),
                         keyboardHeight: _keyboardHeight(context),
                         bottomInset: bottomSafeArea,
-                        instant: _dockHold,
+                        instant: _dockHold || dockSwap,
                         child:
                             _panel == _Panel.emoji || _panel == _Panel.sticker
                             ? _mediaPanel()
@@ -2081,7 +2087,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                         fullHeight: _dockedPanelHeight(context, 0),
                         keyboardHeight: _keyboardHeight(context),
                         bottomInset: bottomSafeArea,
-                        instant: _dockHold,
+                        instant: _dockHold || dockSwap,
                         child: _panel == _Panel.voice
                             ? _mobileVoicePanel()
                             : null,
