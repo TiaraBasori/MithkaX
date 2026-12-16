@@ -580,7 +580,8 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
         )
         .toList(growable: false);
     if (attachments == null || attachments.isEmpty) return false;
-    return _pickerViewModel.sendAttachments(attachments);
+    final sent = await _pickerViewModel.sendAttachments(attachments);
+    return sent != false;
   }
 
   Future<void> _sendPickedLocation(LocationShareResult result) =>
@@ -687,7 +688,8 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
             );
             sentAny = true;
           } else if (segment.attachments.isNotEmpty) {
-            if (!await _pickerViewModel.sendAttachments(segment.attachments)) {
+            if (await _pickerViewModel.sendAttachments(segment.attachments) ==
+                false) {
               return;
             }
             sentAny = true;
@@ -725,9 +727,8 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
               );
               sentAny = true;
             } else if (segment.attachments.isNotEmpty) {
-              if (!await _pickerViewModel.sendAttachments(
-                segment.attachments,
-              )) {
+              if (await _pickerViewModel.sendAttachments(segment.attachments) ==
+                  false) {
                 return;
               }
               sentAny = true;
