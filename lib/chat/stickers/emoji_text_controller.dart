@@ -482,6 +482,7 @@ class EmojiTextEditingController extends TextEditingController {
               alignment: PlaceholderAlignment.middle,
               child: CustomEmojiView(
                 id: emoji.id,
+                fallbackText: emoji.fallback,
                 size: 22,
                 color: style?.color,
               ),

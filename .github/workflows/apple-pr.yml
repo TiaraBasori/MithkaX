@@ -11,7 +11,6 @@ on:
       - 'test/helpers/glass_review_capture.dart'
       - 'pubspec.*'
       - 'packages/mithka_sticker/**'
-      - 'packages/mithka_video/**'
       - 'third_party/video_player_avfoundation/**'
       - 'scripts/check-player.py'
       - 'scripts/apple_shipping_sdk.py'
