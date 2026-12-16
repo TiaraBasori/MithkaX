@@ -326,6 +326,12 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     open: _chatViewAppearance,
   ),
   SettingsSearchEntry(
+    titleKey: AppStringKeys.appearanceAvatarPreviewMenu,
+    destinationId: 'mithka-appearance',
+    searchTerms: ['avatar', 'long press', 'preview', 'mention', 'menu'],
+    open: _chatViewAppearance,
+  ),
+  SettingsSearchEntry(
     titleKey: AppStringKeys.channelBottomBar,
     destinationId: 'mithka-appearance',
     searchTerms: ['channel bottom bar', 'channel bar'],

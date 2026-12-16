@@ -115,6 +115,7 @@ import 'ai_translation/unread_chat_summary_service.dart';
 import 'ai_translation/unread_chat_summary_view.dart';
 import 'appearance/chat_appearance_message_preview.dart';
 import 'appearance/chat_wallpaper.dart';
+import 'avatar_preview_overlay.dart';
 import 'channel_bottom_panel.dart';
 import 'chat_auto_scroll_policy.dart';
 import 'chat_first_contact_card.dart';
@@ -2382,11 +2383,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
             ),
       onReply: _beginSwipeReply,
       onAvatarTap: _openSenderProfile,
-      onAvatarLongPress: (m) {
-        if (_vm.isGroup && (m.senderName?.isNotEmpty ?? false)) {
-          _vm.insertMention(m);
-        }
-      },
+      onAvatarLongPress: _handleAvatarLongPress,
       onOpenReply: _openReplyMessage,
       onOpenReplyInChat: _openReplyInOtherChat,
       onOpenForwarded: _openForwardedMessage,
@@ -3145,63 +3142,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         // of the transcript while it scrolls, animates in and out, and fades
         // 500 ms after the scroll stops. The topic plate is tappable and
         // opens that topic's own transcript.
-        if (transcriptReady)
-          Positioned(
-            top: showPinnedTodo ? 64 : 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !(_floatingDateVisible || _floatingTopicVisible),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _floatingPillTransition(
-                    animationKey: const ValueKey(
-                      'chat-floating-date-animation',
-                    ),
-                    visible: _floatingDateVisible,
-                    child: _floatingDateUnix == null
-                        ? const SizedBox.shrink()
-                        : AnimatedSwitcher(
-                            key: const ValueKey('chat-floating-date'),
-                            duration: const Duration(milliseconds: 150),
-                            switchInCurve: AppMotion.standard,
-                            switchOutCurve: AppMotion.standard,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, 0.25),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                ),
-                            child: TimeSeparator(
-                              key: ValueKey(_floatingDateUnix!),
-                              unix: _floatingDateUnix!,
-                            ),
-                          ),
-                  ),
-                  if (_floatingTopicId != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: IgnorePointer(
-                        ignoring: !_floatingTopicVisible,
-                        child: _floatingPillTransition(
-                          animationKey: const ValueKey(
-                            'chat-floating-topic-animation',
-                          ),
-                          visible: _floatingTopicVisible,
-                          child: _floatingTopicPill(_floatingTopicId!),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
         if (showPinnedTodo)
           Positioned(
             top: 12,
@@ -3229,6 +3169,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         // swapping.
         if (_showsBotTopicIsland && _vm.canCreateForumTopics)
           Positioned(
+            key: const ValueKey('chat-new-topic-card-layer'),
             left: AppSpacing.lg,
             right: AppSpacing.lg,
             bottom: _cornerControlBottomInset,
@@ -3287,6 +3228,64 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
           ),
         if (_showsBotTopicIsland && _vm.canCreateForumTopics)
           _botTopicFlyingPlus(newMessagesPlacement, bottomIndicator),
+        if (transcriptReady)
+          Positioned(
+            key: const ValueKey('chat-floating-pill-layer'),
+            top: showPinnedTodo ? 64 : 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !(_floatingDateVisible || _floatingTopicVisible),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _floatingPillTransition(
+                    animationKey: const ValueKey(
+                      'chat-floating-date-animation',
+                    ),
+                    visible: _floatingDateVisible,
+                    child: _floatingDateUnix == null
+                        ? const SizedBox.shrink()
+                        : AnimatedSwitcher(
+                            key: const ValueKey('chat-floating-date'),
+                            duration: const Duration(milliseconds: 150),
+                            switchInCurve: AppMotion.standard,
+                            switchOutCurve: AppMotion.standard,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.25),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
+                            child: TimeSeparator(
+                              key: ValueKey(_floatingDateUnix!),
+                              unix: _floatingDateUnix!,
+                            ),
+                          ),
+                  ),
+                  if (_floatingTopicId != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: IgnorePointer(
+                        ignoring: !_floatingTopicVisible,
+                        child: _floatingPillTransition(
+                          animationKey: const ValueKey(
+                            'chat-floating-topic-animation',
+                          ),
+                          visible: _floatingTopicVisible,
+                          child: _floatingTopicPill(_floatingTopicId!),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         if (transcriptReady &&
             newMessagesPlacement == ChatNewMessagesControlPlacement.bottom)
           Positioned(
@@ -5797,11 +5796,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         translationDisplayStyle: _translation.displayStyle,
         showOriginalTranslationMessageIds: _showOriginalTranslationMessageIds,
         onAvatarTap: _openSenderProfile,
-        onAvatarLongPress: (message) {
-          if (_vm.isGroup && (message.senderName?.isNotEmpty ?? false)) {
-            _vm.insertMention(message);
-          }
-        },
+        onAvatarLongPress: _handleAvatarLongPress,
         onOpenForwarded: _openForwardedMessage,
         onTapViaBot: (message) => unawaited(_activateMessageViaBot(message)),
         onOpenImage: _openImage,

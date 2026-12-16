@@ -450,6 +450,8 @@
     <string name="appearanceAlwaysShowMessageTime">Toujours afficher l’heure du message</string>
     <string name="appearanceAvatarOnlineStatus">Statut en ligne sur les avatars</string>
     <string name="appearanceAvatarOnlineStatusNote">Affiche un point coloré en bas à droite de l’avatar d’une conversation privée : vert en ligne, puis jaune, orange et rouge pour une dernière connexion il y a 15, 30 et 60 minutes.</string>
+    <string name="appearanceAvatarPreviewMenu">Menu d’aperçu de l’avatar</string>
+    <string name="appearanceAvatarPreviewMenuDescription">Appuyez longuement sur l’avatar d’un membre du groupe pour afficher les actions et un aperçu</string>
     <string name="desktopNextChat">Discussion suivante</string>
     <string name="desktopPinImage">Garder l’image au premier plan</string>
     <string name="desktopPreviousChat">Discussion précédente</string>
@@ -615,6 +617,11 @@
     <string name="autoDownloadSettingsWhenConnectedToWiFi">En Wi-Fi</string>
     <string name="autoDownloadSettingsWhenUsingMobileData">Avec les données mobiles</string>
     <string name="autoDownloadSettingsWhileRoaming">En itinérance</string>
+    <string name="avatarPreviewMention">Mentionner</string>
+    <string name="avatarPreviewOpenChannel">Ouvrir le canal</string>
+    <string name="avatarPreviewOpenGroup">Ouvrir le groupe</string>
+    <string name="avatarPreviewOpenProfile">Ouvrir le profil</string>
+    <string name="avatarPreviewSearchMessages">Rechercher des messages</string>
     <string name="blockByCountrySearchHint">Rechercher un pays</string>
     <string name="blockByCountryTitle">Bloquer les messages par pays</string>
     <string name="blockingBlocklist">Liste de blocage</string>
