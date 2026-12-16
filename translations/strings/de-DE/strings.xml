@@ -450,8 +450,8 @@
     <string name="appearanceAlwaysShowMessageTime">Nachrichtenzeit immer anzeigen</string>
     <string name="appearanceAvatarOnlineStatus">Online-Status auf Avataren</string>
     <string name="appearanceAvatarOnlineStatusNote">Zeigt einen farbigen Punkt unten rechts am Avatar privater Chats: grün im Online-Zustand, danach gelb, orange und rot für zuletzt online vor 15, 30 und 60 Minuten.</string>
-    <string name="appearanceAvatarPreviewMenu">Avatar-Vorschau-Menü</string>
-    <string name="appearanceAvatarPreviewMenuDescription">Avatar eines Gruppenmitglieds lange drücken, um Aktionen und Vorschau anzuzeigen</string>
+    <string name="appearanceAvatarPreviewMenu">Aktionsmenü für Benutzeravatare</string>
+    <string name="appearanceAvatarPreviewMenuDescription">Avatar eines Gruppenmitglieds lange drücken (Desktop: Rechtsklick), um Aktionen und Vorschau anzuzeigen</string>
     <string name="desktopNextChat">Nächster Chat</string>
     <string name="desktopPinImage">Bild im Vordergrund halten</string>
     <string name="desktopPreviousChat">Vorheriger Chat</string>
