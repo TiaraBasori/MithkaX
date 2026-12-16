@@ -11,6 +11,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/pro/mithka_pro_service.dart';
 import 'package:mithka/settings/appearance/app_icon_controller.dart';
@@ -123,11 +124,13 @@ void main() {
     expect(_hit('notifications', 'notificationInAppVibrate'), findsOneWidget);
   });
 
-  testWidgets('guarded settings stay out of search in the default build', (
-    tester,
-  ) async {
-    await _pump(tester, TargetPlatform.android);
-    await _search(tester, 'kept messages');
-    expect(_hit('mithka-advanced', 'keptSettingsTitle'), findsNothing);
-  });
+  testWidgets(
+    'guarded settings stay out of search in the default build',
+    (tester) async {
+      await _pump(tester, TargetPlatform.android);
+      await _search(tester, 'kept messages');
+      expect(_hit('mithka-advanced', 'keptSettingsTitle'), findsNothing);
+    },
+    skip: allowTelegramTosViolations,
+  );
 }
