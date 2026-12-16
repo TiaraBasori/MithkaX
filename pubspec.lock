@@ -157,17 +157,26 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/cineplay"
-      ref: "803a8c29d731ba8f212b09618d76f8d8147d294f"
-      resolved-ref: "803a8c29d731ba8f212b09618d76f8d8147d294f"
+      ref: dc6badc299cc3448fca3a027b7774fc670303142
+      resolved-ref: dc6badc299cc3448fca3a027b7774fc670303142
       url: "https://github.com/iebb/cineplay.git"
     source: git
     version: "0.7.0"
+  cineplay_linux:
+    dependency: "direct main"
+    description:
+      path: "packages/cineplay_linux"
+      ref: dc6badc299cc3448fca3a027b7774fc670303142
+      resolved-ref: dc6badc299cc3448fca3a027b7774fc670303142
+      url: "https://github.com/iebb/cineplay.git"
+    source: git
+    version: "0.1.0"
   cineplay_pip:
     dependency: "direct main"
     description:
       path: "packages/cineplay_pip"
-      ref: "v0.7.0"
-      resolved-ref: "89c572244d21ae9d55268c1bf8aa55979a4ad742"
+      ref: dc6badc299cc3448fca3a027b7774fc670303142
+      resolved-ref: dc6badc299cc3448fca3a027b7774fc670303142
       url: "https://github.com/iebb/cineplay.git"
     source: git
     version: "0.7.0"
@@ -287,8 +296,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "third_party/fc_native_video_thumbnail"
-      ref: "v0.7.0"
-      resolved-ref: db9f3c85ecb4b085d5c7fa87151798e82862a369
+      ref: dc6badc299cc3448fca3a027b7774fc670303142
+      resolved-ref: dc6badc299cc3448fca3a027b7774fc670303142
       url: "https://github.com/iebb/cineplay.git"
     source: git
     version: "3.0.1"
@@ -1075,13 +1084,6 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/mithka_sticker"
-      relative: true
-    source: path
-    version: "0.1.0"
-  mithka_video:
-    dependency: "direct main"
-    description:
-      path: "packages/mithka_video"
       relative: true
     source: path
     version: "0.1.0"

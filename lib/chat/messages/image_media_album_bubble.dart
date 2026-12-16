@@ -103,6 +103,7 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     this.showChannelPostStats = false,
     this.showAvatarOnlineStatus = false,
     this.peerPresence = AvatarPresence.none,
+    this.peerIsDeleted = false,
     this.isChannelPost = false,
     this.channelShowsAuthors = false,
     this.selecting = false,
@@ -164,6 +165,9 @@ class ImageMediaAlbumBubble extends StatelessWidget {
   final bool showChannelPostStats;
   final bool showAvatarOnlineStatus;
   final AvatarPresence peerPresence;
+
+  /// The private-chat peer is a deleted account (see MessageBubble).
+  final bool peerIsDeleted;
 
   /// Whether this album is a channel post. A channel post's card bottom belongs
   /// to its band (views, forwards, comments), so the clock lives there too
@@ -255,7 +259,8 @@ class ImageMediaAlbumBubble extends StatelessWidget {
         title: avatarTitle,
         photo: avatarPhoto,
         size: 38 * ContentSizeScope.of(context).appScale,
-        isDeleted: !outgoing && isGroup && first.senderIsDeleted,
+        isDeleted:
+            !outgoing && (isGroup ? first.senderIsDeleted : peerIsDeleted),
         onlinePresence: showAvatarOnlineStatus && !outgoing
             ? (isGroup ? first.senderPresence : peerPresence)
             : AvatarPresence.none,

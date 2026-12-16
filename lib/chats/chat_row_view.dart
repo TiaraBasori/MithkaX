@@ -257,7 +257,14 @@ class ChatRowView extends StatelessWidget {
         ],
       ),
     );
-    if (onSelect == null) return row;
+    if (onSelect == null) {
+      // A constant wrapper: returning [row] bare would swap the row's root
+      // widget type between Container and Stack whenever the trailing target
+      // comes and goes (selection mode, a folder swipe arming, an open swipe
+      // row), unmounting every child — which re-created the status emoji and
+      // restarted its animation mid-gesture.
+      return Stack(children: [row]);
+    }
 
     // Keep an edge target even with no metadata. The widgets above also
     // handle taps and holds wherever the visible text and badges land.
@@ -374,6 +381,7 @@ class ChatRowView extends StatelessWidget {
                   photo: chat.photo,
                   size: avatarSize,
                   square: chat.usesSquareAvatar && !circleGroups,
+                  isDeleted: chat.peerIsDeleted,
                   allowAnimation: false,
                   // exteraless draws the private peer's presence dot in the
                   // dialog cell; the setting is off by default.

@@ -23,7 +23,7 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
       chat = forumTopicChatSnapshot(chat, topic);
       if (topic == null) _applyIndexedTopicReadState(chat);
     }
-    peerTitle = chat.str('title') ?? peerTitle;
+    peerTitle = TDParse.chatTitle(chat, fallback: peerTitle);
     _messageSenderFromChat = chat.obj('message_sender_id');
     peerPhoto = TDParse.smallPhoto(chat.obj('photo'));
     firstContactInfo = ChatFirstContactInfo.fromActionBar(
@@ -159,9 +159,20 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
               );
             }
             _applyPeerBotCapabilities(user, notify: false);
-            peerOnline = TDParse.isUserOnline(user);
+            peerIsDeleted = TDParse.isDeletedUser(user);
+            peerOnline = !peerIsDeleted && TDParse.isUserOnline(user);
             peerPresence = TDParse.userAvatarPresence(user);
             peerStatusText = TDParse.userStatus(user);
+            if (peerIsDeleted) {
+              // A deleted account keeps its history but cannot be written
+              // to, called or shown with a name of its own — the reference
+              // client treats it as HiddenName and hides the input.
+              peerTitle = TDParse.userName(user);
+              canSendMessages = false;
+              canSendVoiceNotes = false;
+              canCallPeer = false;
+              canVideoCallPeer = false;
+            }
             firstContactInfo = firstContactInfo?.withUser(user);
           } catch (error) {
             if (_markPeerRestricted(error)) {
@@ -539,7 +550,15 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     final videoCallsChanged = canVideoCallPeer != videoCalls;
     peerRequiresPremiumOrContact = restrictsNewChats;
     peerIsUnavailable = isUnavailable;
-    canSendVoiceNotes = !voiceMessagesForbidden;
+    if (isUnavailable) {
+      // `canSendMessageToUserResultUserIsDeleted`: the peer is gone, so the
+      // call and voice flags a stale full info carried must not reopen the
+      // ways to reach it.
+      peerIsDeleted = true;
+      calls = false;
+      videoCalls = false;
+    }
+    canSendVoiceNotes = !voiceMessagesForbidden && !isUnavailable;
     canCallPeer = calls;
     canVideoCallPeer = videoCalls;
     _setPaidMessageStarCount(next, notify: false);
@@ -1386,6 +1405,23 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
       });
       final info = full.obj('bot_info');
       if (info == null) return;
+      // The bot's own identity travels with every command: the suggestion
+      // list shows its avatar next to the command, the same way a group's
+      // member bots do, and the row knows which bot it belongs to.
+      Map<String, dynamic>? user;
+      try {
+        user = await _client.query({'@type': 'getUser', 'user_id': userId});
+      } catch (_) {}
+      final username = user == null ? '' : ChatViewModel._primaryUsername(user);
+      final parsedName = user == null ? '' : TDParse.userName(user).trim();
+      final botName = parsedName.isNotEmpty
+          ? parsedName
+          : username.isNotEmpty
+          ? username
+          : 'Bot';
+      final photo = user == null
+          ? null
+          : TDParse.smallPhoto(user.obj('profile_photo'));
       final menu = _parseBotMenu(info.obj('menu_button'));
       final commands =
           (info.objects('commands') ?? const <Map<String, dynamic>>[])
@@ -1393,6 +1429,10 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
                 (c) => BotCommandOption(
                   command: c.str('command') ?? '',
                   description: c.str('description') ?? '',
+                  botUserId: userId,
+                  botName: botName,
+                  botUsername: username,
+                  botPhoto: photo,
                 ),
               )
               .where((c) => c.command.trim().isNotEmpty)
