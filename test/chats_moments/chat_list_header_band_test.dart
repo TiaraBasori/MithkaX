@@ -171,13 +171,16 @@ void main() {
           occlusion: occlusion,
         );
         final add = tester.getRect(_add);
-        expect(add.size, const Size(44, 38));
+        expect(add.size, const Size(44, 44));
         expect(add.right, moreOrLessEquals(width - 16));
         expect(
           add.center.dy,
           moreOrLessEquals(tester.getCenter(find.text('Work')).dy, epsilon: 1),
         );
-        expect(add.top, greaterThan(tester.getRect(_avatar).bottom));
+        // To stay centered on the flush 38pt strip, the transparent 44pt
+        // target reaches a few points above the row boundary; its visual
+        // glyph stays inside the strip.
+        expect(add.top, greaterThan(tester.getRect(_avatar).bottom - 4));
         expect(tester.getRect(_tabs).right, lessThanOrEqualTo(add.left));
         // The tabs fade out before they reach the +.
         expect(find.byType(ShaderMask), findsOneWidget);
@@ -277,7 +280,9 @@ void main() {
         final tabsTop = tester.getTopLeft(find.byType(ShaderMask)).dy;
         expect(tabsTop, moreOrLessEquals(avatar.bottom, epsilon: 1));
         expect(tabsTop, greaterThanOrEqualTo(66.3));
-        expect(tester.getRect(_add).top, greaterThan(66.3));
+        // Same 3pt transparent-reach allowance for the 44pt target on the
+        // flush strip; the rendered glyph stays clear of the cluster.
+        expect(tester.getRect(_add).top, greaterThan(66.3 - 4));
         await _dispose(tester);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
