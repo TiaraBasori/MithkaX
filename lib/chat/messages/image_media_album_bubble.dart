@@ -117,6 +117,8 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     this.showOriginalTranslationMessageIds = const <int>{},
     this.onAvatarTap,
     this.onAvatarLongPress,
+    this.onAvatarLongPressAt,
+    this.onAvatarSecondaryTap,
     this.onOpenForwarded,
     this.onTapViaBot,
     this.onOpenImage,
@@ -189,6 +191,8 @@ class ImageMediaAlbumBubble extends StatelessWidget {
   final Set<int> showOriginalTranslationMessageIds;
   final ValueChanged<ChatMessage>? onAvatarTap;
   final ValueChanged<ChatMessage>? onAvatarLongPress;
+  final void Function(ChatMessage message, Rect bounds)? onAvatarLongPressAt;
+  final void Function(ChatMessage message, Rect bounds)? onAvatarSecondaryTap;
   final ValueChanged<ChatMessage>? onOpenForwarded;
   final ValueChanged<ChatMessage>? onTapViaBot;
   final ValueChanged<ChatMessage>? onOpenImage;
@@ -251,20 +255,39 @@ class ImageMediaAlbumBubble extends StatelessWidget {
         .where((message) => message.text.trim().isNotEmpty)
         .firstOrNull;
 
-    Widget avatar() => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onAvatarTap?.call(first),
-      onLongPress: outgoing ? null : () => onAvatarLongPress?.call(first),
-      child: PhotoAvatar(
-        title: avatarTitle,
-        photo: avatarPhoto,
-        size: 38 * ContentSizeScope.of(context).appScale,
-        isDeleted:
-            !outgoing && (isGroup ? first.senderIsDeleted : peerIsDeleted),
-        onlinePresence: showAvatarOnlineStatus && !outgoing
-            ? (isGroup ? first.senderPresence : peerPresence)
-            : AvatarPresence.none,
-      ),
+    Widget avatar() => Builder(
+      builder: (avatarContext) {
+        Rect boundsOf() {
+          final box = avatarContext.findRenderObject();
+          if (box is RenderBox && box.hasSize) {
+            return box.localToGlobal(Offset.zero) & box.size;
+          }
+          return Rect.zero;
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onAvatarTap?.call(first),
+          onLongPress: outgoing
+              ? null
+              : onAvatarLongPressAt != null
+              ? () => onAvatarLongPressAt?.call(first, boundsOf())
+              : () => onAvatarLongPress?.call(first),
+          onSecondaryTap: outgoing || onAvatarSecondaryTap == null
+              ? null
+              : () => onAvatarSecondaryTap?.call(first, boundsOf()),
+          child: PhotoAvatar(
+            title: avatarTitle,
+            photo: avatarPhoto,
+            size: 38 * ContentSizeScope.of(context).appScale,
+            isDeleted:
+                !outgoing && (isGroup ? first.senderIsDeleted : peerIsDeleted),
+            onlinePresence: showAvatarOnlineStatus && !outgoing
+                ? (isGroup ? first.senderPresence : peerPresence)
+                : AvatarPresence.none,
+          ),
+        );
+      },
     );
 
     return LayoutBuilder(
@@ -476,7 +499,7 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     final themedMessageColors = showsSurface && !bubbleBackground.isDecorative
         ? messageColors
         : null;
-    final visible = messages.take(9).toList(growable: false);
+    final visible = messages;
     const padding = 4.0;
     final layout = _albumLayout(visible, math.max(1, maxWidth - padding * 2));
     final width = layout.width + padding * 2;
@@ -639,9 +662,6 @@ class ImageMediaAlbumBubble extends StatelessWidget {
                             visible[i],
                             width: layout.tiles[i].width,
                             height: layout.tiles[i].height,
-                            extraCount: i == visible.length - 1
-                                ? math.max(0, messages.length - visible.length)
-                                : 0,
                           ),
                         ),
                     ],
@@ -1177,7 +1197,6 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     ChatMessage message, {
     required double width,
     required double height,
-    required int extraCount,
   }) {
     // A GlobalKey minted here would change identity every build, so Flutter
     // could not match the old element: the whole tile — TDImage state and its
@@ -1257,22 +1276,6 @@ class ImageMediaAlbumBubble extends StatelessWidget {
                                 HeroAppIcons.play,
                                 color: Colors.white,
                                 size: 21,
-                              ),
-                            ),
-                          ),
-                        if (extraCount > 0)
-                          Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                            ),
-                            child: Text(
-                              '+$extraCount',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),

@@ -108,10 +108,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    // The shared DrawerAvatar keeps its 34pt avatar.
+    // The shared DrawerAvatar draws the chat header's avatar size.
     final avatar = find.byType(PhotoAvatar).first;
     final avatarRect = tester.getRect(avatar);
-    expect(avatarRect.height, 34);
+    expect(avatarRect.height, AppMetric.chatHeaderAvatarSize());
 
     // The user-plus action rides the chat list's 44pt hit target with the
     // same 29pt icon the home screen's plus button uses.

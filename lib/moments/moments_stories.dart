@@ -21,7 +21,7 @@ class StoryShelf extends StatelessWidget {
     final showLoader = model.loading && groups.isEmpty;
     return Container(
       color: c.background,
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

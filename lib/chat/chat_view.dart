@@ -115,6 +115,7 @@ import 'ai_translation/unread_chat_summary_service.dart';
 import 'ai_translation/unread_chat_summary_view.dart';
 import 'appearance/chat_appearance_message_preview.dart';
 import 'appearance/chat_wallpaper.dart';
+import 'avatar_preview_overlay.dart';
 import 'channel_bottom_panel.dart';
 import 'chat_auto_scroll_policy.dart';
 import 'chat_first_contact_card.dart';
@@ -753,6 +754,7 @@ class _TranscriptEntry {
 class _ChatJumpOrigin {
   const _ChatJumpOrigin({
     required this.messageId,
+    required this.entryKey,
     required this.viewportOffset,
     this.atBottom = false,
   });
@@ -760,6 +762,13 @@ class _ChatJumpOrigin {
   /// The message the reader jumped FROM — the row carrying the reply marker,
   /// the replies pill or the link. exteraless calls it `returnToMessageId`.
   final int messageId;
+
+  /// The transcript entry key that holds [messageId], captured while the source
+  /// window is still loaded: an album's reply marker carries its FIRST message
+  /// id while entries are keyed by their LAST one. The jump can replace the
+  /// cache before the return reads it, so resolving this later would fall back
+  /// to the raw id and miss the reloaded album entry.
+  final int entryKey;
 
   /// That row's top in viewport-local pixels, restored as-is on return. Null
   /// when the row was not mounted (a page load may be about to replace it); the
@@ -1944,23 +1953,11 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         _vm.historyReachesLatest &&
         newestLoaded != null &&
         newestLoaded <= widget.initialMessageId!;
-    // The bot forum's All view is anchored by its new-topic card: with unread
-    // present, open at the newest message so the card rests at the bottom.
-    // Parking on the first unread instead scrolls the feed up and hands the
-    // corner to the compact circle + jump button — the card "flashes then
-    // jumps away" on open. Only overrides the unread parking; the no-unread
-    // opening (and an explicit jump target or saved session) is untouched.
-    final botTopicAll =
-        _vm.isBotTopicChat &&
-        !_vm.isForumTopicTranscript &&
-        _vm.canCreateForumTopics &&
-        widget.initialMessageId == null &&
-        _entryUnreadCount > 0;
     return resolveChatInitialViewportTarget(
       explicitMessageId: widget.initialMessageId,
       explicitTargetIsNewest: explicitIsNewest,
       pendingMessageId: _scrollTargetId,
-      openAtBottom: _shouldOpenAtBottom || botTopicAll,
+      openAtBottom: _shouldOpenAtBottom,
       anchoredHistory: _vm.anchoredHistory,
       unreadCount: _entryUnreadCount,
       firstUnreadMessageId: i < 0 ? null : _vm.messages[i].id,
@@ -2365,11 +2362,8 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
             ),
       onReply: _beginSwipeReply,
       onAvatarTap: _openSenderProfile,
-      onAvatarLongPress: (m) {
-        if (_vm.isGroup && (m.senderName?.isNotEmpty ?? false)) {
-          _vm.insertMention(m);
-        }
-      },
+      onAvatarLongPressAt: _handleAvatarLongPressAt,
+      onAvatarSecondaryTap: _handleAvatarSecondaryTap,
       onOpenReply: _openReplyMessage,
       onOpenReplyInChat: _openReplyInOtherChat,
       onOpenForwarded: _openForwardedMessage,
@@ -2936,12 +2930,13 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     );
     if (!mounted || preview == null || preview.attachments.isEmpty) return;
     final resolved = await resolveAttachmentListDimensions(preview.attachments);
-    await _vm.sendAttachments(
+    final sent = await _vm.sendAttachments(
       resolved,
       caption: preview.caption,
       sendConfiguration: preview.sendConfiguration,
     );
-    if (mounted) _onComposerMessageSent();
+    if (!mounted || sent == false) return;
+    _onComposerMessageSent();
   }
 
   Widget _restrictedPeerBlockPage() {
@@ -3083,6 +3078,11 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       hasNewMessages:
           newMessagesPlacement == ChatNewMessagesControlPlacement.bottom,
     );
+    if (_showsBotTopicIsland &&
+        _vm.canCreateForumTopics &&
+        newMessagesPlacement == ChatNewMessagesControlPlacement.bottom) {
+      _scheduleBottomControlWidthMeasure();
+    }
     final showPinnedTodo =
         transcriptReady &&
         !_isSelecting &&
@@ -3122,63 +3122,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         // of the transcript while it scrolls, animates in and out, and fades
         // 500 ms after the scroll stops. The topic plate is tappable and
         // opens that topic's own transcript.
-        if (transcriptReady)
-          Positioned(
-            top: showPinnedTodo ? 64 : 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: !(_floatingDateVisible || _floatingTopicVisible),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _floatingPillTransition(
-                    animationKey: const ValueKey(
-                      'chat-floating-date-animation',
-                    ),
-                    visible: _floatingDateVisible,
-                    child: _floatingDateUnix == null
-                        ? const SizedBox.shrink()
-                        : AnimatedSwitcher(
-                            key: const ValueKey('chat-floating-date'),
-                            duration: const Duration(milliseconds: 150),
-                            switchInCurve: AppMotion.standard,
-                            switchOutCurve: AppMotion.standard,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, 0.25),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                ),
-                            child: TimeSeparator(
-                              key: ValueKey(_floatingDateUnix!),
-                              unix: _floatingDateUnix!,
-                            ),
-                          ),
-                  ),
-                  if (_floatingTopicId != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: IgnorePointer(
-                        ignoring: !_floatingTopicVisible,
-                        child: _floatingPillTransition(
-                          animationKey: const ValueKey(
-                            'chat-floating-topic-animation',
-                          ),
-                          visible: _floatingTopicVisible,
-                          child: _floatingTopicPill(_floatingTopicId!),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
         if (showPinnedTodo)
           Positioned(
             top: 12,
@@ -3206,6 +3149,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         // swapping.
         if (_showsBotTopicIsland && _vm.canCreateForumTopics)
           Positioned(
+            key: const ValueKey('chat-new-topic-card-layer'),
             left: AppSpacing.lg,
             right: AppSpacing.lg,
             bottom: _cornerControlBottomInset,
@@ -3264,17 +3208,78 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
           ),
         if (_showsBotTopicIsland && _vm.canCreateForumTopics)
           _botTopicFlyingPlus(newMessagesPlacement, bottomIndicator),
+        if (transcriptReady)
+          Positioned(
+            key: const ValueKey('chat-floating-pill-layer'),
+            top: showPinnedTodo ? 64 : 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !(_floatingDateVisible || _floatingTopicVisible),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _floatingPillTransition(
+                    animationKey: const ValueKey(
+                      'chat-floating-date-animation',
+                    ),
+                    visible: _floatingDateVisible,
+                    child: _floatingDateUnix == null
+                        ? const SizedBox.shrink()
+                        : AnimatedSwitcher(
+                            key: const ValueKey('chat-floating-date'),
+                            duration: const Duration(milliseconds: 150),
+                            switchInCurve: AppMotion.standard,
+                            switchOutCurve: AppMotion.standard,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.25),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
+                            child: TimeSeparator(
+                              key: ValueKey(_floatingDateUnix!),
+                              unix: _floatingDateUnix!,
+                            ),
+                          ),
+                  ),
+                  if (_floatingTopicId != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: IgnorePointer(
+                        ignoring: !_floatingTopicVisible,
+                        child: _floatingPillTransition(
+                          animationKey: const ValueKey(
+                            'chat-floating-topic-animation',
+                          ),
+                          visible: _floatingTopicVisible,
+                          child: _floatingTopicPill(_floatingTopicId!),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         if (transcriptReady &&
             newMessagesPlacement == ChatNewMessagesControlPlacement.bottom)
           Positioned(
             right: _cornerControlEdgeInset,
             bottom: _cornerControlBottomInset,
-            child: _newMessagesControl(
-              aiSettings,
-              pointsDown: true,
-              showsUnreadCount:
-                  _liveNewMessageCount == 0 &&
-                  (_showEntryUnreadBanner || _vm.unreadCount > 0),
+            child: KeyedSubtree(
+              key: _bottomControlMeasureKey,
+              child: _newMessagesControl(
+                aiSettings,
+                pointsDown: true,
+                showsUnreadCount:
+                    _liveNewMessageCount == 0 &&
+                    (_showEntryUnreadBanner || _vm.unreadCount > 0),
+              ),
             ),
           ),
         if (transcriptReady &&
@@ -3591,12 +3596,35 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     }
   }
 
-  /// Estimated width of the unread/new-messages pill, so the new-topic
-  /// circle can clear it without measuring a widget that may not exist yet.
+  /// Fallback width of the unread/new-messages pill before its first layout.
   static const double _unreadPillEstimatedWidth = 120;
 
+  /// The actual laid-out width of the bottom new-messages pill. Its text
+  /// changes with the count and locale, so a fixed estimate leaves a wider
+  /// gap than the jump circle's when the pill is narrower (and overlaps it
+  /// when the pill is wider).
+  final _bottomControlMeasureKey = GlobalKey();
+  double _measuredBottomControlWidth = _unreadPillEstimatedWidth;
+  bool _bottomControlMeasureScheduled = false;
+
+  void _scheduleBottomControlWidthMeasure() {
+    if (_bottomControlMeasureScheduled) return;
+    _bottomControlMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bottomControlMeasureScheduled = false;
+      if (!mounted) return;
+      final box =
+          _bottomControlMeasureKey.currentContext?.findRenderObject()
+              as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final width = box.size.width;
+      if ((width - _measuredBottomControlWidth).abs() < 0.5) return;
+      _updateState(() => _measuredBottomControlWidth = width);
+    });
+  }
+
   /// The circle's corner inset: it rides one gap left of the live corner
-  /// control — the jump button's slot, or the wider new-messages pill when
+  /// control — the jump button's slot, or the measured new-messages pill when
   /// that is what the reader sees. The AnimatedPositioned turns the swap into
   /// a slide, so the circle glides to whichever control appears.
   double _botTopicCornerRightInset(
@@ -3607,7 +3635,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         _cornerControlEdgeInset + _cornerControlSize + _cornerControlGap;
     if (placement == ChatNewMessagesControlPlacement.bottom &&
         indicator != ChatBottomIndicator.jumpToBottom) {
-      inset += _unreadPillEstimatedWidth - _cornerControlSize;
+      inset += _measuredBottomControlWidth - _cornerControlSize;
     }
     return inset;
   }
@@ -5748,11 +5776,8 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         translationDisplayStyle: _translation.displayStyle,
         showOriginalTranslationMessageIds: _showOriginalTranslationMessageIds,
         onAvatarTap: _openSenderProfile,
-        onAvatarLongPress: (message) {
-          if (_vm.isGroup && (message.senderName?.isNotEmpty ?? false)) {
-            _vm.insertMention(message);
-          }
-        },
+        onAvatarLongPressAt: _handleAvatarLongPressAt,
+        onAvatarSecondaryTap: _handleAvatarSecondaryTap,
         onOpenForwarded: _openForwardedMessage,
         onTapViaBot: (message) => unawaited(_activateMessageViaBot(message)),
         onOpenImage: _openImage,
