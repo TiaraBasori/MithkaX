@@ -122,6 +122,17 @@ void main() {
         );
         expect(style.color, titleStyle.color, reason: 'tab $tab colour');
       }
+      if (tab == 3) {
+        // The Stories shelf starts flush under the header — no blank band
+        // between the top bar and its title.
+        final stories = find.text('Stories');
+        expect(stories, findsOneWidget);
+        expect(
+          tester.getRect(stories).top,
+          rect.bottom,
+          reason: 'the Stories shelf starts at the header edge',
+        );
+      }
       expect(tester.takeException(), isNull);
     }
     await _dispose(tester);
