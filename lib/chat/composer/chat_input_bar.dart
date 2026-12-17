@@ -2088,6 +2088,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                         keyboardHeight: _keyboardHeight(context),
                         bottomInset: bottomSafeArea,
                         instant: _dockHold || dockSwap,
+                        immediateOffKeyboard: true,
                         child: _panel == _Panel.voice
                             ? _mobileVoicePanel()
                             : null,
@@ -7452,6 +7453,7 @@ class _ComposerDockSlot extends StatefulWidget {
     this.instant = false,
     this.collapsing = false,
     this.onCollapsed,
+    this.immediateOffKeyboard = false,
   });
 
   /// The panel is showing (its content fades in/out).
@@ -7484,6 +7486,10 @@ class _ComposerDockSlot extends StatefulWidget {
 
   /// Called once [collapsing] has finished.
   final VoidCallback? onCollapsed;
+
+  /// Before any keyboard height is measured the mobile voice panel keeps its
+  /// historical instant mount instead of easing a dock height.
+  final bool immediateOffKeyboard;
 
   @override
   State<_ComposerDockSlot> createState() => _ComposerDockSlotState();
@@ -7550,6 +7556,14 @@ class _ComposerDockSlotState extends State<_ComposerDockSlot>
     final keyboard = widget.keyboardHeight;
     final child = widget.child;
     if (full == null || keyboard == null) {
+      if (widget.immediateOffKeyboard) {
+        return visible
+            ? KeyedSubtree(
+                key: const ValueKey('dockedPanelContent'),
+                child: child ?? const SizedBox.shrink(),
+              )
+            : const SizedBox(width: double.infinity);
+      }
       // No keyboard measured yet: the panel keeps its own size and simply
       // animates between hidden and shown.
       return AnimatedSize(
