@@ -78,14 +78,16 @@ void main() {
           return icon.color!;
         }
 
-        TextStyle labelStyle(int tab) => tester
-            .widget<Text>(
-              find.descendant(
-                of: find.byKey(ValueKey('bottom-tab-$tab')),
-                matching: find.byType(Text),
-              ),
-            )
-            .style!;
+        TextStyle labelStyle(int tab) {
+          final slot = find.byKey(ValueKey('bottom-tab-$tab'));
+          final shell = tester.widget<DefaultTextStyle>(
+            find.descendant(of: slot, matching: find.byType(DefaultTextStyle)),
+          );
+          final text = tester.widget<Text>(
+            find.descendant(of: slot, matching: find.byType(Text)),
+          );
+          return shell.style.merge(text.style);
+        }
 
         expect(iconColor(2), isNot(AppTheme.brand));
 

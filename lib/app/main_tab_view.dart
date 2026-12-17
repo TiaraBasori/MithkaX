@@ -2937,23 +2937,28 @@ class _MainTabNavigation extends StatelessWidget {
                       // cell centres the glyph instead.
                       if (layout.label) ...[
                         const SizedBox(height: 2),
-                        Text(
-                          items[i].label.l10n(context),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        // The style shell matches the old DefaultTextStyle
+                        // metrics; only the colour follows the tween, and the
+                        // weight swaps with the selection instead of snapping
+                        // mid-flight through TextStyle.lerp.
+                        DefaultTextStyle(
                           style: TextStyle(
                             fontSize: _labelSize,
-                            // Weight follows the target state directly; letting
-                            // TextStyle.lerp tween it snapped mid-flight and
-                            // jittered the label's width.
                             fontWeight: selection == i
                                 ? FontWeight.w600
                                 : FontWeight.w400,
-                            color: Color.lerp(
-                              c.textTertiary,
-                              AppTheme.brand,
-                              value,
+                          ),
+                          child: Text(
+                            items[i].label.l10n(context),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color.lerp(
+                                c.textTertiary,
+                                AppTheme.brand,
+                                value,
+                              ),
                             ),
                           ),
                         ),
