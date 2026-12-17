@@ -143,6 +143,27 @@ enum ChatSearchFilter {
     ChatSearchFilter.music => 'searchMessagesFilterAudio',
     ChatSearchFilter.voice => 'searchMessagesFilterVoiceNote',
   };
+
+  /// Whether [message] belongs to this kind, mirroring TDLib's message index
+  /// mask for the same filter. Used when the server rejects a combination the
+  /// client has to narrow itself (a sender plus a kind).
+  bool matches(ChatMessage message) => switch (this) {
+    ChatSearchFilter.all => true,
+    ChatSearchFilter.media =>
+      message.contentType == 'messagePhoto' ||
+          message.contentType == 'messageVideo',
+    ChatSearchFilter.photos => message.contentType == 'messagePhoto',
+    ChatSearchFilter.videos => message.contentType == 'messageVideo',
+    ChatSearchFilter.links => message.textEntities.any(_isLinkEntity),
+    ChatSearchFilter.files => message.contentType == 'messageDocument',
+    ChatSearchFilter.music => message.contentType == 'messageAudio',
+    ChatSearchFilter.voice => message.contentType == 'messageVoiceNote',
+  };
+
+  static bool _isLinkEntity(MessageTextEntity entity) =>
+      entity.type == 'textEntityTypeUrl' ||
+      entity.type == 'textEntityTypeEmailAddress' ||
+      entity.type == 'textEntityTypeTextUrl';
 }
 
 /// Sender identity for a hit, resolved once per sender and shared by every
@@ -702,9 +723,15 @@ class ChatMessageSearchController extends ChangeNotifier {
     final grew = merged.length > _results.length;
     _results = List<ChatMessage>.unmodifiable(merged);
     _totalCount = page.totalCount;
-    // A page that adds nothing new cannot advance the cursor, so treat it as
-    // the end of the results rather than paging the same window forever.
-    _nextFromMessageId = grew ? page.nextFromMessageId : 0;
+    // Keep the cursor only while it moved: a stalled or repeating page would
+    // otherwise be paged forever. A client-filtered scan may add no match on a
+    // page whose cursor did advance (the matches sit on a later page).
+    final cursorAdvanced =
+        page.nextFromMessageId != 0 &&
+        page.nextFromMessageId != _nextFromMessageId;
+    _nextFromMessageId = cursorAdvanced && (grew || _filtersKindOnClient)
+        ? page.nextFromMessageId
+        : 0;
     notifyListeners();
     unawaited(_hydrateSenders(page.messages, runId));
     // Typing lands on the newest hit so the transcript follows the query
@@ -714,21 +741,75 @@ class ChatMessageSearchController extends ChangeNotifier {
     }
   }
 
+  /// Whether the kind filter has to run on the client: TDLib forwards a
+  /// sender plus a media filter to the server, which rejects the combination
+  /// with `INPUT_FILTER_INVALID` (official clients never send both). The
+  /// sender's messages are fetched unfiltered and narrowed here instead.
+  bool get _filtersKindOnClient =>
+      _committedSender != null && _filter != ChatSearchFilter.all;
+
+  /// How many server pages one client-side kind scan may walk. Enough for a
+  /// busy sender's recent history without ever looping over a huge chat.
+  static const int _clientFilterScanPages = 20;
+  static const int _clientFilterPageSize = 100;
+
   Future<_SearchPage?> _fetchPage(String query, {required int from}) async {
+    if (!_filtersKindOnClient) {
+      return _requestPage(query, from: from, requestFilter: _filter);
+    }
+    final run = _runId;
+    final matched = <ChatMessage>[];
+    var cursor = from;
+    var next = 0;
+    for (var scanned = 0; scanned < _clientFilterScanPages; scanned++) {
+      final page = await _requestPage(
+        query,
+        from: cursor,
+        requestFilter: ChatSearchFilter.all,
+        limit: _clientFilterPageSize,
+      );
+      if (_disposed || run != _runId) return null;
+      if (page == null) {
+        if (matched.isEmpty && scanned == 0) return null;
+        return _SearchPage(
+          messages: List<ChatMessage>.unmodifiable(matched),
+          totalCount: matched.length,
+          nextFromMessageId: next,
+        );
+      }
+      matched.addAll(page.messages.where(_filter.matches));
+      next = page.nextFromMessageId;
+      if (matched.isNotEmpty || next == 0) break;
+      cursor = next;
+    }
+    return _SearchPage(
+      messages: List<ChatMessage>.unmodifiable(matched),
+      totalCount: matched.length,
+      nextFromMessageId: next,
+    );
+  }
+
+  Future<_SearchPage?> _requestPage(
+    String query, {
+    required int from,
+    required ChatSearchFilter requestFilter,
+    int limit = _pageSize,
+  }) async {
     final sender = _committedSender;
     final dates = MessageDateQuery.parse(query);
-    final tdFilter = filter.tdlibFilter;
+    final tdFilter = requestFilter.tdlibFilter;
     final run = _runId;
+    var fromMessageId = from;
     try {
       if (dates.emptyRange) return null;
-      if (from == 0 && dates.maxDate != 0) {
+      if (fromMessageId == 0 && dates.maxDate != 0) {
         final anchor = await _client.query({
           '@type': 'getChatMessageByDate',
           'chat_id': chatId,
           'date': dates.maxDate,
         });
-        from = anchor.int64('id') ?? 0;
-        if (_disposed || run != _runId || from == 0) return null;
+        fromMessageId = anchor.int64('id') ?? 0;
+        if (_disposed || run != _runId || fromMessageId == 0) return null;
       }
       final response = await _client.query({
         '@type': 'searchChatMessages',
@@ -742,9 +823,9 @@ class ChatMessageSearchController extends ChangeNotifier {
                     : 'messageSenderUser',
                 sender.isChat ? 'chat_id' : 'user_id': sender.userId,
               },
-        'from_message_id': from,
+        'from_message_id': fromMessageId,
         'offset': 0,
-        'limit': _pageSize,
+        'limit': limit,
         'filter': {'@type': tdFilter},
       });
       final raw =
@@ -756,11 +837,14 @@ class ChatMessageSearchController extends ChangeNotifier {
           .where((message) => !message.isService)
           .toList(growable: false);
       // A zero cursor means TDLib reached the beginning of the chat. Without
-      // one, the oldest hit in the page is the only usable cursor, and a short
-      // page is the only proof that paging is done.
+      // one, the oldest message in the page is the only usable cursor, and a
+      // short page is the only proof that paging is done.
       final nextFromMessageId =
           response.int64('next_from_message_id') ??
-          (raw.length < _pageSize ? 0 : (messages.lastOrNull?.id ?? 0));
+          (raw.length < limit
+              ? 0
+              : (raw.lastOrNull?.integer('id') ??
+                    (messages.lastOrNull?.id ?? 0)));
       return _SearchPage(
         messages: messages,
         totalCount: dates.bounded
