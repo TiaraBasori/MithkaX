@@ -123,14 +123,14 @@ void main() {
         expect(style.color, titleStyle.color, reason: 'tab $tab colour');
       }
       if (tab == 3) {
-        // The Stories shelf starts flush under the header — no blank band
-        // between the top bar and its title.
+        // The Stories shelf keeps a small breathing gap under the header
+        // instead of touching it or floating below an empty band.
         final stories = find.text('Stories');
         expect(stories, findsOneWidget);
         expect(
           tester.getRect(stories).top,
-          rect.bottom,
-          reason: 'the Stories shelf starts at the header edge',
+          rect.bottom + 8,
+          reason: 'the Stories title sits 8pt under the header edge',
         );
       }
       expect(tester.takeException(), isNull);
