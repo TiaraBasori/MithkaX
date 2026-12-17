@@ -1239,6 +1239,10 @@
     <string name="chatSavingToPhotos">Originalmedium wird heruntergeladen…</string>
     <string name="chatSearchAllResults">Alle Ergebnisse</string>
     <string name="chatSearchHistoryTitle">Chatverlauf durchsuchen</string>
+    <string name="chatSearchFromFilter">Von</string>
+    <string name="chatSearchFromSearchHint">Mitglieder oder @Benutzername suchen</string>
+    <string name="chatSearchFromClear">Absenderfilter entfernen</string>
+    <string name="chatSearchTokenFrom">von:</string>
     <string name="chatSearchInThisChat">Im Chat suchen</string>
     <string name="chatSearchMatchCounter">{value1} von {value2}</string>
     <string name="chatSearchMessagePlaceholder">Nachrichten in diesem Chat suchen</string>
@@ -1254,8 +1258,6 @@
         <item quantity="other">{count} Ergebnisse</item>
     </plurals>
     <string name="chatSearchSearching">Suche läuft…</string>
-    <string name="chatSearchTokenFrom">von:</string>
-    <string name="chatSearchTokenHint">Versuche from: oder has:</string>
     <string name="chatSelectUntilHere">Bis hier auswählen</string>
     <string name="chatSelectedMessagesCount">{value1} Nachrichten ausgewählt</string>
     <string name="chatSendFailedBlocked">Diese Nachricht kann nicht gesendet werden, weil eine Seite die andere blockiert hat.</string>

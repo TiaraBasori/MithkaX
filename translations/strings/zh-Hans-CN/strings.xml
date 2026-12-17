@@ -1237,6 +1237,10 @@
     <string name="chatSavingToPhotos">正在下载原始文件…</string>
     <string name="chatSearchAllResults">全部结果</string>
     <string name="chatSearchHistoryTitle">搜索聊天记录</string>
+    <string name="chatSearchFromFilter">来自</string>
+    <string name="chatSearchFromSearchHint">搜索成员或 @用户名</string>
+    <string name="chatSearchFromClear">清除发送者筛选</string>
+    <string name="chatSearchTokenFrom">来自:</string>
     <string name="chatSearchInThisChat">在聊天中搜索</string>
     <string name="chatSearchMatchCounter">第 {value1} / {value2} 条</string>
     <string name="chatSearchMessagePlaceholder">搜索本聊天的消息</string>
@@ -1251,8 +1255,6 @@
         <item quantity="other">{count} 条结果</item>
     </plurals>
     <string name="chatSearchSearching">正在搜索…</string>
-    <string name="chatSearchTokenFrom">来自:</string>
-    <string name="chatSearchTokenHint">试试 from: 或 has:</string>
     <string name="chatSelectUntilHere">选择到这里</string>
     <string name="chatSelectedMessagesCount">已选择 {value1} 条消息</string>
     <string name="chatSendFailedBlocked">由于一方已屏蔽另一方，无法发送此消息。</string>

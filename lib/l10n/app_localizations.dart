@@ -1466,6 +1466,9 @@ abstract final class AppStringKeys {
       'chatSaveToPhotosPermissionDenied';
   static const chatSavingToPhotos = 'chatSavingToPhotos';
   static const chatSearchAllResults = 'chatSearchAllResults';
+  static const chatSearchFromClear = 'chatSearchFromClear';
+  static const chatSearchFromFilter = 'chatSearchFromFilter';
+  static const chatSearchFromSearchHint = 'chatSearchFromSearchHint';
   static const chatSearchHistoryTitle = 'chatSearchHistoryTitle';
   static const chatSearchInThisChat = 'chatSearchInThisChat';
   static const chatSearchMatchCounter = 'chatSearchMatchCounter';
@@ -1480,7 +1483,6 @@ abstract final class AppStringKeys {
   static const chatSearchResultCount = 'chatSearchResultCount';
   static const chatSearchSearching = 'chatSearchSearching';
   static const chatSearchTokenFrom = 'chatSearchTokenFrom';
-  static const chatSearchTokenHint = 'chatSearchTokenHint';
   static const chatSelectedMessagesCount = 'chatSelectedMessagesCount';
   static const chatSelectUntilHere = 'chatSelectUntilHere';
   static const chatsSearchBots = 'chatsSearchBots';

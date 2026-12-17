@@ -19,7 +19,6 @@ import '../../tdlib/json_helpers.dart';
 import '../../tdlib/td_client.dart';
 import '../../tdlib/td_models.dart';
 import 'chat_search_query.dart';
-import 'telegram_link.dart';
 
 /// Width of the trailing results pane in a wide chat.
 const double chatSearchResultsPaneWidth = 300;
@@ -166,9 +165,7 @@ class ChatMessageSearchController extends ChangeNotifier {
     TdClient? client,
     this.onActivateResult,
     this.autoActivateFirstResult = true,
-  }) : _client = client ?? TdClient.shared {
-    textController.addListener(_handleSelectionChanged);
-  }
+  }) : _client = client ?? TdClient.shared;
 
   static const Duration _debounceDelay = Duration(milliseconds: 280);
   static const int _pageSize = 40;
@@ -196,7 +193,6 @@ class ChatMessageSearchController extends ChangeNotifier {
 
   final Map<int, _SearchSender> _senders = {};
   Timer? _debounce;
-  Timer? _suggestDebounce;
   int _runId = 0;
 
   /// Ownership token for calendar-jump lookups; a newer pick (or any run
@@ -224,18 +220,13 @@ class ChatMessageSearchController extends ChangeNotifier {
   int _activeIndex = -1;
   List<ChatMessage> _results = const [];
   ChatSearchFilter _filter = ChatSearchFilter.all;
-  ChatSearchTokens _tokens = const ChatSearchTokens(text: '');
-  _SearchSenderFilter? _senderFilter;
   late final ChatSearchTokenSuggester _suggester = ChatSearchTokenSuggester(
     client: _client,
   );
-  ChatSearchActiveToken? _activeToken;
 
-  /// Picked from the suggestion list rather than typed; it outlives the text,
-  /// because its token has been taken out of it.
+  /// The sender narrowed to from the From picker; independent of the message
+  /// kind filter and the typed text, so all three combine.
   _SearchSenderFilter? _committedSender;
-  List<ChatSearchTokenSuggestion> _suggestions = const [];
-  int _suggestRunId = 0;
 
   bool get isActive => _active;
   String get query => _query;
@@ -247,20 +238,13 @@ class ChatMessageSearchController extends ChangeNotifier {
       : null;
   int? get activeMessageId => activeResult?.id;
 
-  /// The filter in force: a `has:` token wins over the chip while it is typed,
-  /// because it is the more specific thing the user just said.
-  ChatSearchFilter get filter => _tokens.filter ?? _filter;
+  /// The message-kind filter in force, independent of the sender filter and
+  /// the typed text.
+  ChatSearchFilter get filter => _filter;
 
-  /// The resolved `from:` sender, once a member matched the token.
-  int? get senderUserId => (_committedSender ?? _senderFilter)?.userId;
-  String? get senderName => (_committedSender ?? _senderFilter)?.name;
-
-  /// The `from:` text as typed, resolved or not.
-  String? get senderQuery => _tokens.fromQuery;
-
-  /// The token the caret is in, if it is one that offers suggestions.
-  ChatSearchActiveToken? get activeToken => _activeToken;
-  List<ChatSearchTokenSuggestion> get suggestions => _suggestions;
+  /// The sender picked from the From picker, if any.
+  int? get senderUserId => _committedSender?.userId;
+  String? get senderName => _committedSender?.name;
 
   /// A run is in flight, or one is queued behind the debounce.
   bool get isLoading => _loading || _debounce?.isActive == true;
@@ -271,18 +255,9 @@ class ChatMessageSearchController extends ChangeNotifier {
   /// its own — "every photo Bob sent" is a useful result set with no words
   /// typed.
   bool get hasSearch =>
-      _tokens.text.trim().isNotEmpty ||
+      _query.trim().isNotEmpty ||
       filter != ChatSearchFilter.all ||
-      _tokens.fromQuery != null ||
       _committedSender != null;
-
-  /// Whether the field itself states a search, leaving out a sender committed
-  /// as a badge: the hint card stays available beside the badge so `has:` can
-  /// still be combined with it.
-  bool get _hasFieldSearch =>
-      _tokens.text.trim().isNotEmpty ||
-      filter != ChatSearchFilter.all ||
-      _tokens.fromQuery != null;
   bool get hasResults => _results.isNotEmpty;
   bool get hasMore => _nextFromMessageId != 0;
 
@@ -329,24 +304,45 @@ class ChatMessageSearchController extends ChangeNotifier {
     _active = true;
     _sessionId++;
     _query = '';
-    _tokens = const ChatSearchTokens(text: '');
     _filter = ChatSearchFilter.all;
-    _senderFilter = null;
-    _activeToken = null;
     _committedSender = _SearchSenderFilter(
-      query: name,
       userId: senderId,
       name: name,
       isChat: isChat,
     );
-    _suggestions = const [];
-    _suggestDebounce?.cancel();
-    _suggestDebounce = null;
-    _suggestRunId++;
     textController.clear();
     notifyListeners();
     _restart();
   }
+
+  /// Sets the sender filter from the From picker, keeping the typed text and
+  /// the message-kind filter so all three combine.
+  void setSender({
+    required int userId,
+    required String name,
+    bool isChat = false,
+  }) {
+    if (_disposed) return;
+    _committedSender = _SearchSenderFilter(
+      userId: userId,
+      name: name,
+      isChat: isChat,
+    );
+    _restart();
+  }
+
+  /// Sender candidates for the From picker; an empty query lists the chat's
+  /// members, falling back to its recent authors when members cannot be read.
+  Future<List<ChatSearchTokenSuggestion>> suggestSenders(String query) =>
+      _suggester.suggest(
+        ChatSearchActiveToken(
+          kind: ChatSearchTokenKind.from,
+          value: query.trim(),
+          start: 0,
+          end: 0,
+        ),
+        scopeChatId: chatId,
+      );
 
   void close() {
     if (_disposed || !_active) return;
@@ -361,14 +357,7 @@ class ChatMessageSearchController extends ChangeNotifier {
     _loading = false;
     _loadingMore = false;
     _filter = ChatSearchFilter.all;
-    _tokens = const ChatSearchTokens(text: '');
-    _senderFilter = null;
-    _activeToken = null;
     _committedSender = null;
-    _suggestions = const [];
-    _suggestDebounce?.cancel();
-    _suggestDebounce = null;
-    _suggestRunId++;
     textController.clear();
     focusNode.unfocus();
     notifyListeners();
@@ -377,130 +366,7 @@ class ChatMessageSearchController extends ChangeNotifier {
   void updateQuery(String value) {
     if (_disposed) return;
     _query = value;
-    _tokens = parseChatSearchQuery(value);
-    final caret = textController.selection.baseOffset;
-    // `in:` means nothing inside one chat — the chat is already decided — so
-    // only a sender token offers suggestions here.
-    final token = activeChatSearchToken(
-      value,
-      caret < 0 ? value.length : caret,
-    );
-    _activeToken =
-        token?.kind == ChatSearchTokenKind.from ||
-            token?.kind == ChatSearchTokenKind.has
-        ? token
-        : null;
-    // A sender resolved for a different token no longer applies.
-    if (_senderFilter?.query != _tokens.fromQuery) _senderFilter = null;
-    _startSuggestions();
     _restart();
-  }
-
-  void _handleSelectionChanged() {
-    if (_disposed || !_active || textController.text != _query) return;
-    final caret = textController.selection.baseOffset;
-    final candidate = activeChatSearchToken(
-      _query,
-      caret < 0 ? _query.length : caret,
-    );
-    final next =
-        candidate?.kind == ChatSearchTokenKind.from ||
-            candidate?.kind == ChatSearchTokenKind.has
-        ? candidate
-        : null;
-    final previous = _activeToken;
-    if ((next?.kind, next?.value, next?.start, next?.end) ==
-        (previous?.kind, previous?.value, previous?.start, previous?.end)) {
-      return;
-    }
-    _activeToken = next;
-    _startSuggestions();
-    notifyListeners();
-  }
-
-  void _startSuggestions() {
-    _suggestDebounce?.cancel();
-    final token = _activeToken;
-    final runId = ++_suggestRunId;
-    if (token == null) {
-      _suggestions = const [];
-      return;
-    }
-    // Every keystroke inside a `from:` token fans out into searchChatMembers
-    // plus one round trip per candidate id, so coalesce it the way the message
-    // search itself is. An empty token is the affordance shown the moment
-    // `from:` is typed, and it has nothing to coalesce, so it stays immediate.
-    if (token.value.isEmpty) {
-      _fetchSuggestions(token, runId);
-      return;
-    }
-    _suggestDebounce = Timer(const Duration(milliseconds: 240), () {
-      if (_disposed || runId != _suggestRunId) return;
-      _fetchSuggestions(token, runId);
-    });
-  }
-
-  void _fetchSuggestions(ChatSearchActiveToken token, int runId) {
-    unawaited(() async {
-      final results = await _suggester.suggest(token, scopeChatId: chatId);
-      if (_disposed || runId != _suggestRunId) return;
-      _suggestions = results;
-      notifyListeners();
-    }());
-  }
-
-  /// Whether the field is asking to be taught its syntax: focused, with no
-  /// search of its own stated.
-  ///
-  /// A committed sender does not close the lesson — `has:` still combines with
-  /// it — but results on the pane outrank the lesson, and any typed word,
-  /// filter, or `from:` token closes it outright.
-  bool get showsTokenHints =>
-      focusNode.hasFocus && !_hasFieldSearch && _results.isEmpty;
-
-  /// Starts a token in the field from the hint list.
-  void startToken(String token) {
-    if (_disposed) return;
-    final text = _query.isEmpty || _query.endsWith(' ')
-        ? '$_query$token'
-        : '$_query $token';
-    textController.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-    focusNode.requestFocus();
-    updateQuery(text);
-  }
-
-  /// Commits a picked suggestion to a badge and takes its text out of the
-  /// field, so the filter is stated once rather than twice.
-  void applySuggestion(ChatSearchTokenSuggestion suggestion) {
-    final token = _activeToken;
-    if (_disposed || token == null) return;
-    if (token.kind == ChatSearchTokenKind.has) {
-      // A `has:` kind is complete text, not a badge — the field keeps the
-      // token so the stated filter stays visible and editable.
-      final applied = applyChatSearchToken(_query, token, suggestion.token);
-      textController.value = TextEditingValue(
-        text: applied.text,
-        selection: TextSelection.collapsed(offset: applied.caret),
-      );
-      focusNode.requestFocus();
-      updateQuery(applied.text);
-      return;
-    }
-    _committedSender = _SearchSenderFilter(
-      query: suggestion.token,
-      userId: suggestion.id,
-      name: suggestion.title,
-    );
-    final applied = removeChatSearchToken(_query, token);
-    textController.value = TextEditingValue(
-      text: applied.text,
-      selection: TextSelection.collapsed(offset: applied.caret),
-    );
-    focusNode.requestFocus();
-    updateQuery(applied.text);
   }
 
   /// Narrows the search to one kind of message, keeping whatever is typed.
@@ -742,17 +608,16 @@ class ChatMessageSearchController extends ChangeNotifier {
       final runId = _runId;
       _debounce = Timer(
         _debounceDelay,
-        () => _runFirstPage(_tokens.text.trim(), runId),
+        () => _runFirstPage(_query.trim(), runId),
       );
     }
     notifyListeners();
   }
 
-  /// Drops the committed `from:` badge.
+  /// Drops the sender filter picked from the From chip.
   void clearSender() {
     if (_disposed || _committedSender == null) return;
     _committedSender = null;
-    focusNode.requestFocus();
     _restart();
   }
 
@@ -796,7 +661,7 @@ class ChatMessageSearchController extends ChangeNotifier {
 
   Future<void> loadMore() async {
     if (_disposed || _loadingMore || !hasMore || !hasSearch) return;
-    final trimmed = _tokens.text.trim();
+    final trimmed = _query.trim();
     final runId = _runId;
     _loadingMore = true;
     notifyListeners();
@@ -814,10 +679,6 @@ class ChatMessageSearchController extends ChangeNotifier {
     if (_disposed || runId != _runId) return;
     _loading = true;
     notifyListeners();
-    // The sender has to be resolved before the first page, or the page would
-    // be run unfiltered and then replaced a moment later.
-    await _resolveSenderFilter(runId);
-    if (_disposed || runId != _runId) return;
     final page = await _fetchPage(trimmed, from: 0);
     if (_disposed || runId != _runId) return;
     _loading = false;
@@ -854,7 +715,7 @@ class ChatMessageSearchController extends ChangeNotifier {
   }
 
   Future<_SearchPage?> _fetchPage(String query, {required int from}) async {
-    final sender = _committedSender ?? _senderFilter;
+    final sender = _committedSender;
     final dates = MessageDateQuery.parse(query);
     final tdFilter = filter.tdlibFilter;
     final run = _runId;
@@ -913,60 +774,6 @@ class ChatMessageSearchController extends ChangeNotifier {
       );
     } catch (_) {
       return null;
-    }
-  }
-
-  /// Turns the `from:` text into a member of this chat.
-  ///
-  /// TDLib matches names and usernames itself, so the token behaves like the
-  /// member picker rather than an exact-name match. An unresolvable name
-  /// leaves the filter off — the search still runs on the remaining words.
-  Future<void> _resolveSenderFilter(int runId) async {
-    if (_committedSender != null) return;
-    final query = _tokens.fromQuery;
-    if (query == null) {
-      _senderFilter = null;
-      return;
-    }
-    if (_senderFilter?.query == query) return;
-    final lookupUserId = telegramUserIdFromQuery(query);
-    if (lookupUserId != null) {
-      final resolved = await _resolveSender(lookupUserId);
-      if (_disposed || runId != _runId) return;
-      _senderFilter = _SearchSenderFilter(
-        query: query,
-        userId: lookupUserId,
-        name: resolved?.name ?? '$lookupUserId',
-      );
-      return;
-    }
-    try {
-      final response = await _client.query({
-        '@type': 'searchChatMembers',
-        'chat_id': chatId,
-        'query': query,
-        'limit': 1,
-        'filter': null,
-      });
-      if (_disposed || runId != _runId) return;
-      final member = (response.objects('members') ?? const []).firstOrNull;
-      final sender = member?.obj('member_id');
-      final userId = sender?.type == 'messageSenderUser'
-          ? sender?.int64('user_id')
-          : null;
-      if (userId == null || userId == 0) {
-        _senderFilter = null;
-        return;
-      }
-      final resolved = await _resolveSender(userId);
-      if (_disposed || runId != _runId) return;
-      _senderFilter = _SearchSenderFilter(
-        query: query,
-        userId: userId,
-        name: resolved?.name ?? query,
-      );
-    } catch (_) {
-      if (!_disposed && runId == _runId) _senderFilter = null;
     }
   }
 
@@ -1036,25 +843,20 @@ class ChatMessageSearchController extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _cancelRun();
-    _suggestDebounce?.cancel();
-    _suggestDebounce = null;
     textController.dispose();
     focusNode.dispose();
     super.dispose();
   }
 }
 
-/// A `from:` token that resolved to a real member.
+/// The sender picked from the From picker.
 class _SearchSenderFilter {
   const _SearchSenderFilter({
-    required this.query,
     required this.userId,
     required this.name,
     this.isChat = false,
   });
 
-  /// The token text this was resolved from, so a retyped name re-resolves.
-  final String query;
   final int userId;
   final String name;
   final bool isChat;

@@ -1237,6 +1237,10 @@
     <string name="chatSavingToPhotos">オリジナルのメディアをダウンロード中…</string>
     <string name="chatSearchAllResults">すべての結果</string>
     <string name="chatSearchHistoryTitle">チャット履歴を検索</string>
+    <string name="chatSearchFromFilter">送信者</string>
+    <string name="chatSearchFromSearchHint">メンバーまたは @ユーザー名を検索</string>
+    <string name="chatSearchFromClear">送信者フィルターを解除</string>
+    <string name="chatSearchTokenFrom">from:</string>
     <string name="chatSearchInThisChat">チャット内を検索</string>
     <string name="chatSearchMatchCounter">{value2} 件中 {value1} 件目</string>
     <string name="chatSearchMessagePlaceholder">このチャットのメッセージを検索</string>
@@ -1251,8 +1255,6 @@
         <item quantity="other">{count} 件の結果</item>
     </plurals>
     <string name="chatSearchSearching">検索中…</string>
-    <string name="chatSearchTokenFrom">from:</string>
-    <string name="chatSearchTokenHint">from: や has: が使えます</string>
     <string name="chatSelectUntilHere">ここまで選択</string>
     <string name="chatSelectedMessagesCount">{value1} 件のメッセージを選択中</string>
     <string name="chatSendFailedBlocked">どちらかが相手をブロックしているため、このメッセージは送信できません。</string>
