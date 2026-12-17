@@ -2602,20 +2602,24 @@ class _ChatListViewState extends State<ChatListView>
         : tabs;
     return SizedBox(
       height: hitHeight,
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: visualHeight,
-            child: DecoratedBox(
-              key: const ValueKey('chat-folder-tabs-visual'),
-              decoration: decoration,
+      child: ColoredBox(
+        key: const ValueKey('chat-folder-tabs-lane'),
+        color: c.listHeaderTint,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: visualHeight,
+              child: DecoratedBox(
+                key: const ValueKey('chat-folder-tabs-visual'),
+                decoration: decoration,
+              ),
             ),
-          ),
-          Positioned.fill(child: content),
-        ],
+            Positioned.fill(child: content),
+          ],
+        ),
       ),
     );
   }
@@ -2777,14 +2781,39 @@ class _ChatListViewState extends State<ChatListView>
 
   // The pill's geometry lives with the pill: the archive draws the same one,
   // so measuring here would let the two screens drift.
-  double _searchSlotExtent() => ChatListSearchMetrics.slotExtent(
-    context,
-    desktopSidebar: widget.desktopSidebar,
-  );
+  /// The folder strip's hit lane is taller than its painted strip; the search
+  /// slot tucks under that transparent extension so the visual gap from the
+  /// strip and the rows below stay where the 38pt strip put them.
+  double get _folderTabStripOverlap {
+    if (widget.desktopSidebar || _foldersInSideRail) return 0;
+    final theme = context.read<ThemeController>();
+    if (theme.chatFolderDisplayMode != ChatFolderDisplayMode.tabs ||
+        _model.filters.length < 2) {
+      return 0;
+    }
+    return AppMetric.rowExtentFor(
+          context,
+          base: 44,
+          lines: const [AppTextSize.callout],
+        ) -
+        AppMetric.rowExtentFor(
+          context,
+          base: 38,
+          lines: const [AppTextSize.callout],
+        );
+  }
+
+  double _searchSlotExtent() =>
+      ChatListSearchMetrics.slotExtent(
+        context,
+        desktopSidebar: widget.desktopSidebar,
+      ) -
+      _folderTabStripOverlap;
 
   Widget _searchPill() {
     if (!widget.desktopSidebar) {
       return ChatListSearchPill(
+        topOverlap: _folderTabStripOverlap,
         onTap: () => Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const SearchView())),
