@@ -1239,6 +1239,10 @@
     <string name="chatSavingToPhotos">Téléchargement du média original…</string>
     <string name="chatSearchAllResults">Tous les résultats</string>
     <string name="chatSearchHistoryTitle">Rechercher dans l’historique</string>
+    <string name="chatSearchFromFilter">De</string>
+    <string name="chatSearchFromSearchHint">Rechercher un membre ou @nom d'utilisateur</string>
+    <string name="chatSearchFromClear">Retirer le filtre d'expéditeur</string>
+    <string name="chatSearchTokenFrom">de :</string>
     <string name="chatSearchInThisChat">Rechercher dans la discussion</string>
     <string name="chatSearchMatchCounter">{value1} sur {value2}</string>
     <string name="chatSearchMessagePlaceholder">Rechercher des messages dans cette discussion</string>
@@ -1254,8 +1258,6 @@
         <item quantity="other">{count} résultats</item>
     </plurals>
     <string name="chatSearchSearching">Recherche…</string>
-    <string name="chatSearchTokenFrom">de :</string>
-    <string name="chatSearchTokenHint">Essayez from: ou has:</string>
     <string name="chatSelectUntilHere">Sélectionner jusqu’ici</string>
     <string name="chatSelectedMessagesCount">{value1} messages sélectionnés</string>
     <string name="chatSendFailedBlocked">Ce message ne peut pas être envoyé, car l’une des deux personnes a bloqué l’autre.</string>
@@ -1717,6 +1719,16 @@
     <string name="fileDetailDownloadProgress">Téléchargement du fichier… ({value1}/{value2})</string>
     <string name="fileDetailNoAppCanOpenFile">Aucune application ne peut ouvrir ce fichier</string>
     <string name="fileDetailOpen">Ouvrir</string>
+    <string name="filterRulePackDownloadFailed">Impossible de télécharger ce pack de règles.</string>
+    <string name="filterRulePackMeta">{value1} règles · risque {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">Large</string>
+    <string name="filterRulePacksDescription">Les packs de règles sont téléchargés depuis le canal de métadonnées et alimentent le bloqueur de mots-clés. Les packs activés masquent les messages correspondants ; vos mots-clés manuels restent distincts. Tous les packs sont désactivés par défaut.</string>
+    <string name="filterRulePacksEmpty">Aucun pack de règles n’est disponible.</string>
+    <string name="filterRulePacksEnabledCount">{value1} activé(s)</string>
+    <string name="filterRulePacksLoadFailed">Impossible de charger les packs de règles. Vérifiez votre connexion, puis actualisez.</string>
+    <string name="filterRulePacksRefresh">Actualiser</string>
+    <string name="filterRulePacksTargeted">Ciblé · Recommandé</string>
+    <string name="filterRulePacksTitle">Packs de règles de filtrage</string>
     <string name="gallerySendLiveAsVideo">Envoyer en vidéo</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Téléchargement automatique avancé</string>

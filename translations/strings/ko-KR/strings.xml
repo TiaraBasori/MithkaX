@@ -1237,6 +1237,10 @@
     <string name="chatSavingToPhotos">원본 미디어 다운로드 중…</string>
     <string name="chatSearchAllResults">모든 결과</string>
     <string name="chatSearchHistoryTitle">채팅 기록 검색</string>
+    <string name="chatSearchFromFilter">보낸 사람</string>
+    <string name="chatSearchFromSearchHint">멤버 또는 @사용자 이름 검색</string>
+    <string name="chatSearchFromClear">보낸 사람 필터 제거</string>
+    <string name="chatSearchTokenFrom">from:</string>
     <string name="chatSearchInThisChat">대화에서 검색</string>
     <string name="chatSearchMatchCounter">{value2}개 중 {value1}번째</string>
     <string name="chatSearchMessagePlaceholder">이 채팅의 메시지 검색</string>
@@ -1251,8 +1255,6 @@
         <item quantity="other">결과 {count}개</item>
     </plurals>
     <string name="chatSearchSearching">검색 중…</string>
-    <string name="chatSearchTokenFrom">from:</string>
-    <string name="chatSearchTokenHint">from: 또는 has: 사용 가능</string>
     <string name="chatSelectUntilHere">여기까지 선택</string>
     <string name="chatSelectedMessagesCount">메시지 {value1}개 선택됨</string>
     <string name="chatSendFailedBlocked">한쪽이 상대방을 차단하여 이 메시지를 보낼 수 없습니다.</string>
@@ -1710,6 +1712,16 @@
     <string name="fileDetailDownloadProgress">파일 다운로드 중…({value1}/{value2})</string>
     <string name="fileDetailNoAppCanOpenFile">이 파일을 열 수 있는 앱이 없습니다</string>
     <string name="fileDetailOpen">열기</string>
+    <string name="filterRulePackDownloadFailed">이 규칙 팩을 다운로드하지 못했습니다.</string>
+    <string name="filterRulePackMeta">규칙 {value1}개 · 위험 {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">광범위</string>
+    <string name="filterRulePacksDescription">규칙 팩은 메타데이터 채널에서 다운로드되어 키워드 차단에 적용됩니다. 활성화한 팩은 일치하는 메시지를 숨기며, 수동 키워드는 별도로 유지됩니다. 모든 팩은 기본적으로 꺼져 있습니다.</string>
+    <string name="filterRulePacksEmpty">사용 가능한 규칙 팩이 없습니다.</string>
+    <string name="filterRulePacksEnabledCount">{value1}개 활성화</string>
+    <string name="filterRulePacksLoadFailed">규칙 팩을 불러오지 못했습니다. 연결을 확인한 후 새로고침하세요.</string>
+    <string name="filterRulePacksRefresh">새로고침</string>
+    <string name="filterRulePacksTargeted">표적 · 추천</string>
+    <string name="filterRulePacksTitle">필터 규칙 팩</string>
     <string name="gallerySendLiveAsVideo">동영상으로 전송</string>
     <string name="gallerySendOriginal">원본</string>
     <string name="generalAdvancedAutomaticDownload">고급 자동 다운로드</string>

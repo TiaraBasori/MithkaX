@@ -9,6 +9,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/app/chat_deep_link_controller.dart';
@@ -17,6 +18,7 @@ import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
 import 'package:mithka/components/drawer_controller.dart' as dc;
 import 'package:mithka/components/photo_avatar.dart';
+import 'package:mithka/components/root_tab_header.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/ai_translation/translation_controller.dart';
@@ -123,19 +125,49 @@ void main() {
         expect(style.color, titleStyle.color, reason: 'tab $tab colour');
       }
       if (tab == 3) {
-        // The Stories shelf starts flush under the header — no blank band
-        // between the top bar and its title.
+        // The Stories shelf keeps a small breathing gap under the header
+        // instead of touching it or floating below an empty band.
         final stories = find.text('Stories');
         expect(stories, findsOneWidget);
         expect(
           tester.getRect(stories).top,
-          rect.bottom,
-          reason: 'the Stories shelf starts at the header edge',
+          rect.bottom + 8,
+          reason: 'the Stories title sits 8pt under the header edge',
         );
       }
       expect(tester.takeException(), isNull);
     }
     await _dispose(tester);
+  });
+
+  testWidgets('root headers pick status-bar icons from their own tint', (
+    tester,
+  ) async {
+    for (final (tint, iconBrightness) in const [
+      (Color(0xFF202324), Brightness.light),
+      (Color(0xFFEFF5FF), Brightness.dark),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            extensions: [AppColors.light.copyWith(listHeaderTint: tint)],
+          ),
+          home: const Scaffold(body: RootTabHeader(title: 'Title')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.descendant(
+          of: find.byType(RootTabHeader),
+          matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+        ),
+      );
+      expect(
+        region.value.statusBarIconBrightness,
+        iconBrightness,
+        reason: 'the status-bar icons contrast with the $tint header band',
+      );
+    }
   });
 
   testWidgets(

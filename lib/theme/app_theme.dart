@@ -512,7 +512,6 @@ abstract final class AppMetric {
   /// Below this typing-field width the row drops its Mic cell while there is
   /// something to send, so the field keeps room for a few words.
   static const double simpleComposerNarrowField = 150;
-  static const double simpleComposerPanelHeight = 248;
 
   /// Large text grows the More panel up to this share of the screen height.
   static const double simpleComposerPanelMaxScreenFraction = 0.45;

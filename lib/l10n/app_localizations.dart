@@ -1466,6 +1466,9 @@ abstract final class AppStringKeys {
       'chatSaveToPhotosPermissionDenied';
   static const chatSavingToPhotos = 'chatSavingToPhotos';
   static const chatSearchAllResults = 'chatSearchAllResults';
+  static const chatSearchFromClear = 'chatSearchFromClear';
+  static const chatSearchFromFilter = 'chatSearchFromFilter';
+  static const chatSearchFromSearchHint = 'chatSearchFromSearchHint';
   static const chatSearchHistoryTitle = 'chatSearchHistoryTitle';
   static const chatSearchInThisChat = 'chatSearchInThisChat';
   static const chatSearchMatchCounter = 'chatSearchMatchCounter';
@@ -1480,7 +1483,6 @@ abstract final class AppStringKeys {
   static const chatSearchResultCount = 'chatSearchResultCount';
   static const chatSearchSearching = 'chatSearchSearching';
   static const chatSearchTokenFrom = 'chatSearchTokenFrom';
-  static const chatSearchTokenHint = 'chatSearchTokenHint';
   static const chatSelectedMessagesCount = 'chatSelectedMessagesCount';
   static const chatSelectUntilHere = 'chatSelectUntilHere';
   static const chatsSearchBots = 'chatsSearchBots';
@@ -2472,6 +2474,16 @@ abstract final class AppStringKeys {
   static const instantViewShowMore = 'instantViewShowMore';
   static const instantViewShowLess = 'instantViewShowLess';
   static const instantViewRetry = 'instantViewRetry';
+  static const filterRulePackDownloadFailed = 'filterRulePackDownloadFailed';
+  static const filterRulePackMeta = 'filterRulePackMeta';
+  static const filterRulePacksBroad = 'filterRulePacksBroad';
+  static const filterRulePacksDescription = 'filterRulePacksDescription';
+  static const filterRulePacksEmpty = 'filterRulePacksEmpty';
+  static const filterRulePacksEnabledCount = 'filterRulePacksEnabledCount';
+  static const filterRulePacksLoadFailed = 'filterRulePacksLoadFailed';
+  static const filterRulePacksRefresh = 'filterRulePacksRefresh';
+  static const filterRulePacksTargeted = 'filterRulePacksTargeted';
+  static const filterRulePacksTitle = 'filterRulePacksTitle';
   static const keywordBlockerAddFromMessageTitle =
       'keywordBlockerAddFromMessageTitle';
   static const keywordBlockerDescription = 'keywordBlockerDescription';

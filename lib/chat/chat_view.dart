@@ -44,7 +44,6 @@ import '../chats/chat_delete_dialog.dart';
 import '../chats/chat_delete_policy.dart';
 import '../chats/chat_list_view.dart';
 import '../chats/chat_removal_actions.dart';
-import '../chats/search_token_views.dart';
 import '../communities/community_models.dart';
 import '../communities/community_view.dart';
 import '../components/app_anchored_menu.dart';
@@ -2748,11 +2747,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                                       !searching &&
                                       !_isSelecting)
                                     _chatTranslationPanel(),
-                                  Expanded(
-                                    child: _transcriptLayer(
-                                      searchPane: searchPane,
-                                    ),
-                                  ),
+                                  Expanded(child: _transcriptLayer()),
                                 ],
                               );
                               final shell = ChatHeaderTrailingPaneLayout(
@@ -3064,7 +3059,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     }
   }
 
-  Widget _transcriptLayer({required bool searchPane}) {
+  Widget _transcriptLayer() {
     final aiSettings = context.watch<AiSettingsController?>();
     final transcriptReady = _initialTranscriptReady;
     _scheduleBotTopicIslandOpeningSettle();
@@ -3313,62 +3308,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                   : const SizedBox.shrink(),
             ),
           ),
-        // Without a pane to hold them, suggestions float over the transcript
-        // rather than replacing it — the conversation stays in view while a
-        // sender is picked. The AnimatedBuilder keeps a suggestion arriving
-        // from rebuilding every visible bubble underneath it.
-        if (!searchPane && _search.isActive)
-          Positioned(
-            top: AppSpacing.md,
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            child: AnimatedBuilder(
-              animation: _search,
-              builder: (_, _) => _searchOverlay ?? const SizedBox.shrink(),
-            ),
-          ),
       ],
-    );
-  }
-
-  /// The floating suggestion or hint card, or null when neither applies.
-  Widget? get _searchOverlay {
-    if (!_search.isActive) return null;
-    final showsSuggestions = _search.activeToken != null;
-    if (!showsSuggestions && !_search.showsTokenHints) return null;
-    final c = context.colors;
-    return Material(
-      type: MaterialType.transparency,
-      child: Container(
-        key: const ValueKey('chatSearchFloatingSuggestions'),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.42,
-        ),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: c.divider, width: 0.75),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: showsSuggestions
-            ? SearchTokenSuggestionList(
-                suggestions: _search.suggestions,
-                onPick: _search.applySuggestion,
-              )
-            : SingleChildScrollView(
-                child: SearchTokenHints(
-                  hints: const [searchTokenFromHint, searchTokenHasHint],
-                  onPick: _search.startToken,
-                ),
-              ),
-      ),
     );
   }
 

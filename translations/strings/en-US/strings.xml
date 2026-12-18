@@ -1239,6 +1239,10 @@
     <string name="chatSavingToPhotos">Downloading original media…</string>
     <string name="chatSearchAllResults">All results</string>
     <string name="chatSearchHistoryTitle">Search chat history</string>
+    <string name="chatSearchFromFilter">From</string>
+    <string name="chatSearchFromSearchHint">Search members or @username</string>
+    <string name="chatSearchFromClear">Remove sender filter</string>
+    <string name="chatSearchTokenFrom">from:</string>
     <string name="chatSearchInThisChat">Search in chat</string>
     <string name="chatSearchMatchCounter">{value1} of {value2}</string>
     <string name="chatSearchMessagePlaceholder">Search messages in this chat</string>
@@ -1254,8 +1258,6 @@
         <item quantity="other">{count} results</item>
     </plurals>
     <string name="chatSearchSearching">Searching…</string>
-    <string name="chatSearchTokenFrom">from:</string>
-    <string name="chatSearchTokenHint">Try from: or has:</string>
     <string name="chatSelectUntilHere">Select up to here</string>
     <string name="chatSelectedMessagesCount">{value1} messages selected</string>
     <string name="chatSendFailedBlocked">This message can’t be sent because one side has blocked the other.</string>
@@ -1717,6 +1719,16 @@
     <string name="fileDetailDownloadProgress">Downloading file… ({value1}/{value2})</string>
     <string name="fileDetailNoAppCanOpenFile">No app can open this file</string>
     <string name="fileDetailOpen">Open</string>
+    <string name="filterRulePackDownloadFailed">Couldn’t download this rule pack.</string>
+    <string name="filterRulePackMeta">{value1} rules · risk {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">Broad</string>
+    <string name="filterRulePacksDescription">Rule packs download from the metadata channel and feed the keyword blocker. Enabled packs hide matching messages; your manual keywords stay separate. Every pack is off by default.</string>
+    <string name="filterRulePacksEmpty">No rule packs are available.</string>
+    <string name="filterRulePacksEnabledCount">{value1} enabled</string>
+    <string name="filterRulePacksLoadFailed">Couldn’t load rule packs. Check your connection, then refresh.</string>
+    <string name="filterRulePacksRefresh">Refresh</string>
+    <string name="filterRulePacksTargeted">Targeted · Recommended</string>
+    <string name="filterRulePacksTitle">Filter Rule Packs</string>
     <string name="gallerySendLiveAsVideo">Send as video</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Advanced automatic download</string>

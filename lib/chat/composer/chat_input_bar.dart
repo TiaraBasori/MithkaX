@@ -1206,6 +1206,11 @@ class _ChatInputBarState extends State<ChatInputBar>
   double _dockedPanelHeight(BuildContext context, double fallback) =>
       _dockedPanelHeightOrNull(context) ?? fallback;
 
+  /// Designed height of the simple-mode voice recorder before any keyboard
+  /// has been measured. The simple More panel shares it so handing the dock
+  /// from the tools panel to the recorder changes no height.
+  static double get _simplePanelDesignHeight => 276 + (isOhosTarget ? 0 : 42);
+
   /// Holds a dock's worth of space while the keyboard slides back up after a
   /// panel closed on focus gain. Without it the composer drops to the bottom
   /// for a frame and climbs back with the IME; the hold ends as soon as the
@@ -2088,6 +2093,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                         keyboardHeight: _keyboardHeight(context),
                         bottomInset: bottomSafeArea,
                         instant: _dockHold || dockSwap,
+                        immediateOffKeyboard: true,
                         child: _panel == _Panel.voice
                             ? _mobileVoicePanel()
                             : null,
@@ -5712,10 +5718,11 @@ class _ChatInputBarState extends State<ChatInputBar>
     final screenSize = MediaQuery.sizeOf(context);
     // Large text grows the panel up to its share of the screen; the standard
     // height stays the floor, so a short landscape screen keeps it too.
+    final designHeight = _simplePanelDesignHeight;
     final panelHeight = math.max(
-      _dockedPanelHeightOrNull(context) ?? AppMetric.simpleComposerPanelHeight,
+      _dockedPanelHeightOrNull(context) ?? designHeight,
       math.min(
-        AppMetric.simpleComposerPanelHeight * textScale,
+        designHeight * textScale,
         screenSize.height * AppMetric.simpleComposerPanelMaxScreenFraction,
       ),
     );
@@ -5806,8 +5813,14 @@ class _ChatInputBarState extends State<ChatInputBar>
     return AppInteractiveSurface(
       semanticLabel: label,
       onTap: () {
-        _setPanel(_Panel.none);
+        final previousPanel = _panel;
         action();
+        // A tool that opens another docked panel (the voice recorder in a
+        // bot chat) has already handed the dock over in one _setPanel step.
+        // Closing the toolbar first would split that into two panel
+        // transitions — the old panel easing out while the new one eases in —
+        // and the input row would bob with the summed height.
+        if (_panel == previousPanel) _setPanel(_Panel.none);
       },
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: Padding(
@@ -6853,7 +6866,7 @@ class _ChatInputBarState extends State<ChatInputBar>
     // The panel matches the keyboard's height once one has been measured;
     // its three rows distribute over whatever height it gets instead of
     // sitting on fixed offsets that would leave a blank block below.
-    final panelHeight = _dockedPanelHeight(context, 276 + switcherHeight);
+    final panelHeight = _dockedPanelHeight(context, _simplePanelDesignHeight);
     return Container(
       key: const ValueKey('composerMobileVoicePanel'),
       height: panelHeight,
@@ -7452,6 +7465,7 @@ class _ComposerDockSlot extends StatefulWidget {
     this.instant = false,
     this.collapsing = false,
     this.onCollapsed,
+    this.immediateOffKeyboard = false,
   });
 
   /// The panel is showing (its content fades in/out).
@@ -7484,6 +7498,10 @@ class _ComposerDockSlot extends StatefulWidget {
 
   /// Called once [collapsing] has finished.
   final VoidCallback? onCollapsed;
+
+  /// Before any keyboard height is measured the mobile voice panel keeps its
+  /// historical instant mount instead of easing a dock height.
+  final bool immediateOffKeyboard;
 
   @override
   State<_ComposerDockSlot> createState() => _ComposerDockSlotState();
@@ -7550,6 +7568,14 @@ class _ComposerDockSlotState extends State<_ComposerDockSlot>
     final keyboard = widget.keyboardHeight;
     final child = widget.child;
     if (full == null || keyboard == null) {
+      if (widget.immediateOffKeyboard) {
+        return visible
+            ? KeyedSubtree(
+                key: const ValueKey('dockedPanelContent'),
+                child: child ?? const SizedBox.shrink(),
+              )
+            : const SizedBox(width: double.infinity);
+      }
       // No keyboard measured yet: the panel keeps its own size and simply
       // animates between hidden and shown.
       return AnimatedSize(

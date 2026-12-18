@@ -1239,6 +1239,10 @@
     <string name="chatSavingToPhotos">Descargando el archivo multimedia original…</string>
     <string name="chatSearchAllResults">Todos los resultados</string>
     <string name="chatSearchHistoryTitle">Buscar en el historial del chat</string>
+    <string name="chatSearchFromFilter">De</string>
+    <string name="chatSearchFromSearchHint">Buscar miembros o @usuario</string>
+    <string name="chatSearchFromClear">Quitar filtro de remitente</string>
+    <string name="chatSearchTokenFrom">de:</string>
     <string name="chatSearchInThisChat">Buscar en el chat</string>
     <string name="chatSearchMatchCounter">{value1} de {value2}</string>
     <string name="chatSearchMessagePlaceholder">Buscar mensajes en este chat</string>
@@ -1254,8 +1258,6 @@
         <item quantity="other">{count} resultados</item>
     </plurals>
     <string name="chatSearchSearching">Buscando…</string>
-    <string name="chatSearchTokenFrom">de:</string>
-    <string name="chatSearchTokenHint">Prueba from: o has:</string>
     <string name="chatSelectUntilHere">Seleccionar hasta aquí</string>
     <string name="chatSelectedMessagesCount">{value1} mensajes seleccionados</string>
     <string name="chatSendFailedBlocked">No se puede enviar este mensaje porque una de las dos personas bloqueó a la otra.</string>
@@ -1717,6 +1719,16 @@
     <string name="fileDetailDownloadProgress">Descargando archivo… ({value1}/{value2})</string>
     <string name="fileDetailNoAppCanOpenFile">No hay ninguna app para abrir este archivo</string>
     <string name="fileDetailOpen">Abrir</string>
+    <string name="filterRulePackDownloadFailed">No se pudo descargar este paquete de reglas.</string>
+    <string name="filterRulePackMeta">{value1} reglas · riesgo {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">Amplio</string>
+    <string name="filterRulePacksDescription">Los paquetes de reglas se descargan del canal de metadatos y se aplican al bloqueador de palabras clave. Los paquetes activados ocultan los mensajes coincidentes; tus palabras clave manuales se mantienen aparte. Todos los paquetes están desactivados por defecto.</string>
+    <string name="filterRulePacksEmpty">No hay paquetes de reglas disponibles.</string>
+    <string name="filterRulePacksEnabledCount">{value1} activado(s)</string>
+    <string name="filterRulePacksLoadFailed">No se pudieron cargar los paquetes de reglas. Comprueba tu conexión y actualiza.</string>
+    <string name="filterRulePacksRefresh">Actualizar</string>
+    <string name="filterRulePacksTargeted">Específico · Recomendado</string>
+    <string name="filterRulePacksTitle">Paquetes de reglas de filtrado</string>
     <string name="gallerySendLiveAsVideo">Enviar como vídeo</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Descarga automática avanzada</string>

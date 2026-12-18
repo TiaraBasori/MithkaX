@@ -973,3 +973,79 @@ extension _DisplayAppearanceHelpers on AppearanceView {
     );
   }
 }
+
+class ChatFolderSettingsView extends StatelessWidget {
+  const ChatFolderSettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeController>();
+    final playlistFolder =
+        context.watch<PlaylistFolderVisibility?>() ??
+        PlaylistFolderVisibility.shared;
+    return SettingsPageScaffold(
+      title: AppStrings.t(AppStringKeys.appearanceChatFolders),
+      onBack: () => Navigator.of(context).pop(),
+      child: SettingsListView(
+        children: [
+          const AppearanceView()._card(context, [
+            for (final mode in ChatFolderDisplayMode.values)
+              const AppearanceView()._choiceRow(
+                context,
+                mode.icon,
+                mode.label,
+                theme.chatFolderDisplayMode == mode,
+                () => theme.chatFolderDisplayMode = mode,
+              ),
+          ]),
+          if (theme.chatFolderDisplayMode != ChatFolderDisplayMode.hidden)
+            const AppearanceView()._card(context, [
+              const AppearanceView()._toggleRow(
+                context,
+                HeroAppIcons.eyeSlash.data,
+                AppStrings.t(AppStringKeys.appearanceHideAllChatsFolder),
+                theme.hideAllChatsFolder,
+                (value) => theme.hideAllChatsFolder = value,
+              ),
+              const AppearanceView()._toggleRow(
+                context,
+                HeroAppIcons.folder.data,
+                AppStrings.t(AppStringKeys.appearanceOpenLastFolder),
+                theme.restoreLastFolderOnLaunch,
+                (value) => theme.restoreLastFolderOnLaunch = value,
+                subtitle: AppStrings.t(
+                  AppStringKeys.appearanceOpenLastFolderHint,
+                ),
+              ),
+              const AppearanceView()._toggleRow(
+                context,
+                HeroAppIcons.folder.data,
+                AppStrings.t(AppStringKeys.featureHidePlaylistFolder),
+                playlistFolder.hidden,
+                (value) => playlistFolder.hidden = value,
+                subtitle: AppStrings.t(
+                  AppStringKeys.featureHidePlaylistFolderHint,
+                ),
+              ),
+            ]),
+          const AppearanceView()._label(
+            context,
+            AppStrings.t(AppStringKeys.appearanceUnreadBadge),
+          ),
+          // Only the folder-specific toggle lives here. The shared unread
+          // cap/round switches are global, so they have a single home in the
+          // chat-list unread-badge card rather than being repeated per surface.
+          const AppearanceView()._card(context, [
+            const AppearanceView()._toggleRow(
+              context,
+              HeroAppIcons.bell.data,
+              AppStrings.t(AppStringKeys.appearanceShowFolderBadges),
+              theme.showFolderUnreadBadges,
+              (value) => theme.showFolderUnreadBadges = value,
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}

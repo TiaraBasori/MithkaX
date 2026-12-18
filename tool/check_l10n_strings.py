@@ -68,6 +68,8 @@ ALLOWED_VISIBLE_VALUES = {
     "TEST",
     "business_bot",
     "en",
+    "mithka_metadata",
+    "#filtersv1",
     "· · ·",
     "\\u00B7 \\u00B7 \\u00B7",
     "github.com/iebb/mithka",

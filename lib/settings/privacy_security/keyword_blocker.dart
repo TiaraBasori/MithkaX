@@ -28,10 +28,21 @@ class KeywordBlocker extends ChangeNotifier {
   List<RegExp> _compiledRules = const [];
   List<String> _plainLowered = const [];
 
+  // Channel rule-pack rules (the deduped union of the enabled packs). Kept
+  // apart from the user's manual keywords: never persisted to spamBlockKeywords
+  // and never mixed into _keywords, so the two sources stay independent.
+  List<String> _packRules = const [];
+  List<RegExp> _compiledPackRules = const [];
+  List<String> _plainPackLowered = const [];
+
   List<String> get keywords => List.unmodifiable(_keywords);
-  bool get hasTextRules => _keywords.isNotEmpty;
+  List<String> get packRules => List.unmodifiable(_packRules);
+  bool get hasTextRules => _keywords.isNotEmpty || _packRules.isNotEmpty;
   String get listUrl => _listUrl;
-  bool get isEnabled => _keywords.isNotEmpty || _blockedSenderIds.isNotEmpty;
+  bool get isEnabled =>
+      _keywords.isNotEmpty ||
+      _packRules.isNotEmpty ||
+      _blockedSenderIds.isNotEmpty;
 
   void initialize(SharedPreferences prefs) {
     _prefs = prefs;
@@ -45,18 +56,50 @@ class KeywordBlocker extends ChangeNotifier {
   }
 
   bool matches(String text) {
-    if (_keywords.isEmpty || text.trim().isEmpty) return false;
+    if (text.trim().isEmpty) return false;
+    if (_keywords.isEmpty && _packRules.isEmpty) return false;
     // Regex rules keep matching the original text, plain keywords the folded
-    // copy — the same split the per-call version made.
+    // copy — the same split the per-call version made. Manual rules first,
+    // then the channel pack rules; either source can hide a message.
     for (final regex in _compiledRules) {
       if (regex.hasMatch(text)) return true;
     }
-    if (_plainLowered.isEmpty) return false;
+    for (final regex in _compiledPackRules) {
+      if (regex.hasMatch(text)) return true;
+    }
+    if (_plainLowered.isEmpty && _plainPackLowered.isEmpty) return false;
     final normalized = text.toLowerCase();
     for (final keyword in _plainLowered) {
       if (normalized.contains(keyword)) return true;
     }
+    for (final keyword in _plainPackLowered) {
+      if (normalized.contains(keyword)) return true;
+    }
     return false;
+  }
+
+  /// Replaces the channel rule-pack rules with the deduped union of the
+  /// enabled packs. Rebuilds the compiled pack rules and notifies, but never
+  /// writes spamBlockKeywords — manual keywords are untouched.
+  void setPackRules(List<String> rules) {
+    _packRules = _normalizeList(rules);
+    _rebuildPackRules();
+    notifyListeners();
+  }
+
+  void _rebuildPackRules() {
+    final compiled = <RegExp>[];
+    final plain = <String>[];
+    for (final rule in _packRules) {
+      final regex = _regexFromRule(rule);
+      if (regex != null) {
+        compiled.add(regex);
+      } else {
+        plain.add(rule.toLowerCase());
+      }
+    }
+    _compiledPackRules = compiled;
+    _plainPackLowered = plain;
   }
 
   void _rebuildRules() {

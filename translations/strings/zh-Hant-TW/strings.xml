@@ -1237,6 +1237,10 @@
     <string name="chatSavingToPhotos">正在下載原始檔案…</string>
     <string name="chatSearchAllResults">全部結果</string>
     <string name="chatSearchHistoryTitle">搜尋聊天記錄</string>
+    <string name="chatSearchFromFilter">來自</string>
+    <string name="chatSearchFromSearchHint">搜尋成員或 @使用者名稱</string>
+    <string name="chatSearchFromClear">清除傳送者篩選</string>
+    <string name="chatSearchTokenFrom">來自:</string>
     <string name="chatSearchInThisChat">在聊天中搜尋</string>
     <string name="chatSearchMatchCounter">第 {value1} / {value2} 則</string>
     <string name="chatSearchMessagePlaceholder">搜尋此聊天的訊息</string>
@@ -1251,8 +1255,6 @@
         <item quantity="other">{count} 則結果</item>
     </plurals>
     <string name="chatSearchSearching">正在搜尋…</string>
-    <string name="chatSearchTokenFrom">來自:</string>
-    <string name="chatSearchTokenHint">試試 from: 或 has:</string>
     <string name="chatSelectUntilHere">選取到這裡</string>
     <string name="chatSelectedMessagesCount">已選取 {value1} 則訊息</string>
     <string name="chatSendFailedBlocked">由於一方已封鎖另一方，無法傳送此訊息。</string>
@@ -1710,6 +1712,16 @@
     <string name="fileDetailDownloadProgress">檔案下載中…({value1}/{value2})</string>
     <string name="fileDetailNoAppCanOpenFile">沒有可開啟此檔案的應用程式</string>
     <string name="fileDetailOpen">開啟</string>
+    <string name="filterRulePackDownloadFailed">此規則包下載失敗。</string>
+    <string name="filterRulePackMeta">{value1} 條規則 · 風險 {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">廣譜版</string>
+    <string name="filterRulePacksDescription">規則包從中繼資料頻道下載並匯入關鍵詞封鎖。啟用的規則包會隱藏符合的訊息；你手動新增的關鍵詞保持獨立。所有規則包預設關閉。</string>
+    <string name="filterRulePacksEmpty">暫無可用的規則包。</string>
+    <string name="filterRulePacksEnabledCount">已啟用 {value1} 個</string>
+    <string name="filterRulePacksLoadFailed">無法載入規則包，請檢查網路後重新整理。</string>
+    <string name="filterRulePacksRefresh">重新整理</string>
+    <string name="filterRulePacksTargeted">精準版 · 推薦</string>
+    <string name="filterRulePacksTitle">過濾規則包</string>
     <string name="gallerySendLiveAsVideo">以影片傳送</string>
     <string name="gallerySendOriginal">原圖</string>
     <string name="generalAdvancedAutomaticDownload">進階自動下載</string>

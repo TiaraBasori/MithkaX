@@ -27,6 +27,7 @@ import '../../settings/ai_translation/ai_settings_controller.dart';
 import '../../settings/ai_translation/translation_controller.dart';
 import '../../settings/privacy_security/blocked_user_service.dart';
 import '../../settings/privacy_security/country_message_filter.dart';
+import '../../settings/privacy_security/filter_rule_pack_store.dart';
 import '../../settings/privacy_security/hidden_sender_store.dart';
 import '../../settings/privacy_security/keyword_blocker.dart';
 import '../../settings/privacy_security/sensitive_content_controller.dart';
@@ -199,6 +200,7 @@ class _DesktopChatWindowAppState extends State<DesktopChatWindowApp>
                 : null;
     }
     KeywordBlocker.shared.initialize(widget.prefs);
+    FilterRulePackStore.shared.initialize(widget.prefs);
     LinkPreviewFixer.shared.initialize(widget.prefs);
     HiddenSenderStore.shared
       ..initialize(widget.prefs)

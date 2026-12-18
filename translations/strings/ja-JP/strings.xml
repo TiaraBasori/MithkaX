@@ -1237,6 +1237,10 @@
     <string name="chatSavingToPhotos">オリジナルのメディアをダウンロード中…</string>
     <string name="chatSearchAllResults">すべての結果</string>
     <string name="chatSearchHistoryTitle">チャット履歴を検索</string>
+    <string name="chatSearchFromFilter">送信者</string>
+    <string name="chatSearchFromSearchHint">メンバーまたは @ユーザー名を検索</string>
+    <string name="chatSearchFromClear">送信者フィルターを解除</string>
+    <string name="chatSearchTokenFrom">from:</string>
     <string name="chatSearchInThisChat">チャット内を検索</string>
     <string name="chatSearchMatchCounter">{value2} 件中 {value1} 件目</string>
     <string name="chatSearchMessagePlaceholder">このチャットのメッセージを検索</string>
@@ -1251,8 +1255,6 @@
         <item quantity="other">{count} 件の結果</item>
     </plurals>
     <string name="chatSearchSearching">検索中…</string>
-    <string name="chatSearchTokenFrom">from:</string>
-    <string name="chatSearchTokenHint">from: や has: が使えます</string>
     <string name="chatSelectUntilHere">ここまで選択</string>
     <string name="chatSelectedMessagesCount">{value1} 件のメッセージを選択中</string>
     <string name="chatSendFailedBlocked">どちらかが相手をブロックしているため、このメッセージは送信できません。</string>
@@ -1710,6 +1712,16 @@
     <string name="fileDetailDownloadProgress">ファイルをダウンロード中…（{value1}/{value2}）</string>
     <string name="fileDetailNoAppCanOpenFile">このファイルを開けるアプリがありません</string>
     <string name="fileDetailOpen">開く</string>
+    <string name="filterRulePackDownloadFailed">このルールパックをダウンロードできませんでした。</string>
+    <string name="filterRulePackMeta">{value1} 件のルール · リスク {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">広範囲</string>
+    <string name="filterRulePacksDescription">ルールパックはメタデータチャンネルからダウンロードされ、キーワードブロッカーに反映されます。有効にしたパックは一致するメッセージを非表示にします。手動のキーワードは別途保持されます。すべてのパックは既定でオフです。</string>
+    <string name="filterRulePacksEmpty">利用可能なルールパックがありません。</string>
+    <string name="filterRulePacksEnabledCount">{value1} 件有効</string>
+    <string name="filterRulePacksLoadFailed">ルールパックを読み込めませんでした。接続を確認して更新してください。</string>
+    <string name="filterRulePacksRefresh">更新</string>
+    <string name="filterRulePacksTargeted">ターゲット · 推奨</string>
+    <string name="filterRulePacksTitle">フィルタールールパック</string>
     <string name="gallerySendLiveAsVideo">動画として送信</string>
     <string name="gallerySendOriginal">オリジナル</string>
     <string name="generalAdvancedAutomaticDownload">自動ダウンロードの詳細設定</string>
