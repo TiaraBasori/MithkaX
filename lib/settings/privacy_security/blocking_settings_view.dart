@@ -10,6 +10,8 @@ import '../../theme/theme_controller.dart';
 import 'blocked_user_service.dart';
 import 'country_message_filter.dart';
 import 'country_message_filter_view.dart';
+import 'filter_rule_pack_store.dart';
+import 'filter_rule_packs_view.dart';
 import 'hidden_sender_store.dart';
 import 'hidden_senders_view.dart';
 import 'keyword_blocker_view.dart';
@@ -49,6 +51,29 @@ class BlockingSettingsView extends StatelessWidget {
                     pageBuilder: (_, _, _) => const KeywordBlockerView(),
                   ),
                 ),
+              ),
+              ListenableBuilder(
+                listenable: FilterRulePackStore.shared,
+                builder: (context, _) {
+                  final count = FilterRulePackStore.shared.enabledCount;
+                  return SettingsRow(
+                    title: AppStringKeys.filterRulePacksTitle,
+                    value: count == 0
+                        ? ''
+                        : AppStrings.t(
+                            AppStringKeys.filterRulePacksEnabledCount,
+                            {'value1': count},
+                          ),
+                    leading: const SettingsLeadingIcon(
+                      icon: HeroAppIcons.filter,
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      AppPageRoute<void>(
+                        pageBuilder: (_, _, _) => const FilterRulePacksView(),
+                      ),
+                    ),
+                  );
+                },
               ),
               ListenableBuilder(
                 listenable: HiddenSenderStore.shared,

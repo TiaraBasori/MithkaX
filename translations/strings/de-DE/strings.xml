@@ -1719,6 +1719,16 @@
     <string name="fileDetailDownloadProgress">Datei wird heruntergeladen… ({value1}/{value2})</string>
     <string name="fileDetailNoAppCanOpenFile">Keine App kann diese Datei öffnen</string>
     <string name="fileDetailOpen">Öffnen</string>
+    <string name="filterRulePackDownloadFailed">Dieses Regelpaket konnte nicht heruntergeladen werden.</string>
+    <string name="filterRulePackMeta">{value1} Regeln · Risiko {value2} · {value3}</string>
+    <string name="filterRulePacksBroad">Breit</string>
+    <string name="filterRulePacksDescription">Regelpakete werden aus dem Metadaten-Kanal heruntergeladen und in den Keyword-Blocker eingespeist. Aktivierte Pakete blenden passende Nachrichten aus; deine manuellen Keywords bleiben separat. Alle Pakete sind standardmäßig deaktiviert.</string>
+    <string name="filterRulePacksEmpty">Keine Regelpakete verfügbar.</string>
+    <string name="filterRulePacksEnabledCount">{value1} aktiviert</string>
+    <string name="filterRulePacksLoadFailed">Regelpakete konnten nicht geladen werden. Prüfe deine Verbindung und aktualisiere dann.</string>
+    <string name="filterRulePacksRefresh">Aktualisieren</string>
+    <string name="filterRulePacksTargeted">Gezielt · Empfohlen</string>
+    <string name="filterRulePacksTitle">Filterregel-Pakete</string>
     <string name="gallerySendLiveAsVideo">Als Video senden</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Erweiterter automatischer Download</string>

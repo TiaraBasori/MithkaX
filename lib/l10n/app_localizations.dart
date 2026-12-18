@@ -2474,6 +2474,16 @@ abstract final class AppStringKeys {
   static const instantViewShowMore = 'instantViewShowMore';
   static const instantViewShowLess = 'instantViewShowLess';
   static const instantViewRetry = 'instantViewRetry';
+  static const filterRulePackDownloadFailed = 'filterRulePackDownloadFailed';
+  static const filterRulePackMeta = 'filterRulePackMeta';
+  static const filterRulePacksBroad = 'filterRulePacksBroad';
+  static const filterRulePacksDescription = 'filterRulePacksDescription';
+  static const filterRulePacksEmpty = 'filterRulePacksEmpty';
+  static const filterRulePacksEnabledCount = 'filterRulePacksEnabledCount';
+  static const filterRulePacksLoadFailed = 'filterRulePacksLoadFailed';
+  static const filterRulePacksRefresh = 'filterRulePacksRefresh';
+  static const filterRulePacksTargeted = 'filterRulePacksTargeted';
+  static const filterRulePacksTitle = 'filterRulePacksTitle';
   static const keywordBlockerAddFromMessageTitle =
       'keywordBlockerAddFromMessageTitle';
   static const keywordBlockerDescription = 'keywordBlockerDescription';

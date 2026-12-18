@@ -97,6 +97,7 @@ import 'settings/downloads_storage/auto_download_media_controller.dart';
 import 'settings/local_premium.dart';
 import 'settings/privacy_security/blocked_user_service.dart';
 import 'settings/privacy_security/country_message_filter.dart';
+import 'settings/privacy_security/filter_rule_pack_store.dart';
 import 'settings/privacy_security/ghost_mode_controller.dart';
 import 'settings/privacy_security/hidden_sender_store.dart';
 import 'settings/privacy_security/keyword_blocker.dart';
@@ -324,6 +325,7 @@ Future<void> _bootstrapAndRunApp() async {
   ]);
   DesktopHotkeyController.initializeShared(prefs, replace: true);
   KeywordBlocker.shared.initialize(prefs);
+  FilterRulePackStore.shared.initialize(prefs);
   LinkPreviewFixer.shared.initialize(prefs);
   HiddenSenderStore.shared.initialize(prefs);
   AppHaptics.shared.initialize(prefs);
@@ -748,6 +750,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
 
         _autoDownload.initialize(widget.prefs);
         KeywordBlocker.shared.initialize(widget.prefs);
+        FilterRulePackStore.shared.initialize(widget.prefs);
         HiddenSenderStore.shared.initialize(widget.prefs);
         CountryMessageFilter.shared.initialize(widget.prefs);
         GroupScheduledDeletionController.shared.initialize(widget.prefs);
