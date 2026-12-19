@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -228,15 +229,40 @@ void main() {
     source.online = true;
     await store.loadCatalog(forceRefresh: true);
     expect(store.packs.length, 2);
-    final v2Cache = File(
-      '${temporary.path}/filter_rule_packs_v2/catalog.json',
-    );
+    final v2Cache = File('${temporary.path}/filter_rule_packs_v2/catalog.json');
     expect(await v2Cache.exists(), isTrue);
     source.online = false;
     final restarted = FilterRulePackStore()..debugChannelSource = source;
     await restarted.loadCatalog();
     expect(restarted.packs.length, 2);
     expect(restarted.hasCatalogError, isFalse);
+  });
+
+  test('concurrent enables of both packs both succeed', () async {
+    await store.loadCatalog();
+    final gate1 = Completer<void>();
+    final gate2 = Completer<void>();
+    source.gates[64] = gate1;
+    source.gates[68] = gate2;
+
+    final enable1 = store.setPackEnabled('pack1', true);
+    final enable2 = store.setPackEnabled('pack2', true);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(
+      source.downloads,
+      containsAll([64, 68]),
+      reason: 'both downloads run at once; neither enable blocks the other',
+    );
+
+    gate1.complete();
+    gate2.complete();
+    expect(await enable1, isTrue);
+    expect(await enable2, isTrue);
+    expect(store.enabledPackIds, {'pack1', 'pack2'});
+    expect(
+      KeywordBlocker.shared.packRules,
+      containsAll(['re:vpn', 're:airport', 're:casino']),
+    );
   });
 
   test('the two-pack catalog parses risk codes and recommendations', () {
@@ -274,6 +300,7 @@ class _FakeSource implements FilterRuleChannelSource {
   final List<FilterRulePack> packs;
   final Map<int, String> rules;
   final List<int> downloads = [];
+  final Map<int, Completer<void>> gates = {};
   bool online = true;
 
   @override
@@ -289,6 +316,8 @@ class _FakeSource implements FilterRuleChannelSource {
     final body = rules[messageId];
     if (body == null) return null;
     downloads.add(messageId);
+    final gate = gates[messageId];
+    if (gate != null) await gate.future;
     final file = File(destPath);
     await file.parent.create(recursive: true);
     await file.writeAsString(body, flush: true);
