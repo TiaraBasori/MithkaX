@@ -62,6 +62,7 @@ class _GroupManagementViewState extends State<GroupManagementView> {
   bool _canChangeInfo = false;
   bool _canRestrictMembers = false;
   bool _canPromoteMembers = false;
+  bool _canInviteUsers = false;
   bool _canDeleteForAllMembers = false;
   bool _deleting = false;
   bool _isCreator = false;
@@ -172,6 +173,7 @@ class _GroupManagementViewState extends State<GroupManagementView> {
           _canChangeInfo = true;
           _canRestrictMembers = true;
           _canPromoteMembers = true;
+          _canInviteUsers = true;
           _isCreator = true;
         case 'chatMemberStatusAdministrator':
           final rights = status?.obj('rights');
@@ -179,6 +181,7 @@ class _GroupManagementViewState extends State<GroupManagementView> {
           _canRestrictMembers =
               rights?.boolean('can_restrict_members') ?? false;
           _canPromoteMembers = rights?.boolean('can_promote_members') ?? false;
+          _canInviteUsers = rights?.boolean('can_invite_users') ?? false;
       }
     } catch (_) {}
     if (mounted) setState(() {});
@@ -432,100 +435,109 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                           ),
                         ),
                       ],
-                      _gap(),
-                      _section(
-                        AppStrings.t(
-                          AppStringKeys.groupManagementAdministrationSection,
+                      // Invite links and join requests both need the
+                      // can_invite_users right; without it the whole
+                      // administration section only offers the supergroup
+                      // pages (advanced controls, topics, statistics, boosts).
+                      if (_canInviteUsers || _supergroupId != null) ...[
+                        _gap(),
+                        _section(
+                          AppStrings.t(
+                            AppStringKeys.groupManagementAdministrationSection,
+                          ),
+                          [
+                            if (_canInviteUsers) ...[
+                              _navRow(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementInviteLinks,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  _pageRoute(
+                                    ChatInviteLinksAdministrationView(
+                                      chatId: widget.chatId,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              _divider(),
+                              _navRow(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementJoinRequests,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  _pageRoute(
+                                    ChatJoinRequestsAdministrationView(
+                                      chatId: widget.chatId,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (_supergroupId != null) ...[
+                              if (_canInviteUsers) _divider(),
+                              _navRow(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementAdvancedControls,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  _pageRoute(
+                                    GroupAdvancedAdministrationView(
+                                      chatId: widget.chatId,
+                                      supergroupId: _supergroupId!,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (_isForum) ...[
+                              _divider(),
+                              _navRow(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementForumTopics,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  _pageRoute(
+                                    ForumTopicsAdministrationView(
+                                      chatId: widget.chatId,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (_canGetStatistics) ...[
+                              _divider(),
+                              _navRow(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementStatistics,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  _pageRoute(
+                                    ChatStatisticsAdministrationView(
+                                      chatId: widget.chatId,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (_supergroupId != null) ...[
+                              _divider(),
+                              _navRow(
+                                AppStrings.t(
+                                  AppStringKeys
+                                      .groupManagementBoostsAndGiveaways,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  _pageRoute(
+                                    ChatBoostsAdministrationView(
+                                      chatId: widget.chatId,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        [
-                          _navRow(
-                            AppStrings.t(
-                              AppStringKeys.groupManagementInviteLinks,
-                            ),
-                            onTap: () => Navigator.of(context).push(
-                              _pageRoute(
-                                ChatInviteLinksAdministrationView(
-                                  chatId: widget.chatId,
-                                ),
-                              ),
-                            ),
-                          ),
-                          _divider(),
-                          _navRow(
-                            AppStrings.t(
-                              AppStringKeys.groupManagementJoinRequests,
-                            ),
-                            onTap: () => Navigator.of(context).push(
-                              _pageRoute(
-                                ChatJoinRequestsAdministrationView(
-                                  chatId: widget.chatId,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (_supergroupId != null) ...[
-                            _divider(),
-                            _navRow(
-                              AppStrings.t(
-                                AppStringKeys.groupManagementAdvancedControls,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                _pageRoute(
-                                  GroupAdvancedAdministrationView(
-                                    chatId: widget.chatId,
-                                    supergroupId: _supergroupId!,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (_isForum) ...[
-                            _divider(),
-                            _navRow(
-                              AppStrings.t(
-                                AppStringKeys.groupManagementForumTopics,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                _pageRoute(
-                                  ForumTopicsAdministrationView(
-                                    chatId: widget.chatId,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (_canGetStatistics) ...[
-                            _divider(),
-                            _navRow(
-                              AppStrings.t(
-                                AppStringKeys.groupManagementStatistics,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                _pageRoute(
-                                  ChatStatisticsAdministrationView(
-                                    chatId: widget.chatId,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (_supergroupId != null) ...[
-                            _divider(),
-                            _navRow(
-                              AppStrings.t(
-                                AppStringKeys.groupManagementBoostsAndGiveaways,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                _pageRoute(
-                                  ChatBoostsAdministrationView(
-                                    chatId: widget.chatId,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                      ],
                       _gap(),
                       _section(
                         AppStrings.t(

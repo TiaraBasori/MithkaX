@@ -61,6 +61,15 @@ class _GroupAdvancedAdministrationViewState
   int _slowMode = 0;
   int _linkedChatId = 0;
 
+  /// The account's own administrator rights, loaded progressively like the
+  /// management hub does. Every mutation on this page needs a specific
+  /// right; until the probe lands (or when it fails) the controls stay
+  /// disabled so a tap can never dispatch a change TDLib would reject.
+  bool _canChangeInfo = false;
+  bool _canRestrictMembers = false;
+  bool _canDeleteMessages = false;
+  bool _canPostMessages = false;
+
   /// Lifecycle of the full-info-backed values. The page renders from the
   /// local database immediately, but description, slow mode, the linked
   /// discussion group, the new-member history toggle and the photo flag
@@ -129,6 +138,33 @@ class _GroupAdvancedAdministrationViewState
       return;
     }
     unawaited(_loadFullInfo());
+    unawaited(_loadSelfRights());
+  }
+
+  Future<void> _loadSelfRights() async {
+    try {
+      final me = await _service.myId();
+      final member = await _service.getChatMember(widget.chatId, me);
+      if (!mounted) return;
+      final status = member.obj('status');
+      setState(() {
+        if (status?.type == 'chatMemberStatusCreator') {
+          _canChangeInfo = true;
+          _canRestrictMembers = true;
+          _canDeleteMessages = true;
+          _canPostMessages = true;
+        } else if (status?.type == 'chatMemberStatusAdministrator') {
+          final rights = status?.obj('rights');
+          _canChangeInfo = rights?.boolean('can_change_info') ?? false;
+          _canRestrictMembers =
+              rights?.boolean('can_restrict_members') ?? false;
+          _canDeleteMessages = rights?.boolean('can_delete_messages') ?? false;
+          _canPostMessages = rights?.boolean('can_post_messages') ?? false;
+        }
+      });
+    } catch (_) {
+      // Rights unknown: the controls stay disabled (fail closed).
+    }
   }
 
   Future<void> _loadFullInfo() async {
@@ -533,8 +569,11 @@ class _GroupAdvancedAdministrationViewState
                     ),
                     // The current description is only known from full
                     // info; editing before it arrives would save a blank
-                    // value over the real one.
-                    onTap: _fullInfoKnown ? _editDescription : null,
+                    // value over the real one. Editing also needs the
+                    // can_change_info right.
+                    onTap: _fullInfoKnown && _canChangeInfo
+                        ? _editDescription
+                        : null,
                   ),
                   _AdminNavRow(
                     title: _hasPhoto
@@ -547,7 +586,9 @@ class _GroupAdvancedAdministrationViewState
                     ),
                     // Whether a photo exists at all comes from full info;
                     // the remove action would misfire without it.
-                    onTap: _fullInfoKnown ? _changePhoto : null,
+                    onTap: _fullInfoKnown && _canChangeInfo
+                        ? _changePhoto
+                        : null,
                   ),
                   if (_hasPhoto)
                     _AdminNavRow(
@@ -557,7 +598,7 @@ class _GroupAdvancedAdministrationViewState
                         size: 21,
                         color: AppTheme.tagRed,
                       ),
-                      onTap: _removePhoto,
+                      onTap: _canChangeInfo ? _removePhoto : null,
                     ),
                 ],
               ),
@@ -569,26 +610,32 @@ class _GroupAdvancedAdministrationViewState
                     _AdminNavRow(
                       title: AppStringKeys.groupAdminSlowMode.l10n(context),
                       value: _slowModeLabel(context, _slowMode),
-                      // The current delay is only known from full info.
-                      onTap: _fullInfoKnown ? _pickSlowMode : null,
+                      // The current delay is only known from full info;
+                      // changing it needs can_restrict_members.
+                      onTap: _fullInfoKnown && _canRestrictMembers
+                          ? _pickSlowMode
+                          : null,
                     ),
                   _AdminSwitchRow(
                     title: AppStringKeys.groupAdminProtectContent.l10n(context),
                     value: _protectedContent,
-                    onChanged: _setProtected,
+                    // TDLib requires can_change_info AND can_delete_messages.
+                    onChanged: _canChangeInfo && _canDeleteMessages
+                        ? _setProtected
+                        : null,
                   ),
                   _AdminNavRow(
                     title: AppStringKeys.groupAdminAvailableReactions.l10n(
                       context,
                     ),
                     value: _reactionSummary(context, _availableReactions),
-                    onTap: _openReactions,
+                    onTap: _canChangeInfo ? _openReactions : null,
                   ),
                   if (_isChannel)
                     _AdminSwitchRow(
                       title: AppStringKeys.groupAdminSignMessages.l10n(context),
                       value: _signMessages,
-                      onChanged: _setSignMessages,
+                      onChanged: _canPostMessages ? _setSignMessages : null,
                     ),
                   if (_isChannel && _signMessages)
                     _AdminSwitchRow(
@@ -596,7 +643,9 @@ class _GroupAdvancedAdministrationViewState
                         context,
                       ),
                       value: _showMessageSender,
-                      onChanged: _setShowMessageSender,
+                      onChanged: _canPostMessages
+                          ? _setShowMessageSender
+                          : null,
                     ),
                 ],
               ),
@@ -613,8 +662,10 @@ class _GroupAdvancedAdministrationViewState
                           ? AppStringKeys.groupAdminNotLinked.l10n(context)
                           : AppStringKeys.groupAdminLinked.l10n(context),
                       // Which group is linked is only known from full
-                      // info.
-                      onTap: _fullInfoKnown ? _openDiscussion : null,
+                      // info; relinking needs can_change_info.
+                      onTap: _fullInfoKnown && _canChangeInfo
+                          ? _openDiscussion
+                          : null,
                     ),
                   if (_canHideMembers)
                     _AdminSwitchRow(
@@ -636,7 +687,7 @@ class _GroupAdvancedAdministrationViewState
                         context,
                       ),
                       value: _automaticTranslation,
-                      onChanged: _setTranslation,
+                      onChanged: _canChangeInfo ? _setTranslation : null,
                     ),
                   if (_historyToggleApplies)
                     _AdminSwitchRow(
@@ -646,20 +697,22 @@ class _GroupAdvancedAdministrationViewState
                       value: _allHistoryAvailable,
                       // The current availability is only known from full
                       // info; flipping it blind would rewrite the group's
-                      // history setting.
-                      onChanged: _fullInfoKnown ? _setHistory : null,
+                      // history setting. Changing it needs can_change_info.
+                      onChanged: _fullInfoKnown && _canChangeInfo
+                          ? _setHistory
+                          : null,
                     ),
                   if (_forumToggleApplies)
                     _AdminSwitchRow(
                       title: AppStringKeys.groupAdminTopics.l10n(context),
                       value: _isForum,
-                      onChanged: _setForum,
+                      onChanged: _canChangeInfo ? _setForum : null,
                     ),
                   if (_forumToggleApplies && _isForum)
                     _AdminSwitchRow(
                       title: AppStringKeys.groupAdminTopicTabs.l10n(context),
                       value: _hasForumTabs,
-                      onChanged: _setForumTabs,
+                      onChanged: _canChangeInfo ? _setForumTabs : null,
                     ),
                   if (_fullInfoFailed)
                     Padding(
@@ -1910,10 +1963,33 @@ class _ForumTopicsAdministrationViewState
   List<Map<String, dynamic>> _topics = const [];
   bool _loading = true;
 
+  /// Topic mutations (create/edit/delete/pin/reorder) all require the
+  /// can_manage_topics administrator right; the list itself stays readable
+  /// without it. Fail closed until the rights probe lands.
+  bool _canManageTopics = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    unawaited(_loadSelfRights());
+  }
+
+  Future<void> _loadSelfRights() async {
+    try {
+      final me = await _service.myId();
+      final member = await _service.getChatMember(widget.chatId, me);
+      if (!mounted) return;
+      final status = member.obj('status');
+      setState(() {
+        _canManageTopics =
+            status?.type == 'chatMemberStatusCreator' ||
+            (status?.type == 'chatMemberStatusAdministrator' &&
+                (status?.obj('rights')?.boolean('can_manage_topics') ?? false));
+      });
+    } catch (_) {
+      // Rights unknown: the mutation affordances stay hidden.
+    }
   }
 
   Future<void> _load() async {
@@ -1960,6 +2036,7 @@ class _ForumTopicsAdministrationViewState
   );
 
   Future<void> _create() async {
+    if (!_canManageTopics) return;
     final draft = await _askTopic(
       AppStrings.t(AppStringKeys.groupAdministrationNewTopic),
       initialName: '',
@@ -1990,6 +2067,7 @@ class _ForumTopicsAdministrationViewState
   }
 
   Future<void> _edit(Map<String, dynamic> topic) async {
+    if (!_canManageTopics) return;
     final info = topic.obj('info');
     final id = info?.integer('forum_topic_id');
     if (id == null || info?.boolean('is_general') == true) return;
@@ -2024,6 +2102,7 @@ class _ForumTopicsAdministrationViewState
   }
 
   Future<void> _delete(Map<String, dynamic> topic) async {
+    if (!_canManageTopics) return;
     final info = topic.obj('info');
     final id = info?.integer('forum_topic_id');
     if (id == null || info?.boolean('is_general') == true) return;
@@ -2057,6 +2136,7 @@ class _ForumTopicsAdministrationViewState
   }
 
   Future<void> _togglePinned(Map<String, dynamic> topic) async {
+    if (!_canManageTopics) return;
     final id = topic.obj('info')?.integer('forum_topic_id');
     if (id == null) return;
     try {
@@ -2079,6 +2159,7 @@ class _ForumTopicsAdministrationViewState
   }
 
   Future<void> _reorder(int oldIndex, int newIndex) async {
+    if (!_canManageTopics) return;
     final pinned = _topics
         .where((topic) => topic.boolean('is_pinned') == true)
         .toList();
@@ -2119,10 +2200,16 @@ class _ForumTopicsAdministrationViewState
     return _AdminPage(
       title: AppStrings.t(AppStringKeys.groupAdministrationForumTopics),
       trailing: GestureDetector(
-        onTap: _create,
+        onTap: _canManageTopics ? _create : null,
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: AppIcon(HeroAppIcons.plus, size: 23, color: AppTheme.brand),
+          child: AppIcon(
+            HeroAppIcons.plus,
+            size: 23,
+            color: _canManageTopics
+                ? AppTheme.brand
+                : context.colors.textTertiary,
+          ),
         ),
       ),
       child: _loading
@@ -2187,7 +2274,7 @@ class _ForumTopicsAdministrationViewState
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _edit(topic),
+              onTap: _canManageTopics ? () => _edit(topic) : null,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
@@ -2201,7 +2288,7 @@ class _ForumTopicsAdministrationViewState
             ),
           ),
           GestureDetector(
-            onTap: () => _togglePinned(topic),
+            onTap: _canManageTopics ? () => _togglePinned(topic) : null,
             child: Padding(
               padding: const EdgeInsets.all(7),
               child: AppIcon(
@@ -2211,7 +2298,7 @@ class _ForumTopicsAdministrationViewState
               ),
             ),
           ),
-          if (!general)
+          if (!general && _canManageTopics)
             GestureDetector(
               onTap: () => _delete(topic),
               child: const Padding(
@@ -2223,7 +2310,7 @@ class _ForumTopicsAdministrationViewState
                 ),
               ),
             ),
-          if (index != null)
+          if (index != null && _canManageTopics)
             ReorderableDragStartListener(
               index: index,
               child: Padding(
