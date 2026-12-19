@@ -220,6 +220,12 @@ class ChatMessageSearchController extends ChangeNotifier {
   /// invalidation) abandons the older one so a stale response never lands.
   int _datePickId = 0;
 
+  /// Per-day "has messages" answers for the date-jump picker, keyed by the
+  /// day's local-midnight epoch seconds. Probing a day is a single
+  /// getChatMessageByDate anchor query, and the answer is reused for the rest
+  /// of the session so reopening the picker does not re-probe the same month.
+  final Map<int, bool> _dateHasMessages = {};
+
   /// Monotonic session counter bumped by [open] and [close], so a picker sheet
   /// or lookup started in an older session is dropped after close/reopen.
   int _sessionId = 0;
@@ -379,6 +385,7 @@ class ChatMessageSearchController extends ChangeNotifier {
     _loadingMore = false;
     _filter = ChatSearchFilter.all;
     _committedSender = null;
+    _dateHasMessages.clear();
     textController.clear();
     focusNode.unfocus();
     notifyListeners();
@@ -395,6 +402,45 @@ class ChatMessageSearchController extends ChangeNotifier {
     if (_disposed || filter == _filter) return;
     _filter = filter;
     _restart();
+  }
+
+  /// Whether [date] (local day) holds any message, for the date-jump picker's
+  /// selectable-day predicate.
+  ///
+  /// Only a proven-empty day answers false: TDLib's day-boundary anchor fell
+  /// before the day, or it answered NOT_FOUND. A day with messages, or one the
+  /// anchor query could not settle (transport noise, a non-message answer),
+  /// answers true so it stays tappable — the existing toast fallback handles
+  /// the race where a day looked empty but is not. This is a single anchor
+  /// query, not the full backward walk [messageAtDate] performs.
+  Future<bool> hasMessagesOnDate(DateTime date) async {
+    if (_disposed || !_active) return true;
+    final dayStart =
+        DateTime(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+        1000;
+    final cached = _dateHasMessages[dayStart];
+    if (cached != null) return cached;
+    final dayEnd =
+        DateTime(date.year, date.month, date.day + 1).millisecondsSinceEpoch ~/
+        1000;
+    bool answer;
+    try {
+      final response = await _client.query({
+        '@type': 'getChatMessageByDate',
+        'chat_id': chatId,
+        'date': dayEnd - 1,
+      });
+      final parsed = TDParse.message(response);
+      // The anchor is the latest message at or before the day's last second:
+      // inside the day means the day has messages; before the day means the
+      // day provably has none. A non-message answer proves nothing.
+      answer = parsed == null || parsed.date >= dayStart;
+    } catch (error) {
+      // NOT_FOUND is a real empty answer; anything else is unresolved.
+      answer = !(error is TdError && error.code == 404);
+    }
+    if (!_disposed && _active) _dateHasMessages[dayStart] = answer;
+    return answer;
   }
 
   /// The first message sent on [date] (local-time day bounds `[dayStart, dayEnd)`),

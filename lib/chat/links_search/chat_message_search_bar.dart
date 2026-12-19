@@ -153,6 +153,7 @@ class _ChatSearchDateJump extends StatelessWidget {
       initialDate: now,
       firstDate: DateTime(2009, 8),
       lastDate: now,
+      selectableDatePredicate: controller.hasMessagesOnDate,
     );
     if (date == null || !context.mounted) return;
     if (!controller.isCurrentSession(session)) return;
