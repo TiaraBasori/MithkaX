@@ -165,6 +165,15 @@ class _AddMembersViewState extends State<AddMembersView> {
         ),
       );
     }
+    // An empty contact list (or a failed load) is not a blank page: say so.
+    if (_contacts.isEmpty) {
+      return Center(
+        child: Text(
+          AppStrings.t(AppStringKeys.contactsNoContacts),
+          style: TextStyle(fontSize: 14, color: context.colors.textTertiary),
+        ),
+      );
+    }
     return ListView.builder(
       padding: EdgeInsets.zero,
       itemCount: _contacts.length,

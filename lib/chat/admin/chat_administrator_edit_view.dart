@@ -114,6 +114,23 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
   bool _saving = false;
   bool _isSelf = false;
 
+  /// Pins every query to the account that was active when the editor opened,
+  /// mirroring the member list: a foreground account switch while the editor
+  /// (or its ownership-password dialog) is open must never retarget the
+  /// promotion or ownership transfer to another client.
+  TdAccountLease? _accountLease;
+  bool _disposed = false;
+
+  Future<Map<String, dynamic>> _query(Map<String, dynamic> request) {
+    final lease = _accountLease;
+    if (_disposed || lease == null || lease.isReleased) {
+      return Future.error(
+        StateError(AppStrings.t(AppStringKeys.memberListOwnershipUnavailable)),
+      );
+    }
+    return lease.query(request);
+  }
+
   /// An administrator may always retitle THEMSELF, even without the
   /// can_promote_members right that [widget.canEdit] reflects. Editing anyone
   /// else still requires canEdit.
@@ -122,6 +139,9 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
   @override
   void initState() {
     super.initState();
+    _accountLease = TdClient.shared.retainAccountSlot(
+      TdClient.shared.activeSlot,
+    );
     final existing = widget.status?.obj('rights');
     final isAdmin = widget.status?.type == 'chatMemberStatusAdministrator';
     _rights = {
@@ -132,9 +152,17 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
     _loadSelf();
   }
 
+  @override
+  void dispose() {
+    _disposed = true;
+    _accountLease?.release();
+    _accountLease = null;
+    super.dispose();
+  }
+
   Future<void> _loadSelf() async {
     try {
-      final me = await TdClient.shared.query({'@type': 'getMe'});
+      final me = await _query({'@type': 'getMe'});
       if (mounted) {
         setState(() => _isSelf = me.int64('id') == widget.userId);
       }
@@ -180,7 +208,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
     if ((!widget.canEdit && !selfTitleOnly) || _saving) return;
     setState(() => _saving = true);
     try {
-      await TdClient.shared.query({
+      await _query({
         '@type': 'setChatMemberStatus',
         'chat_id': widget.chatId,
         'member_id': {'@type': 'messageSenderUser', 'user_id': widget.userId},
@@ -226,9 +254,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
   Future<void> _transferOwnership() async {
     if (!widget.canTransferOwnership || _saving) return;
     try {
-      final availability = await TdClient.shared.query({
-        '@type': 'canTransferOwnership',
-      });
+      final availability = await _query({'@type': 'canTransferOwnership'});
       if (!mounted) return;
       if (availability.type != 'canTransferOwnershipResultOk') {
         final retryAfter = availability.integer('retry_after');
@@ -254,7 +280,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
       final password = await _requestOwnershipPassword();
       if (!mounted || password == null) return;
       setState(() => _saving = true);
-      await TdClient.shared.query({
+      await _query({
         '@type': 'transferChatOwnership',
         'chat_id': widget.chatId,
         'user_id': widget.userId,
@@ -332,10 +358,11 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
                     SettingsSwitchRow(
                       title: _labelFor(entry.key),
                       value: _rights[entry.key] ?? false,
-                      onChanged: widget.canEdit
-                          ? (value) =>
-                                setState(() => _rights[entry.key] = value)
-                          : (_) {},
+                      // Without edit rights the switches must read as
+                      // disabled, not accept taps that silently do nothing.
+                      enabled: widget.canEdit,
+                      onChanged: (value) =>
+                          setState(() => _rights[entry.key] = value),
                     ),
                   ],
                 ]),

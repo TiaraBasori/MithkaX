@@ -846,6 +846,7 @@ class _GroupManagementViewState extends State<GroupManagementView> {
         'chat_id': widget.chatId,
         'title': value,
       });
+      if (!mounted) return;
       setState(() => _title = value);
     } catch (_) {
       if (mounted) {
@@ -874,6 +875,7 @@ class _GroupManagementViewState extends State<GroupManagementView> {
         'supergroup_id': _supergroupId,
         'username': value,
       });
+      if (!mounted) return;
       setState(() => _username = value);
     } catch (_) {
       if (mounted) {
