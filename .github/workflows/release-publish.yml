@@ -219,6 +219,9 @@ jobs:
       - name: Assemble release assets and SHA256SUMS
         run: |
           set -euo pipefail
+          # Trace every command: a bare test under set -e can exit 1 with no
+          # output, and the trace shows exactly which command failed.
+          set -x
           expected=(
             app-arm64-v8a-release.apk
             app-armeabi-v7a-release.apk
@@ -231,18 +234,29 @@ jobs:
           )
           mkdir -p assets
           for name in "${expected[@]}"; do
-            mapfile -t matches < <(find dl -type f -name "$name")
-            if [ "${#matches[@]}" -ne 1 ]; then
-              echo "::error::expected exactly one downloaded file named $name, found ${#matches[@]}" >&2
+            count="$(find dl -type f -name "$name" | wc -l)"
+            if [ "$count" -ne 1 ]; then
+              echo "::error::expected exactly one downloaded file named $name, found $count" >&2
+              find dl -type f -name "$name" >&2 || true
               exit 1
             fi
-            cp "${matches[0]}" "assets/$name"
+            match="$(find dl -type f -name "$name" -print -quit)"
+            if [ -z "$match" ]; then
+              echo "::error::no downloaded file named $name" >&2
+              exit 1
+            fi
+            cp "$match" "assets/$name"
             if [ ! -s "assets/$name" ]; then
               echo "::error::$name is empty" >&2
               exit 1
             fi
           done
-          test "$(find assets -maxdepth 1 -type f | wc -l)" -eq 8
+          count="$(find assets -maxdepth 1 -type f | wc -l)"
+          if [ "$count" -ne 8 ]; then
+            echo "::error::asset count $count != 8" >&2
+            ls -la assets
+            exit 1
+          fi
           (cd assets && sha256sum -- * > SHA256SUMS)
           ls -lh assets
           cat assets/SHA256SUMS
