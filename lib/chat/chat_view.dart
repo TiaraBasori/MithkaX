@@ -2407,7 +2407,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       hasCustomChatTheme: _hasCustomChatTheme,
       onToggleReaction: (r) => unawaited(_toggleMessageReaction(message, r)),
       onShowReactionUsers: _vm.isChannel ? null : _showReactionUsers,
-      onRedial: isOhos ? null : _startCall,
+      onRedial: isOhosTarget ? null : _startCall,
       onOpenContact: _openSharedContact,
       onVotePoll: (message, optionIndex) =>
           unawaited(_votePoll(message, optionIndex)),
@@ -4083,7 +4083,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     final requestInitialFocus = widget.requestComposerFocusOnReady;
     final enterToSend = themeController.enterToSend;
     final quickRepliesEnabled = themeController.quickRepliesEnabled;
-    final showCallAction = !isOhos && !_usesWideGroupHeader;
+    final showCallAction = !isOhosTarget && !_usesWideGroupHeader;
     final simpleMode = themeController.simpleMode;
     final mediaSegment = themeController.mediaPanelSegment;
     final cached = _composerBarCache;
@@ -4456,7 +4456,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                     WideGroupChatHeaderActions(
                       onStartCall: (isVideo) => unawaited(_startCall(isVideo)),
                       showCallActions:
-                          !isOhos &&
+                          !isOhosTarget &&
                           Theme.of(context).platform != TargetPlatform.macOS,
                       isChannel: _vm.isChannel,
                       onToggleContext: widget.onInfoPressed == null

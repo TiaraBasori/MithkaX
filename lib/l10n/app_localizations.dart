@@ -420,6 +420,7 @@ abstract final class AppStringKeys {
   static const accountBackupLoadSessionTitle = 'accountBackupLoadSessionTitle';
   static const accountBackupNotice = 'accountBackupNotice';
   static const accountBackupNoticeAndroid = 'accountBackupNoticeAndroid';
+  static const accountBackupNoticeDeviceOnly = 'accountBackupNoticeDeviceOnly';
   static const accountBackupNoticeICloud = 'accountBackupNoticeICloud';
   static const accountBackupNoticeWithLocal = 'accountBackupNoticeWithLocal';
   static const accountBackupRestore = 'accountBackupRestore';
@@ -468,6 +469,9 @@ abstract final class AppStringKeys {
   static const supporterPlansRetry = 'supporterPlansRetry';
   static const supporterPlansUnavailable = 'supporterPlansUnavailable';
   static const supporterPurchasePending = 'supporterPurchasePending';
+  static const supporterReviewAppGallery = 'supporterReviewAppGallery';
+  static const supporterAppGalleryUnavailable =
+      'supporterAppGalleryUnavailable';
   static const supporterPurchaseSuccess = 'supporterPurchaseSuccess';
   static const supporterPurchasing = 'supporterPurchasing';
   static const supporterRestoreSuccess = 'supporterRestoreSuccess';
@@ -1331,7 +1335,10 @@ abstract final class AppStringKeys {
   static const chatInlineSwitchButtonUnsupported =
       'chatInlineSwitchButtonUnsupported';
   static const chatJoinChannel = 'chatJoinChannel';
+  static const chatJoinDeclined = 'chatJoinDeclined';
   static const chatJoinGroup = 'chatJoinGroup';
+  static const chatJoinGuardBotApprovalRequired =
+      'chatJoinGuardBotApprovalRequired';
   static const chatJoinRequestPending = 'chatJoinRequestPending';
   static const chatJoinRequestSent = 'chatJoinRequestSent';
   static const chatLeaveAndDeleteDescription = 'chatLeaveAndDeleteDescription';
@@ -3577,6 +3584,7 @@ abstract final class AppStringKeys {
   static const storyChoose = 'storyChoose';
   static const storyChooseDestination = 'storyChooseDestination';
   static const storyChooseMedia = 'storyChooseMedia';
+  static const storyChoosePhotos = 'storyChoosePhotos';
   static const storyChooseMediaHint = 'storyChooseMediaHint';
   static const storyClickableAreas = 'storyClickableAreas';
   static const storyClickableAreasHint = 'storyClickableAreasHint';

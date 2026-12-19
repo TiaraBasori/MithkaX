@@ -500,6 +500,7 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
   // MARK: - Actions
 
   void _call(bool isVideo) {
+    if (isOhosTarget) return;
     final started = context.read<CallManager>().startCall(
       widget.userId,
       isVideo,
@@ -535,7 +536,9 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
   }
 
   void _callMenu() {
-    if (isOhos || Theme.of(context).platform == TargetPlatform.macOS) return;
+    if (isOhosTarget || Theme.of(context).platform == TargetPlatform.macOS) {
+      return;
+    }
     showAppCupertinoModalPopup<void>(
       context: context,
       builder: (sheet) => CupertinoActionSheet(
