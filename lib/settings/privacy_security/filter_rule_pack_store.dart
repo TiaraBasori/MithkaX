@@ -42,6 +42,11 @@ class FilterRulePackStore extends ChangeNotifier {
   bool _catalogError = false;
   int? _channelLastChatId;
 
+  /// Packs whose silent restore download is in flight, so overlapping
+  /// catalog adoptions (cache path + fetch path, initialize + loadCatalog)
+  /// never double-download the same rule file.
+  final Set<String> _restoringPackIds = {};
+
   Set<String> get enabledPackIds => Set.unmodifiable(_enabled);
   int get enabledCount => _enabled.length;
   List<FilterRulePack> get packs => List.unmodifiable(_packs);
@@ -75,6 +80,9 @@ class FilterRulePackStore extends ChangeNotifier {
     }
     notifyListeners();
     unawaited(syncPackRules());
+    // Migrated ids may point at packs whose rule file the fresh v2 cache
+    // does not hold yet; restore them as soon as the catalog is known.
+    unawaited(_restoreEnabledPackRules());
   }
 
   /// Loads the catalog: on-disk cache first, then the channel, falling back to
@@ -127,6 +135,39 @@ class FilterRulePackStore extends ChangeNotifier {
     _packs = packs;
     _channelLastChatId = packs.first.chatId;
     _catalogLoaded = true;
+    unawaited(_restoreEnabledPackRules());
+  }
+
+  /// Silently downloads the rule file of every ENABLED pack whose cached
+  /// file is missing or fails verification, then re-syncs the union. This is
+  /// the migration repair: legacy ids become pack1/pack2 while the fresh v2
+  /// cache holds no rule file, and the pack must keep filtering without a
+  /// manual re-toggle. Runs on every catalog adoption (cache and fetch path)
+  /// and on initialize. No progress UI, no toast; a failed download leaves
+  /// the pack enabled and retries on the next catalog load.
+  Future<void> _restoreEnabledPackRules() async {
+    var restored = false;
+    for (final id in _enabled.toList()) {
+      if (_restoringPackIds.contains(id)) continue;
+      final pack = _packById(id);
+      if (pack == null) continue;
+      final dir = await _cacheDir();
+      final file = File('${dir.path}/$id.txt');
+      if (await _verifyRuleFile(pack, file)) continue;
+      _restoringPackIds.add(id);
+      try {
+        if (await _ensurePackDownloaded(pack)) restored = true;
+      } catch (_) {
+        // A failed restore never disables the pack; the next catalog load
+        // retries it.
+      } finally {
+        _restoringPackIds.remove(id);
+      }
+    }
+    if (restored) {
+      await syncPackRules();
+      notifyListeners();
+    }
   }
 
   /// Enables or disables a pack. Enabling downloads and caches its rule file

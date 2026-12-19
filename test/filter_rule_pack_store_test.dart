@@ -204,6 +204,60 @@ void main() {
     expect(prefs.getStringList('filterRulePacks.enabled'), isNull);
   });
 
+  test('migrated enabled packs restore their rules without a toggle', () async {
+    await prefs.setStringList('filterRulePacks.enabled', ['targeted-vpn']);
+    final migrated = FilterRulePackStore()..debugChannelSource = source;
+    migrated.initialize(prefs);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(migrated.enabledPackIds, {'pack1'});
+    expect(
+      KeywordBlocker.shared.packRules,
+      isEmpty,
+      reason: 'the fresh v2 cache holds no pack1 rule file yet',
+    );
+
+    await migrated.loadCatalog();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    expect(migrated.isEnabled('pack1'), isTrue);
+    expect(source.downloads, [64]);
+    expect(
+      KeywordBlocker.shared.packRules,
+      containsAll(['re:vpn', 're:airport']),
+      reason: 'the silent auto-download restored the migrated pack rules',
+    );
+    expect(KeywordBlocker.shared.matches('cheap VPN offer'), isTrue);
+
+    // A second catalog adoption must not re-download a verified file.
+    await migrated.loadCatalog(forceRefresh: true);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(source.downloads, [64]);
+  });
+
+  test(
+    'a failed restore keeps the pack enabled and retries on the next load',
+    () async {
+      await prefs.setStringList('filterRulePacks.enabled', ['targeted-vpn']);
+      source.failOnce.add(64);
+      final migrated = FilterRulePackStore()..debugChannelSource = source;
+      migrated.initialize(prefs);
+      await migrated.loadCatalog();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(source.downloads, [64], reason: 'the restore attempt happened');
+      expect(migrated.isEnabled('pack1'), isTrue);
+      expect(KeywordBlocker.shared.packRules, isEmpty);
+
+      await migrated.loadCatalog(forceRefresh: true);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(source.downloads, [64, 64]);
+      expect(
+        KeywordBlocker.shared.packRules,
+        containsAll(['re:vpn', 're:airport']),
+      );
+    },
+  );
+
   test('cache dir is v2; a stale v1 catalog is never adopted', () async {
     expect(FilterRulePackStore.cacheDirectoryName, 'filter_rule_packs_v2');
     // A leftover 15-pack-era catalog from the old cache directory.
@@ -301,6 +355,9 @@ class _FakeSource implements FilterRuleChannelSource {
   final Map<int, String> rules;
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};
+
+  /// Message ids whose next download attempt fails once (then succeeds).
+  final Set<int> failOnce = {};
   bool online = true;
 
   @override
@@ -316,6 +373,7 @@ class _FakeSource implements FilterRuleChannelSource {
     final body = rules[messageId];
     if (body == null) return null;
     downloads.add(messageId);
+    if (failOnce.remove(messageId)) return null;
     final gate = gates[messageId];
     if (gate != null) await gate.future;
     final file = File(destPath);
