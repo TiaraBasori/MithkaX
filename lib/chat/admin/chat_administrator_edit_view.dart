@@ -112,6 +112,12 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
   late final Map<String, bool> _rights;
   late String _customTitle;
   bool _saving = false;
+  bool _isSelf = false;
+
+  /// An administrator may always retitle THEMSELF, even without the
+  /// can_promote_members right that [widget.canEdit] reflects. Editing anyone
+  /// else still requires canEdit.
+  bool get _canEditTitle => widget.canEdit || _isSelf;
 
   @override
   void initState() {
@@ -123,6 +129,16 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
         key: existing?.boolean(key) ?? (isAdmin ? false : _defaultRight(key)),
     };
     _customTitle = widget.status?.str('custom_title')?.trim() ?? '';
+    _loadSelf();
+  }
+
+  Future<void> _loadSelf() async {
+    try {
+      final me = await TdClient.shared.query({'@type': 'getMe'});
+      if (mounted) {
+        setState(() => _isSelf = me.int64('id') == widget.userId);
+      }
+    } catch (_) {}
   }
 
   bool _defaultRight(String key) => switch (key) {
@@ -145,7 +161,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
   };
 
   Future<void> _editTitle() async {
-    if (!widget.canEdit) return;
+    if (!_canEditTitle) return;
     final value = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => EditFieldView(
@@ -159,7 +175,9 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
   }
 
   Future<void> _save() async {
-    if (!widget.canEdit || _saving) return;
+    // A self retitle is allowed without canEdit; it changes only the title.
+    final selfTitleOnly = _isSelf && !widget.canEdit;
+    if ((!widget.canEdit && !selfTitleOnly) || _saving) return;
     setState(() => _saving = true);
     try {
       await TdClient.shared.query({
@@ -169,7 +187,12 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
         'status': {
           '@type': 'chatMemberStatusAdministrator',
           'custom_title': _customTitle,
-          'can_be_edited': true,
+          // A self retitle must not touch anything but the title: keep the
+          // member's existing editability and rights so TDLib sees a
+          // title-only change (permitted without can_promote_members).
+          'can_be_edited': selfTitleOnly
+              ? (widget.status?.boolean('can_be_edited') ?? true)
+              : true,
           'rights': {'@type': 'chatAdministratorRights', ..._rights},
         },
       });
@@ -262,7 +285,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
           NavHeader(
             title: widget.name,
             onBack: () => Navigator.of(context).pop(),
-            trailing: widget.canEdit
+            trailing: _canEditTitle
                 ? GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _save,
@@ -290,8 +313,8 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
                     value: _customTitle.isEmpty
                         ? AppStringKeys.groupManagementNotSet
                         : _customTitle,
-                    showChevron: widget.canEdit,
-                    onTap: widget.canEdit ? _editTitle : null,
+                    showChevron: _canEditTitle,
+                    onTap: _canEditTitle ? _editTitle : null,
                   ),
                 ]),
                 const SizedBox(height: 22),

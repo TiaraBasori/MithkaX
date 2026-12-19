@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/admin/chat_administrator_edit_view.dart';
 import 'package:mithka/l10n/app_localizations.dart';
+import 'package:mithka/settings/profile_account/edit_field_view.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
@@ -14,6 +15,7 @@ void main() {
 
   final savedStatuses = <Map<String, dynamic>>[];
   Map<String, dynamic>? existingRights;
+  var meId = 33;
 
   setUpAll(() {
     TdClient.shared.configureProxy(
@@ -21,6 +23,8 @@ void main() {
         accountSlot: 0,
         query: (request) async {
           switch (request['@type']) {
+            case 'getMe':
+              return {'@type': 'user', 'id': meId};
             case 'setChatMemberStatus':
               savedStatuses.add(request['status'] as Map<String, dynamic>);
               return {'@type': 'ok'};
@@ -36,9 +40,15 @@ void main() {
 
   tearDownAll(TdClient.shared.closeProxy);
 
+  setUp(() {
+    meId = 33;
+  });
+
   Future<void> pumpEditor(
     WidgetTester tester, {
     Map<String, dynamic>? status,
+    bool canEdit = true,
+    int userId = 42,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -60,10 +70,10 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: ChatAdministratorEditView(
             chatId: 10,
-            userId: 42,
+            userId: userId,
             name: 'Admin',
             status: status,
-            canEdit: true,
+            canEdit: canEdit,
           ),
         ),
       ),
@@ -112,5 +122,73 @@ void main() {
     final rights = savedStatuses.single['rights'] as Map<String, dynamic>;
     expect(rights.containsKey('can_send_welcome_messages'), isTrue);
     expect(rights['can_send_welcome_messages'], isFalse);
+  });
+
+  testWidgets('an admin without canEdit can still set their own title', (
+    tester,
+  ) async {
+    meId = 42; // editing yourself
+    savedStatuses.clear();
+    await pumpEditor(
+      tester,
+      canEdit: false,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'custom_title': '',
+        'can_be_edited': false,
+        'rights': {
+          '@type': 'chatAdministratorRights',
+          'can_manage_chat': true,
+          'can_send_welcome_messages': true,
+        },
+      },
+    );
+
+    // The save action and the title row stay available for self even though
+    // canEdit (can_promote_members) is false.
+    expect(find.text('Save'), findsOneWidget);
+    await tester.tap(find.text('Set Name Tag'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Boss');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    // Back on the editor with the new title; save it.
+    expect(find.text('Boss'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(savedStatuses, hasLength(1));
+    final status = savedStatuses.single;
+    expect(status['custom_title'], 'Boss');
+    // Existing rights are preserved, not reset.
+    final rights = status['rights'] as Map<String, dynamic>;
+    expect(rights['can_manage_chat'], isTrue);
+    expect(rights['can_send_welcome_messages'], isTrue);
+    // A title-only change keeps the member's existing editability.
+    expect(status['can_be_edited'], isFalse);
+  });
+
+  testWidgets('editing another member without canEdit stays locked', (
+    tester,
+  ) async {
+    meId = 33; // not the member being edited
+    savedStatuses.clear();
+    await pumpEditor(
+      tester,
+      canEdit: false,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'custom_title': '',
+        'rights': {'@type': 'chatAdministratorRights', 'can_manage_chat': true},
+      },
+    );
+
+    expect(find.text('Save'), findsNothing);
+    await tester.tap(find.text('Set Name Tag'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsNothing);
+    expect(savedStatuses, isEmpty);
   });
 }
