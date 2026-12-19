@@ -4,6 +4,11 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
   Future<void> _loadChatHeader() async {
     final readStateRevisionAtRequestStart = _chatReadStateRevision;
     final readInboxRevisionAtRequestStart = _chatReadInboxRevision;
+    // The exemption policy reads chatKind + canManageGroup; both are refined
+    // below, so a transcript filtered before the header landed must re-filter
+    // once the chat's real kind / management status is known.
+    final textFilterAppliedBefore = MessageFilterSettings.shared
+        .textFilterApplies(kind: chatKind, isManaged: canManageGroup);
     Map<String, dynamic> chat;
     try {
       chat = await _client.query({'@type': 'getChat', 'chat_id': chatId});
@@ -266,6 +271,13 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     _relabelChannelServiceMessages();
     _fillPeerRestrictedSendReason();
     _storeHeaderSnapshot();
+    if (MessageFilterSettings.shared.textFilterApplies(
+          kind: chatKind,
+          isManaged: canManageGroup,
+        ) !=
+        textFilterAppliedBefore) {
+      _applyKeywordFilter();
+    }
     notifyListeners();
     unawaited(_loadPinnedMessage());
   }
@@ -1587,6 +1599,7 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
   /// restriction ending, or the chat-wide permissions changing.
   void _reapplyGroupStatus(Map<String, dynamic>? status) {
     if (status == null) return;
+    final managedBefore = canManageGroup;
     final previous = (
       canSendMessages,
       canSendVoiceNotes,
@@ -1608,6 +1621,11 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     isChatCreator = false;
     _applyGroupStatus(status);
     _fillPeerRestrictedSendReason();
+    if (canManageGroup != managedBefore) {
+      // Management status gates the text-filter exemption: a promotion or
+      // demotion must re-filter the loaded transcript.
+      _applyKeywordFilter();
+    }
     final next = (
       canSendMessages,
       canSendVoiceNotes,

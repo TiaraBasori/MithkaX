@@ -2495,6 +2495,7 @@ abstract final class AppStringKeys {
   static const filterRuleRiskHigh = 'filterRuleRiskHigh';
   static const filterRuleRiskLow = 'filterRuleRiskLow';
   static const filterRuleRiskMedium = 'filterRuleRiskMedium';
+  static const filteredMessageHint = 'filteredMessageHint';
   static const keywordBlockerAddFromMessageTitle =
       'keywordBlockerAddFromMessageTitle';
   static const keywordBlockerDescription = 'keywordBlockerDescription';
@@ -2700,6 +2701,15 @@ abstract final class AppStringKeys {
   static const messageBubbleForwardedFrom = 'messageBubbleForwardedFrom';
   static const messageBubbleViaBot = 'messageBubbleViaBot';
   static const messageBubbleTranslating = 'messageBubbleTranslating';
+  static const messageFilterExemptManaged = 'messageFilterExemptManaged';
+  static const messageFilterExemptManagedHint =
+      'messageFilterExemptManagedHint';
+  static const messageFilterExemptPrivate = 'messageFilterExemptPrivate';
+  static const messageFilterExemptPrivateHint =
+      'messageFilterExemptPrivateHint';
+  static const messageFilterSection = 'messageFilterSection';
+  static const messageFilterShowFiltered = 'messageFilterShowFiltered';
+  static const messageFilterShowFilteredHint = 'messageFilterShowFilteredHint';
   static const messageRepliesEmpty = 'messageRepliesEmpty';
   static const messageLeaveAComment = 'messageLeaveAComment';
   static const messageRepliesTitle = 'messageRepliesTitle';

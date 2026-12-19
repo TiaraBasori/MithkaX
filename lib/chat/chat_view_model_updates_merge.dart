@@ -977,6 +977,14 @@ extension ChatViewModelUpdates on ChatViewModel {
     if (senderId != null && _blockedSenderIds.contains(senderId)) return true;
     if (KeywordBlocker.shared.isSenderBlocked(senderId)) return true;
     if (HiddenSenderStore.shared.hides(senderId, chatId)) return true;
+    // Exemptions gate ONLY text filtering; the sender blocks above stay
+    // active in every chat.
+    if (!MessageFilterSettings.shared.textFilterApplies(
+      kind: chatKind,
+      isManaged: canManageGroup,
+    )) {
+      return false;
+    }
     return KeywordBlocker.shared.matches(message.text);
   }
 

@@ -30,6 +30,7 @@ import '../../settings/privacy_security/country_message_filter.dart';
 import '../../settings/privacy_security/filter_rule_pack_store.dart';
 import '../../settings/privacy_security/hidden_sender_store.dart';
 import '../../settings/privacy_security/keyword_blocker.dart';
+import '../../settings/privacy_security/message_filter_settings.dart';
 import '../../settings/privacy_security/sensitive_content_controller.dart';
 import '../../tdlib/td_client.dart';
 import '../../tdlib/td_models.dart';
@@ -201,6 +202,7 @@ class _DesktopChatWindowAppState extends State<DesktopChatWindowApp>
     }
     KeywordBlocker.shared.initialize(widget.prefs);
     FilterRulePackStore.shared.initialize(widget.prefs);
+    MessageFilterSettings.shared.initialize(widget.prefs);
     LinkPreviewFixer.shared.initialize(widget.prefs);
     HiddenSenderStore.shared
       ..initialize(widget.prefs)

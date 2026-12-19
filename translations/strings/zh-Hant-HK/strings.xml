@@ -1726,6 +1726,7 @@
     <string name="filterRuleRiskHigh">高</string>
     <string name="filterRuleRiskLow">低</string>
     <string name="filterRuleRiskMedium">中</string>
+    <string name="filteredMessageHint">訊息被過濾，長按顯示</string>
     <string name="gallerySendLiveAsVideo">以影片傳送</string>
     <string name="gallerySendOriginal">原圖</string>
     <string name="generalAdvancedAutomaticDownload">進階自動下載</string>
@@ -2509,6 +2510,13 @@
     <string name="messageChecklistNewTask">新增清單任務</string>
     <string name="messageChecklistProgress">已完成 {value1}/{value2}</string>
     <string name="messageChecklistTaskHint">任務説明</string>
+    <string name="messageFilterExemptManaged">我管理的聊天不過濾</string>
+    <string name="messageFilterExemptManagedHint">我是群主或管理員的聊天不套用過濾</string>
+    <string name="messageFilterExemptPrivate">私聊中不過濾</string>
+    <string name="messageFilterExemptPrivateHint">私聊（含機械人和秘密聊天）不套用關鍵詞與規則包過濾</string>
+    <string name="messageFilterSection">訊息過濾</string>
+    <string name="messageFilterShowFiltered">顯示被過濾訊息</string>
+    <string name="messageFilterShowFilteredHint">被過濾的訊息顯示為半透明佔位氣泡，長按查看內容</string>
     <string name="messageLeaveAComment">發表留言</string>
     <string name="messageLinkCopied">連結已複製</string>
     <string name="messageLinkCopyEmail">複製電郵</string>

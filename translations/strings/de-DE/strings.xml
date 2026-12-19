@@ -1736,6 +1736,7 @@
     <string name="filterRuleRiskHigh">Hoch</string>
     <string name="filterRuleRiskLow">Niedrig</string>
     <string name="filterRuleRiskMedium">Mittel</string>
+    <string name="filteredMessageHint">Nachricht gefiltert, zum Anzeigen lange drücken</string>
     <string name="gallerySendLiveAsVideo">Als Video senden</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Erweiterter automatischer Download</string>
@@ -2525,6 +2526,13 @@
     <string name="messageChecklistNewTask">Neue Checklisten-Aufgabe</string>
     <string name="messageChecklistProgress">{value1} von {value2} erledigt</string>
     <string name="messageChecklistTaskHint">Aufgabenbeschreibung</string>
+    <string name="messageFilterExemptManaged">In Chats, die ich verwalte, nicht filtern</string>
+    <string name="messageFilterExemptManagedHint">Chats, in denen ich Eigentümer oder Administrator bin, überspringen die Filterung.</string>
+    <string name="messageFilterExemptPrivate">In privaten Chats nicht filtern</string>
+    <string name="messageFilterExemptPrivateHint">Private Chats (einschließlich Bots und geheimer Chats) überspringen die Stichwort- und Regelpaket-Filterung.</string>
+    <string name="messageFilterSection">Nachrichtenfilterung</string>
+    <string name="messageFilterShowFiltered">Gefilterte Nachrichten anzeigen</string>
+    <string name="messageFilterShowFilteredHint">Gefilterte Nachrichten erscheinen als durchscheinende Platzhalter-Blase; zum Anzeigen lange drücken.</string>
     <string name="messageLeaveAComment">Kommentar hinterlassen</string>
     <string name="messageLinkCopied">Link kopiert</string>
     <string name="messageLinkCopyEmail">E-Mail kopieren</string>

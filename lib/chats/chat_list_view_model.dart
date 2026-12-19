@@ -20,6 +20,7 @@ import '../notifications/scope_notification_settings.dart';
 import '../settings/chat_folder_service.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/keyword_blocker.dart';
+import '../settings/privacy_security/message_filter_settings.dart';
 import '../tdlib/chat_membership.dart';
 import '../tdlib/json_helpers.dart';
 import '../tdlib/td_client.dart';
@@ -396,6 +397,16 @@ class ChatListViewModel extends ChangeNotifier {
   /// projections can never share one per-row flag.
   final Map<int, Map<int, bool>> _folderPins = {};
   final Map<int, bool> _joinedChatCache = {};
+
+  /// Chats where the account is creator/administrator, from the cached
+  /// basic-group/supergroup member status. Unknown reads as not-managed.
+  final Map<int, bool> _managedChatCache = {};
+  final Set<int> _resolvingManaged = {};
+
+  /// The unfiltered preview text per chat, so a policy change (exemption
+  /// toggle, keyword change, management status arriving) can re-derive the
+  /// row without waiting for the next last-message update.
+  final Map<int, String> _rawPreviewTexts = {};
   final Map<String, String> _senderNames = {};
   final Map<String, Set<int>> _pendingSenderTargets = {};
   final Map<int, String?> _lastSenderKeys = {};
@@ -479,6 +490,8 @@ class ChatListViewModel extends ChangeNotifier {
     // The device-only pin switch is live: turning it on re-derives the rows,
     // turning it off releases every row it was holding at the top.
     LocalPinStore.shared.addListener(_handleLocalPinStoreChange);
+    KeywordBlocker.shared.addListener(_onTextFilterPolicyChanged);
+    MessageFilterSettings.shared.addListener(_onTextFilterPolicyChanged);
     if (LocalPinStore.shared.unlimitedEnabled) {
       unawaited(_refreshPinCap());
       _scheduleLocalPinSync();
@@ -628,6 +641,8 @@ class ChatListViewModel extends ChangeNotifier {
     // Also strands any bulk read whose requests are still in flight.
     _bulkReadGeneration++;
     LocalPinStore.shared.removeListener(_handleLocalPinStoreChange);
+    KeywordBlocker.shared.removeListener(_onTextFilterPolicyChanged);
+    MessageFilterSettings.shared.removeListener(_onTextFilterPolicyChanged);
     LocalFolderOrderStore.shared.removeListener(_handleLocalFolderOrderChange);
     PlaylistFolderVisibility.shared.removeListener(
       _handleLocalFolderOrderChange,
@@ -2562,10 +2577,13 @@ class ChatListViewModel extends ChangeNotifier {
             s.lastChatMessage = TDParse.message(last, isChannel: isChannel);
             final content = last.obj('content');
             if (content != null) {
+              final raw = TDParse.messageText(content, isChannel: isChannel);
+              _rawPreviewTexts[id] = raw;
               s.lastMessage = _previewText(
-                TDParse.messageText(content, isChannel: isChannel),
+                raw,
                 chatId: id,
                 senderId: s.lastChatMessage?.senderId,
+                kind: s.kind,
               );
             }
           } else {
@@ -2575,6 +2593,7 @@ class ChatListViewModel extends ChangeNotifier {
             s.lastChatMessage = null;
             s.lastSender = null;
             _lastSenderKeys[id] = null;
+            _rawPreviewTexts.remove(id);
           }
         });
         _resolveSenderIfNeeded(id, update.obj('last_message'));
@@ -2748,6 +2767,11 @@ class ChatListViewModel extends ChangeNotifier {
         if (chatId == null || supergroup == null) return;
         final joined = isJoinedMemberStatus(supergroup.obj('status'));
         _joinedChatCache[chatId] = joined;
+        final managed = isManagedMemberStatus(supergroup.obj('status'));
+        if (_managedChatCache[chatId] != managed) {
+          _managedChatCache[chatId] = managed;
+          _refreshPreview(chatId);
+        }
         final needsReclassification =
             (joined && _communityDirectoryChats.containsKey(chatId)) ||
             (!joined && _map.containsKey(chatId));
@@ -2959,10 +2983,12 @@ class ChatListViewModel extends ChangeNotifier {
       }
     }
     if (_meId != null) summary.isSavedMessages = summary.peerUserId == _meId;
+    _rawPreviewTexts[summary.id] = summary.lastMessage;
     summary.lastMessage = _previewText(
       summary.lastMessage,
       chatId: summary.id,
       senderId: summary.lastChatMessage?.senderId,
+      kind: summary.kind,
     );
     _indexCommunityPeer(summary.id, raw);
     _resolveForumIfNeeded(summary, raw);
@@ -3004,6 +3030,30 @@ class ChatListViewModel extends ChangeNotifier {
       return;
     }
     unawaited(_verifyMembershipAfterIngest(summary, raw));
+    unawaited(_resolveManagedStatusIfNeeded(summary, raw));
+  }
+
+  /// Caches whether the account manages this group/channel so the preview
+  /// exemption can apply. TDLib answers getBasicGroup/getSupergroup from its
+  /// local cache, and the query rides this list's own account slot.
+  Future<void> _resolveManagedStatusIfNeeded(
+    ChatSummary summary,
+    Map<String, dynamic> raw,
+  ) async {
+    if (_managedChatCache.containsKey(summary.id)) return;
+    if (!_resolvingManaged.add(summary.id)) return;
+    try {
+      final managed = await isManagedGroupOrChannelChat(
+        summary.id,
+        chat: raw,
+        query: _chatListQuery,
+      );
+      if (_disposed) return;
+      _managedChatCache[summary.id] = managed;
+      if (managed) _refreshPreview(summary.id);
+    } finally {
+      _resolvingManaged.remove(summary.id);
+    }
   }
 
   Future<void> _verifyMembershipAfterIngest(
@@ -3282,12 +3332,49 @@ class ChatListViewModel extends ChangeNotifier {
     await prefs.setBool(_communityCollapsedKey(communityId), collapsed);
   }
 
-  String _previewText(String text, {int? chatId, int? senderId}) {
+  String _previewText(
+    String text, {
+    int? chatId,
+    int? senderId,
+    ChatKind? kind,
+  }) {
     final hidden =
         chatId != null && HiddenSenderStore.shared.hides(senderId, chatId);
-    return hidden || KeywordBlocker.shared.matches(text)
+    final isManaged = chatId != null && (_managedChatCache[chatId] ?? false);
+    // The exemption policy gates ONLY keyword/pack text filtering; hidden
+    // senders stay hidden in every chat.
+    final textFiltered =
+        MessageFilterSettings.shared.textFilterApplies(
+          kind: kind,
+          isManaged: isManaged,
+        ) &&
+        KeywordBlocker.shared.matches(text);
+    return hidden || textFiltered
         ? AppStringKeys.chatListBlockedPlaceholder
         : text;
+  }
+
+  /// Re-derives one chat's preview from its stored unfiltered text.
+  void _refreshPreview(int id) {
+    final summary = _map[id];
+    final raw = _rawPreviewTexts[id];
+    if (summary == null || raw == null) return;
+    final next = _previewText(
+      raw,
+      chatId: id,
+      senderId: summary.lastChatMessage?.senderId,
+      kind: summary.kind,
+    );
+    if (next == summary.lastMessage) return;
+    summary.lastMessage = next;
+    _scheduleResort(chatId: id);
+  }
+
+  void _onTextFilterPolicyChanged() {
+    if (_disposed) return;
+    for (final id in _rawPreviewTexts.keys.toList()) {
+      _refreshPreview(id);
+    }
   }
 
   // MARK: - Sorting

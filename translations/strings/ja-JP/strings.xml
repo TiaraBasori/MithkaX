@@ -1729,6 +1729,7 @@
     <string name="filterRuleRiskHigh">高</string>
     <string name="filterRuleRiskLow">低</string>
     <string name="filterRuleRiskMedium">中</string>
+    <string name="filteredMessageHint">メッセージはフィルタ済み。長押しで表示</string>
     <string name="gallerySendLiveAsVideo">動画として送信</string>
     <string name="gallerySendOriginal">オリジナル</string>
     <string name="generalAdvancedAutomaticDownload">自動ダウンロードの詳細設定</string>
@@ -2518,6 +2519,13 @@
     <string name="messageChecklistNewTask">新しいチェックリストタスク</string>
     <string name="messageChecklistProgress">{value2} 件中 {value1} 件完了</string>
     <string name="messageChecklistTaskHint">タスクの説明</string>
+    <string name="messageFilterExemptManaged">管理中のチャットではフィルタしない</string>
+    <string name="messageFilterExemptManagedHint">自分がオーナーまたは管理者のチャットにはフィルタを適用しません。</string>
+    <string name="messageFilterExemptPrivate">プライベートチャットではフィルタしない</string>
+    <string name="messageFilterExemptPrivateHint">プライベートチャット（ボットやシークレットチャットを含む）にはキーワードとルールパックのフィルタを適用しません。</string>
+    <string name="messageFilterSection">メッセージフィルタリング</string>
+    <string name="messageFilterShowFiltered">フィルタ済みメッセージを表示</string>
+    <string name="messageFilterShowFilteredHint">フィルタ済みメッセージは半透明のプレースホルダーバブルで表示され、長押しで内容を確認できます。</string>
     <string name="messageLeaveAComment">コメントを残す</string>
     <string name="messageLinkCopied">リンクをコピーしました</string>
     <string name="messageLinkCopyEmail">メールをコピー</string>

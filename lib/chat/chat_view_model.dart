@@ -26,6 +26,7 @@ import '../settings/privacy_security/blocked_user_service.dart';
 import '../settings/privacy_security/ghost_mode_controller.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/keyword_blocker.dart';
+import '../settings/privacy_security/message_filter_settings.dart';
 import '../tdlib/forum_topic_index.dart';
 import '../tdlib/json_helpers.dart';
 import '../tdlib/td_client.dart';
@@ -1550,6 +1551,8 @@ class ChatViewModel extends ChangeNotifier {
     _subscribeToUpdates();
     KeywordBlocker.shared.removeListener(_applyKeywordFilter);
     KeywordBlocker.shared.addListener(_applyKeywordFilter);
+    MessageFilterSettings.shared.removeListener(_applyKeywordFilter);
+    MessageFilterSettings.shared.addListener(_applyKeywordFilter);
     HiddenSenderStore.shared.removeListener(_applyKeywordFilter);
     HiddenSenderStore.shared.addListener(_applyKeywordFilter);
     if (allowTelegramTosViolations) {
@@ -1856,6 +1859,7 @@ class ChatViewModel extends ChangeNotifier {
     _sub?.cancel();
     _sub = null;
     KeywordBlocker.shared.removeListener(_applyKeywordFilter);
+    MessageFilterSettings.shared.removeListener(_applyKeywordFilter);
     HiddenSenderStore.shared.removeListener(_applyKeywordFilter);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
@@ -1868,6 +1872,7 @@ class ChatViewModel extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     KeywordBlocker.shared.removeListener(_applyKeywordFilter);
+    MessageFilterSettings.shared.removeListener(_applyKeywordFilter);
     HiddenSenderStore.shared.removeListener(_applyKeywordFilter);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
@@ -4464,6 +4469,14 @@ class ChatViewModel extends ChangeNotifier {
     if (senderId != null && _blockedSenderIds.contains(senderId)) return true;
     if (KeywordBlocker.shared.isSenderBlocked(senderId)) return true;
     if (HiddenSenderStore.shared.hides(senderId, chatId)) return true;
+    // Exemptions gate ONLY text filtering; the sender blocks above stay
+    // active in every chat.
+    if (!MessageFilterSettings.shared.textFilterApplies(
+      kind: chatKind,
+      isManaged: canManageGroup,
+    )) {
+      return false;
+    }
     return KeywordBlocker.shared.matches(message.text);
   }
 

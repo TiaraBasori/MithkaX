@@ -1729,6 +1729,7 @@
     <string name="filterRuleRiskHigh">高</string>
     <string name="filterRuleRiskLow">低</string>
     <string name="filterRuleRiskMedium">中</string>
+    <string name="filteredMessageHint">消息被过滤，长按显示</string>
     <string name="gallerySendLiveAsVideo">以视频发送</string>
     <string name="gallerySendOriginal">原图</string>
     <string name="generalAdvancedAutomaticDownload">高级自动下载</string>
@@ -2518,6 +2519,13 @@
     <string name="messageChecklistNewTask">新建清单任务</string>
     <string name="messageChecklistProgress">已完成 {value1}/{value2}</string>
     <string name="messageChecklistTaskHint">任务描述</string>
+    <string name="messageFilterExemptManaged">我管理的聊天不过滤</string>
+    <string name="messageFilterExemptManagedHint">我是群主或管理员的聊天不应用过滤</string>
+    <string name="messageFilterExemptPrivate">私聊中不过滤</string>
+    <string name="messageFilterExemptPrivateHint">私聊（含机器人和秘密聊天）不应用关键词与规则包过滤</string>
+    <string name="messageFilterSection">消息过滤</string>
+    <string name="messageFilterShowFiltered">显示被过滤消息</string>
+    <string name="messageFilterShowFilteredHint">被过滤的消息显示为半透明占位气泡，长按查看内容</string>
     <string name="messageLeaveAComment">发表评论</string>
     <string name="messageLinkCopied">链接已复制</string>
     <string name="messageLinkCopyEmail">复制邮箱</string>

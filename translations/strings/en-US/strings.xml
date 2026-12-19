@@ -1736,6 +1736,7 @@
     <string name="filterRuleRiskHigh">High</string>
     <string name="filterRuleRiskLow">Low</string>
     <string name="filterRuleRiskMedium">Medium</string>
+    <string name="filteredMessageHint">Message filtered, long-press to view</string>
     <string name="gallerySendLiveAsVideo">Send as video</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Advanced automatic download</string>
@@ -2525,6 +2526,13 @@
     <string name="messageChecklistNewTask">New checklist task</string>
     <string name="messageChecklistProgress">{value1} of {value2} complete</string>
     <string name="messageChecklistTaskHint">Task description</string>
+    <string name="messageFilterExemptManaged">Don't filter in chats I manage</string>
+    <string name="messageFilterExemptManagedHint">Chats where I am owner or administrator skip filtering.</string>
+    <string name="messageFilterExemptPrivate">Don't filter in private chats</string>
+    <string name="messageFilterExemptPrivateHint">Private chats (including bots and secret chats) skip keyword and rule-pack filtering.</string>
+    <string name="messageFilterSection">Message Filtering</string>
+    <string name="messageFilterShowFiltered">Show filtered messages</string>
+    <string name="messageFilterShowFilteredHint">Filtered messages appear as a translucent placeholder bubble; long-press to view.</string>
     <string name="messageLeaveAComment">Leave a comment</string>
     <string name="messageLinkCopied">Link copied</string>
     <string name="messageLinkCopyEmail">Copy email</string>
