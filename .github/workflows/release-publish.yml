@@ -1,0 +1,355 @@
+name: MithkaX Release Publish
+
+# Publishes a plain "MithkaX <ver>" GitHub release entirely on the runner:
+# it downloads the artifacts of the successful MithkaX Android Release and
+# MithkaX Desktop Release runs for the target commit, verifies the APKs
+# (package, versionName, versionCode, signing certificate), assembles the
+# eight release assets plus SHA256SUMS, and creates the release. Nothing is
+# downloaded to or uploaded from a local machine.
+#
+# The build workflows must have run successfully on the target commit first;
+# this workflow never builds anything itself. dry_run assembles and verifies
+# everything and prints the plan without creating a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version X.Y.build (e.g. 1.16.46); the tag becomes v<version>
+        required: true
+        type: string
+      target:
+        description: Commit sha (full or short) or branch holding the release commit
+        required: true
+        type: string
+      title:
+        description: Release title (e.g. MithkaX 1.16.46)
+        required: true
+        type: string
+      prerelease:
+        description: Mark the release as a prerelease (match the series channel)
+        required: false
+        type: boolean
+        default: true
+      notes:
+        description: Release body (multiline UTF-8, end-user bullets)
+        required: true
+        type: string
+      dry_run:
+        description: Assemble + verify + print the plan without creating the release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  REPO: ${{ github.repository }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: Publish release from CI artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve target commit
+        id: target
+        env:
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must be X.Y.build (got '$VERSION')" >&2
+            exit 1
+          fi
+          sha="$(git rev-parse --verify --quiet "${TARGET}^{commit}" || true)"
+          if [ -z "$sha" ]; then
+            sha="$(git rev-parse --verify --quiet "origin/${TARGET}^{commit}" || true)"
+          fi
+          if [ -z "$sha" ]; then
+            echo "::error::target '$TARGET' does not resolve to a commit" >&2
+            exit 1
+          fi
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::resolved target is not a full sha: $sha" >&2
+            exit 1
+          fi
+          # The release commit's pubspec must carry the requested version;
+          # the APK versionName check below enforces the same on the artifacts.
+          pubspec_version="$(git show "$sha:pubspec.yaml" | awk '/^version:/ { print $2; exit }')"
+          if [ "${pubspec_version%%+*}" != "$VERSION" ]; then
+            echo "::error::pubspec at $sha is '$pubspec_version', not $VERSION" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Resolved target: $sha (version $VERSION)"
+
+      - name: Find successful build runs for the target commit
+        id: runs
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          find_run() {
+            gh run list --repo "$REPO" --workflow "$1" --limit 100 \
+              --json databaseId,headSha,conclusion \
+              | jq -r --arg sha "$SHA" \
+                  '[.[] | select(.headSha == $sha and .conclusion == "success")]
+                   | sort_by(.databaseId) | last | .databaseId // empty'
+          }
+          android_run="$(find_run 'MithkaX Android Release')"
+          if [ -z "$android_run" ]; then
+            echo "::error::no successful 'MithkaX Android Release' run for $SHA; build it first" >&2
+            exit 1
+          fi
+          desktop_run="$(find_run 'MithkaX Desktop Release')"
+          if [ -z "$desktop_run" ]; then
+            echo "::error::no successful 'MithkaX Desktop Release' run for $SHA; build it first" >&2
+            exit 1
+          fi
+          {
+            echo "android_run=$android_run"
+            echo "desktop_run=$desktop_run"
+          } >> "$GITHUB_OUTPUT"
+          echo "Android run: $android_run"
+          echo "Desktop run: $desktop_run"
+
+      - name: Download build artifacts server-side
+        env:
+          ANDROID_RUN: ${{ steps.runs.outputs.android_run }}
+          DESKTOP_RUN: ${{ steps.runs.outputs.desktop_run }}
+        run: |
+          set -euo pipefail
+          download_run() {
+            local run_id="$1" dest="$2"
+            if gh run download "$run_id" --repo "$REPO" -D "$dest"; then
+              return 0
+            fi
+            # gh run download can refuse artifact zips with path-traversal
+            # guards; fall back to fetching each artifact zip through the API
+            # and unzipping it into the same per-artifact directory layout.
+            echo "gh run download failed for run $run_id; falling back to per-artifact zip fetch"
+            mkdir -p "$dest"
+            gh api --paginate "repos/$REPO/actions/runs/$run_id/artifacts" \
+              --jq '.artifacts[] | [.id, .name] | @tsv' \
+              | while IFS=$'\t' read -r artifact_id artifact_name; do
+                  echo "Fetching artifact $artifact_name ($artifact_id)"
+                  gh api "repos/$REPO/actions/artifacts/$artifact_id/zip" \
+                    > "$RUNNER_TEMP/artifact-$artifact_id.zip"
+                  mkdir -p "$dest/$artifact_name"
+                  unzip -q "$RUNNER_TEMP/artifact-$artifact_id.zip" -d "$dest/$artifact_name"
+                  rm -f "$RUNNER_TEMP/artifact-$artifact_id.zip"
+                done
+          }
+          download_run "$ANDROID_RUN" dl/android
+          download_run "$DESKTOP_RUN" dl/desktop
+          find dl -type f | sort
+
+      - name: Verify APK package, version, and signing certificate
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          test -x "$BT/aapt2"
+          test -x "$BT/apksigner"
+          # The epoch-allocated base versionCode lives in the release commit;
+          # split-per-abi adds +2000 (arm64-v8a) / +1000 (armeabi-v7a) on top.
+          epoch="$(git show "$SHA:android/version-code.txt" | tr -d '[:space:]')"
+          case "$epoch" in
+            ''|*[!0-9]*) echo "::error::invalid version-code base '$epoch'" >&2; exit 1 ;;
+          esac
+          expected_signer='3697b990b9009211c65b23c89c2b2ee7528dd2984107c7f85e3b8f2c2ebbb829'
+          for pair in arm64-v8a:2000 armeabi-v7a:1000; do
+            abi="${pair%%:*}"
+            offset="${pair##*:}"
+            apk="$(find dl/android -type f -name "app-$abi-release.apk" | head -1)"
+            if [ -z "$apk" ] || [ ! -s "$apk" ]; then
+              echo "::error::missing app-$abi-release.apk in the Android artifacts" >&2
+              exit 1
+            fi
+            badging="$("$BT/aapt2" dump badging "$apk")"
+            package_line="$(printf '%s\n' "$badging" | grep '^package:')"
+            if ! printf '%s\n' "$package_line" | grep -q "name='x.empty.mithka'"; then
+              echo "::error::$apk has the wrong package id" >&2
+              exit 1
+            fi
+            if ! printf '%s\n' "$package_line" | grep -q "versionName='$VERSION'"; then
+              echo "::error::$apk versionName is not $VERSION" >&2
+              exit 1
+            fi
+            version_code="$(printf '%s\n' "$package_line" \
+              | sed -n "s/.*versionCode='\([0-9][0-9]*\)'.*/\1/p")"
+            expected_code=$((epoch + offset))
+            if [ -z "$version_code" ] || [ "$version_code" -le 0 ] \
+              || [ "$version_code" -ne "$expected_code" ]; then
+              echo "::error::$apk versionCode '$version_code' != expected $expected_code (epoch $epoch + $offset)" >&2
+              exit 1
+            fi
+            signer_output="$("$BT/apksigner" verify --print-certs "$apk")"
+            # Build Tools 36 reports "Signer #1" while Build Tools 37 reports
+            # per-scheme labels such as "V2 Signer:" for the same certificate.
+            signer_digests="$(printf '%s\n' "$signer_output" \
+              | awk -F': ' '
+                  /^(Signer #[0-9]+|V[0-9.]+ Signer( #[0-9]+)?:) certificate SHA-256 digest:/ {
+                    print tolower($NF)
+                  }
+                ' \
+              | sort -u)"
+            if [ "$signer_digests" != "$expected_signer" ]; then
+              echo "::error::$apk signing certificate mismatch (got: $signer_digests)" >&2
+              exit 1
+            fi
+            echo "Verified $apk: x.empty.mithka $VERSION ($version_code), signer OK"
+          done
+
+      - name: Assemble release assets and SHA256SUMS
+        run: |
+          set -euo pipefail
+          expected=(
+            app-arm64-v8a-release.apk
+            app-armeabi-v7a-release.apk
+            MithkaX-linux-x64.AppImage
+            mithkax-linux-x64.tar.gz
+            MithkaX-linux-arm64.AppImage
+            mithkax-linux-arm64.tar.gz
+            MithkaX-windows-x64.zip
+            MithkaX-windows-arm64.zip
+          )
+          mkdir -p assets
+          for name in "${expected[@]}"; do
+            mapfile -t matches < <(find dl -type f -name "$name")
+            if [ "${#matches[@]}" -ne 1 ]; then
+              echo "::error::expected exactly one downloaded file named $name, found ${#matches[@]}" >&2
+              exit 1
+            fi
+            cp "${matches[0]}" "assets/$name"
+            if [ ! -s "assets/$name" ]; then
+              echo "::error::$name is empty" >&2
+              exit 1
+            fi
+          done
+          test "$(find assets -maxdepth 1 -type f | wc -l)" -eq 8
+          (cd assets && sha256sum -- * > SHA256SUMS)
+          ls -lh assets
+          cat assets/SHA256SUMS
+
+      - name: Write release notes
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$NOTES" > notes.md
+          test -s notes.md
+
+      - name: Print dry-run plan (no release created)
+        if: ${{ inputs.dry_run }}
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          ANDROID_RUN: ${{ steps.runs.outputs.android_run }}
+          DESKTOP_RUN: ${{ steps.runs.outputs.desktop_run }}
+          VERSION: ${{ inputs.version }}
+          TITLE: ${{ inputs.title }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          echo "DRY RUN — no release will be created"
+          echo "Tag:          v$VERSION"
+          echo "Title:        $TITLE"
+          echo "Target sha:   $SHA"
+          echo "Prerelease:   $PRERELEASE"
+          echo "Android run:  $ANDROID_RUN"
+          echo "Desktop run:  $DESKTOP_RUN"
+          echo "Assets:"
+          ls -lh assets
+          echo "SHA256SUMS:"
+          cat assets/SHA256SUMS
+          echo "Notes:"
+          cat notes.md
+
+      - name: Create GitHub release
+        if: ${{ !inputs.dry_run }}
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION: ${{ inputs.version }}
+          TITLE: ${{ inputs.title }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            echo "::error::release v$VERSION already exists; refusing to overwrite" >&2
+            exit 1
+          fi
+          # An existing tag must already point at the release commit; never
+          # publish a release whose tag names a different source.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            git fetch origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
+            if [ "$(git rev-parse "v$VERSION^{commit}")" != "$SHA" ]; then
+              echo "::error::tag v$VERSION exists but does not point at $SHA" >&2
+              exit 1
+            fi
+          fi
+          args=(
+            release create "v$VERSION"
+            --repo "$REPO"
+            --target "$SHA"
+            --title "$TITLE"
+            --notes-file notes.md
+          )
+          if [ "$PRERELEASE" = 'true' ]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}" \
+            assets/app-arm64-v8a-release.apk \
+            assets/app-armeabi-v7a-release.apk \
+            assets/MithkaX-linux-x64.AppImage \
+            assets/mithkax-linux-x64.tar.gz \
+            assets/MithkaX-linux-arm64.AppImage \
+            assets/mithkax-linux-arm64.tar.gz \
+            assets/MithkaX-windows-x64.zip \
+            assets/MithkaX-windows-arm64.zip \
+            assets/SHA256SUMS
+
+      - name: Verify published release
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          gh release view "v$VERSION" --repo "$REPO" \
+            --json assets,isPrerelease,isDraft,url > release.json
+          jq -e --argjson prerelease "$PRERELEASE" \
+            '(.assets | length) == 9 and .isDraft == false and .isPrerelease == $prerelease' \
+            release.json > /dev/null
+          for name in \
+            app-arm64-v8a-release.apk \
+            app-armeabi-v7a-release.apk \
+            MithkaX-linux-x64.AppImage \
+            mithkax-linux-x64.tar.gz \
+            MithkaX-linux-arm64.AppImage \
+            mithkax-linux-arm64.tar.gz \
+            MithkaX-windows-x64.zip \
+            MithkaX-windows-arm64.zip \
+            SHA256SUMS; do
+            if ! jq -e --arg n "$name" '.assets | map(.name) | index($n) != null' \
+              release.json > /dev/null; then
+              echo "::error::release asset $name is missing" >&2
+              exit 1
+            fi
+          done
+          echo "Release verified: 9 assets, draft=false, prerelease=$PRERELEASE"
+          jq -r '.url' release.json
