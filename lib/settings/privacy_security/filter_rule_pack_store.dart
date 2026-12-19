@@ -26,7 +26,7 @@ class FilterRulePackStore extends ChangeNotifier {
   static final FilterRulePackStore shared = FilterRulePackStore();
 
   static const _enabledKey = 'filterRulePacks.enabled';
-  static const cacheDirectoryName = 'filter_rule_packs_v1';
+  static const cacheDirectoryName = 'filter_rule_packs_v2';
 
   /// Pluggable channel source; production shares one instance so the channel
   /// chat id resolves once per process. Tests inject a fake.
@@ -53,9 +53,26 @@ class FilterRulePackStore extends ChangeNotifier {
   /// Seeds the enabled set from preferences and re-derives the pack rules from
   /// the enabled packs' cached files, pushing them into KeywordBlocker. The
   /// default is none enabled, so a fresh install applies no pack rules.
+  ///
+  /// Legacy per-category ids migrate onto the two consolidated packs: any
+  /// `targeted-*` becomes pack1, any `broad-*` becomes pack2, unioned with
+  /// whatever pack1/pack2 choice already exists.
   void initialize(SharedPreferences prefs) {
     _prefs = prefs;
-    _enabled = (prefs.getStringList(_enabledKey) ?? const []).toSet();
+    final stored = (prefs.getStringList(_enabledKey) ?? const []).toSet();
+    final migrated = <String>{
+      for (final id in stored)
+        if (id.startsWith('targeted-'))
+          'pack1'
+        else if (id.startsWith('broad-'))
+          'pack2'
+        else
+          id,
+    };
+    _enabled = migrated;
+    if (!setEquals(migrated, stored)) {
+      unawaited(prefs.setStringList(_enabledKey, migrated.toList()..sort()));
+    }
     notifyListeners();
     unawaited(syncPackRules());
   }

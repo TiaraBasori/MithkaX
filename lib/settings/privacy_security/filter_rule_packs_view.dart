@@ -1,12 +1,13 @@
 //
 //  filter_rule_packs_view.dart
 //
-//  Settings page for the downloadable message-filter rule packs served from
-//  the @mithka_metadata channel. Packs are grouped by edition (targeted first,
-//  marked recommended); each row carries a switch that is OFF by default.
-//  Turning a pack on downloads its rule file (with progress) and enables it;
-//  turning it off disables it. Manual keywords live in KeywordBlockerView and
-//  stay separate from these packs.
+//  Settings page for the built-in ad filter: two downloadable rule packs
+//  served from the @mithka_metadata channel — 规则包1 (targeted, recommended,
+//  low risk) and 规则包2 (broad, medium risk). Both live in one card; each
+//  row carries a switch that is OFF by default. Turning a pack on downloads
+//  its rule file (with progress) and enables it; turning it off disables it.
+//  Manual keywords live in KeywordBlockerView and stay separate from these
+//  packs.
 //
 
 import 'dart:async';
@@ -93,14 +94,34 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
   String _meta(FilterRulePack pack) =>
       AppStrings.t(AppStringKeys.filterRulePackMeta, {
         'value1': pack.count,
-        'value2': pack.risk,
+        'value2': _riskLabel(pack.risk),
         'value3': formatMediaByteSize(pack.sizeBytes ?? 0),
       });
 
+  /// Known pack ids carry localized names; any other id keeps the channel's
+  /// own name so a future catalog entry still reads.
+  String _packName(FilterRulePack pack) => switch (pack.id) {
+    'pack1' => AppStrings.t(AppStringKeys.filterRulePack1Name),
+    'pack2' => AppStrings.t(AppStringKeys.filterRulePack2Name),
+    _ => pack.name,
+  };
+
+  /// The catalog ships a risk CODE; the label is localized here. An unknown
+  /// code falls back to the raw string instead of rendering a bare key.
+  String _riskLabel(String risk) => switch (risk) {
+    'low' => AppStrings.t(AppStringKeys.filterRuleRiskLow),
+    'medium' => AppStrings.t(AppStringKeys.filterRuleRiskMedium),
+    'high' => AppStrings.t(AppStringKeys.filterRuleRiskHigh),
+    _ => risk,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final targeted = _store.packs.where((p) => p.isTargeted).toList();
-    final broad = _store.packs.where((p) => !p.isTargeted).toList();
+    final packs = [..._store.packs]
+      ..sort((a, b) {
+        if (a.recommended != b.recommended) return a.recommended ? -1 : 1;
+        return a.id.compareTo(b.id);
+      });
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.filterRulePacksTitle),
       onBack: () => Navigator.of(context).pop(),
@@ -113,19 +134,14 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
               padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
               child: Center(child: AppActivityIndicator(size: 24)),
             )
-          else if (_store.packs.isEmpty)
+          else if (packs.isEmpty)
             SettingsNote(
               text: _store.hasCatalogError
                   ? AppStringKeys.filterRulePacksLoadFailed
                   : AppStringKeys.filterRulePacksEmpty,
             )
           else ...[
-            if (targeted.isNotEmpty)
-              _editionSection(AppStringKeys.filterRulePacksTargeted, targeted),
-            if (targeted.isNotEmpty && broad.isNotEmpty)
-              const SizedBox(height: AppSpacing.lg),
-            if (broad.isNotEmpty)
-              _editionSection(AppStringKeys.filterRulePacksBroad, broad),
+            SettingsCard.rows(rows: [for (final pack in packs) _packRow(pack)]),
             const SettingsNote(text: AppStringKeys.filterRulePacksDescription),
           ],
         ],
@@ -153,18 +169,15 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
     );
   }
 
-  Widget _editionSection(String titleKey, List<FilterRulePack> packs) {
-    return SettingsSection(
-      titleKey: titleKey,
-      rows: [for (final pack in packs) _packRow(pack)],
-    );
-  }
-
   Widget _packRow(FilterRulePack pack) {
+    final name = _packName(pack);
+    final title = pack.recommended
+        ? '$name · ${AppStrings.t(AppStringKeys.filterRulePackRecommended)}'
+        : name;
     final meta = _meta(pack);
     if (_downloadingId == pack.id) {
       return SettingsRow(
-        title: pack.name,
+        title: title,
         subtitle: meta,
         showChevron: false,
         trailing: SizedBox(
@@ -175,7 +188,7 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
       );
     }
     return SettingsSwitchRow(
-      title: pack.name,
+      title: title,
       subtitle: meta,
       value: _store.isEnabled(pack.id),
       onChanged: (value) => _toggle(pack, value),

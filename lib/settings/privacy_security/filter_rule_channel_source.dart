@@ -37,7 +37,8 @@ class FilterRulePack {
   /// 'targeted' (recommended, low false-positive) or 'broad' (wider net).
   final String edition;
 
-  /// Channel-provided risk label, shown verbatim as catalog content.
+  /// Risk code from the catalog ('low' / 'medium' / 'high'). The UI maps it
+  /// to a localized label; an unknown code falls back to the raw string.
   final String risk;
   final int count;
   final bool recommended;
