@@ -1939,6 +1939,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} 회원 가입</string>
     <string name="groupAdministrationValue1Pending">{value1} 보류 중</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} 구매 옵션</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1}개 시작 가능</string>
     <string name="groupAdministrationViaSharedFolder">공유 폴더를 통해</string>
     <string name="groupAppearanceAutomaticTranslation">자동 번역</string>
     <string name="groupAppearanceBoostLevel">현재 부스트 레벨: {value1}</string>

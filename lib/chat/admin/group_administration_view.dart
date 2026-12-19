@@ -997,7 +997,13 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
         for (final id in ids)
           widget.service
               .getChat(id)
-              .then((chat) => _titles[id] = chat.str('title') ?? 'Chat $id'),
+              .then(
+                (chat) => _titles[id] =
+                    chat.str('title') ??
+                    AppStrings.t(AppStringKeys.groupAdministrationChatValue1, {
+                      'value1': id,
+                    }),
+              ),
       ]);
       if (mounted) {
         setState(() {
@@ -1387,13 +1393,13 @@ class _ChatInviteLinkEditorViewState extends State<ChatInviteLinkEditorView> {
               ),
               onTap: () => Navigator.of(sheetContext).pop(0),
             ),
-            for (final option in const [
-              (86400, '1 day'),
-              (604800, '1 week'),
-              (2592000, '1 month'),
+            for (final option in [
+              (86400, AppStringKeys.autoDeleteAfterOneDay),
+              (604800, AppStringKeys.autoDeleteAfterOneWeek),
+              (2592000, AppStringKeys.autoDeleteAfterOneMonth),
             ])
               _AdminNavRow(
-                title: option.$2,
+                title: option.$2.l10n(sheetContext),
                 onTap: () => Navigator.of(sheetContext).pop(now + option.$1),
               ),
           ],
@@ -1617,7 +1623,10 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
                           return _AdminNavRow(
                             title:
                                 _names[member.int64('user_id')] ??
-                                'User ${member.int64('user_id') ?? ''}',
+                                AppStrings.t(
+                                  AppStringKeys.groupAdministrationUserValue1,
+                                  {'value1': member.int64('user_id') ?? 0},
+                                ),
                             value:
                                 member.boolean('via_chat_folder_invite_link') ==
                                     true
@@ -2525,8 +2534,14 @@ class _ChatBoostsAdministrationViewState
                         title: AppStrings.t(
                           AppStringKeys.groupAdministrationPrepaidGiveaways,
                         ),
-                        value:
-                            '${status?.objects('prepaid_giveaways')?.length ?? 0} ready to launch',
+                        value: AppStrings.t(
+                          AppStringKeys.groupAdministrationValue1ReadyToLaunch,
+                          {
+                            'value1':
+                                status?.objects('prepaid_giveaways')?.length ??
+                                0,
+                          },
+                        ),
                       ),
                   ],
                 ),

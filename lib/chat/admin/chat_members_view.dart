@@ -1368,15 +1368,9 @@ class _MemberRestrictSheetState extends State<_MemberRestrictSheet> {
   String _durationLabel(BuildContext context, int seconds) => switch (seconds) {
     0 => AppStringKeys.chatMembersRestrictForever.l10n(context),
     3600 => AppStringKeys.groupAdminHour.l10n(context),
-    86400 => context.l10n.t(AppStringKeys.groupAdminMinutes, {
-      'value1': 24 * 60,
-    }),
-    604800 => context.l10n.t(AppStringKeys.groupAdminMinutes, {
-      'value1': 7 * 24 * 60,
-    }),
-    2592000 => context.l10n.t(AppStringKeys.groupAdminMinutes, {
-      'value1': 30 * 24 * 60,
-    }),
+    86400 => AppStringKeys.autoDeleteAfterOneDay.l10n(context),
+    604800 => AppStringKeys.autoDeleteAfterOneWeek.l10n(context),
+    2592000 => AppStringKeys.autoDeleteAfterOneMonth.l10n(context),
     _ => context.l10n.t(AppStringKeys.groupAdminSeconds, {'value1': seconds}),
   };
 

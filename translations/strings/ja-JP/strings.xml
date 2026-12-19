@@ -1939,6 +1939,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} さんがメンバーに参加しました</string>
     <string name="groupAdministrationValue1Pending">{value1} 保留中</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} 購入オプション</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1} 件開始可能</string>
     <string name="groupAdministrationViaSharedFolder">共有フォルダー経由</string>
     <string name="groupAppearanceAutomaticTranslation">自動翻訳</string>
     <string name="groupAppearanceBoostLevel">現在のブーストレベル: {value1}</string>
