@@ -1113,6 +1113,12 @@ class ChatMessage {
   /// When true, this message is from a Telegram-blocked user and the
   /// "hide blocked user messages" feature is on.
   bool blockedByUser;
+
+  /// True only when this message matches the keyword/rule-pack TEXT filter
+  /// and the chat is not exempt. Written by the transcript filter pass before
+  /// `messages` is published. Sender-blocked and hidden-sender messages never
+  /// carry it — they stay fully hidden regardless of showFilteredMessages.
+  bool isTextFiltered = false;
   List<MessageReaction> reactions = const [];
 
   /// TDLib `messageReactions.can_get_added_reactions`: whether this account may

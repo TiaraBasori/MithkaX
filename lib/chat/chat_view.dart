@@ -2330,6 +2330,8 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       message: message,
       accountSlot: _sessionKey.accountSlot,
       selected: _selectedMessageIds.contains(message.id),
+      filteredRevealed: _vm.isFilteredRevealed(message.id),
+      onRevealFiltered: (m) => _vm.revealFilteredMessage(m.id),
       groupedMedia: groupedMedia,
       targetMediaMessageId: targetMediaMessageId,
       targetMediaKey: targetMediaKey,
