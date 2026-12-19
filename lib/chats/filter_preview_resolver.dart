@@ -1,0 +1,158 @@
+//
+//  filter_preview_resolver.dart
+//
+//  When a chat's latest message is text-filtered, preview surfaces fall back
+//  to the latest UNFILTERED message instead of the blocked placeholder. This
+//  singleton loads a short history window per (account, chat, lastMessageId)
+//  through the CALLER's account-slot-aware query path, caches the first
+//  non-filtered non-service message, and notifies listeners when a fallback
+//  lands so the chat list / search can repaint. Rule or policy changes drop
+//  the cache; a newer last message supersedes the chat's older windows.
+//
+
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../settings/privacy_security/hidden_sender_store.dart';
+import '../settings/privacy_security/keyword_blocker.dart';
+import '../settings/privacy_security/message_filter_settings.dart';
+import '../tdlib/json_helpers.dart';
+import '../tdlib/td_models.dart';
+
+/// The unfiltered message a filtered preview falls back to.
+class FilterPreviewFallback {
+  const FilterPreviewFallback({
+    required this.text,
+    this.senderId,
+    this.isOutgoing = false,
+  });
+
+  final String text;
+  final int? senderId;
+  final bool isOutgoing;
+}
+
+class FilterPreviewResolver extends ChangeNotifier {
+  FilterPreviewResolver() {
+    KeywordBlocker.shared.addListener(_onFilterInputsChanged);
+    MessageFilterSettings.shared.addListener(_onFilterInputsChanged);
+  }
+
+  static final FilterPreviewResolver shared = FilterPreviewResolver();
+
+  /// (accountSlot, chatId, lastMessageId) → fallback. A null VALUE means the
+  /// scanned window held no unfiltered message and the placeholder stays;
+  /// an absent key means not resolved yet.
+  final Map<(int, int, int), FilterPreviewFallback?> _cache = {};
+  final Set<(int, int, int)> _inFlight = {};
+
+  static const _historyLimit = 30;
+  static const _noSlot = -1;
+
+  @visibleForTesting
+  void resetForTesting() {
+    _cache.clear();
+    _inFlight.clear();
+  }
+
+  /// The cached fallback, or null when unresolved or none was found; use
+  /// [isResolved] to tell those two apart.
+  FilterPreviewFallback? fallbackFor(
+    int chatId,
+    int lastMessageId, {
+    int? accountSlot,
+  }) => _cache[(accountSlot ?? _noSlot, chatId, lastMessageId)];
+
+  bool isResolved(int chatId, int lastMessageId, {int? accountSlot}) =>
+      _cache.containsKey((accountSlot ?? _noSlot, chatId, lastMessageId));
+
+  /// Starts resolving unless the key is cached or already in flight. [query]
+  /// must be the caller's account-slot-aware path — chat and message ids are
+  /// account-scoped, so an account-keyed model must never ride the active
+  /// account's query after a switch.
+  void resolve({
+    required int chatId,
+    required int lastMessageId,
+    required bool isChannel,
+    required Future<Map<String, dynamic>> Function(Map<String, dynamic> request)
+    query,
+    int? accountSlot,
+  }) {
+    if (lastMessageId == 0) return;
+    final key = (accountSlot ?? _noSlot, chatId, lastMessageId);
+    if (_cache.containsKey(key) || !_inFlight.add(key)) return;
+    unawaited(_load(key, isChannel: isChannel, query: query));
+  }
+
+  Future<void> _load(
+    (int, int, int) key, {
+    required bool isChannel,
+    required Future<Map<String, dynamic>> Function(Map<String, dynamic> request)
+    query,
+  }) async {
+    final (slot, chatId, lastMessageId) = key;
+    FilterPreviewFallback? fallback;
+    try {
+      final res = await query({
+        '@type': 'getChatHistory',
+        'chat_id': chatId,
+        'from_message_id': lastMessageId,
+        'offset': 0,
+        'limit': _historyLimit,
+        'only_local': false,
+      });
+      // Newest → older: the first message that is neither a service message
+      // nor text-filtered (nor from a hidden sender) is the preview.
+      for (final raw
+          in res.objects('messages') ?? const <Map<String, dynamic>>[]) {
+        final content = raw.obj('content');
+        if (content == null || TDParse.isServiceContent(content.type)) {
+          continue;
+        }
+        final sender = raw.obj('sender_id');
+        final senderId = sender?.int64('user_id') ?? sender?.int64('chat_id');
+        if (HiddenSenderStore.shared.hides(senderId, chatId)) continue;
+        final text = TDParse.messageText(content, isChannel: isChannel);
+        if (KeywordBlocker.shared.matches(text)) continue;
+        fallback = FilterPreviewFallback(
+          text: text,
+          senderId: senderId,
+          isOutgoing: raw.boolean('is_outgoing') ?? false,
+        );
+        break;
+      }
+    } catch (_) {
+      // Unreachable history: leave the key unresolved so a later preview
+      // pass retries; the placeholder stays meanwhile.
+      _inFlight.remove(key);
+      return;
+    }
+    _inFlight.remove(key);
+    // A newer last message supersedes every older window for this chat.
+    _cache.removeWhere(
+      (k, _) => k.$1 == slot && k.$2 == chatId && k.$3 != lastMessageId,
+    );
+    _cache[key] = fallback;
+    notifyListeners();
+  }
+
+  /// Drops every cached window for one chat (its last message changed).
+  void invalidateChat(int chatId, {int? accountSlot}) {
+    final slot = accountSlot ?? _noSlot;
+    final before = _cache.length;
+    _cache.removeWhere((k, _) => k.$1 == slot && k.$2 == chatId);
+    if (_cache.length != before) notifyListeners();
+  }
+
+  void _onFilterInputsChanged() {
+    if (_cache.isEmpty) return;
+    _cache.clear();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
+    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    super.dispose();
+  }
+}
