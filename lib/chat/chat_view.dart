@@ -850,6 +850,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   /// against THIS box so the hand-off lands exactly.
   final _botTopicOverlayKey = GlobalKey();
 
+  /// The island card and its badge slot, measured by this view's overlay for
+  /// the scroll dock/tail inset and the flying plus. Per-instance so two
+  /// mounted bot-forum All views never share a GlobalKey.
+  final _botTopicCardKey = GlobalKey();
+  final _botTopicCardBadgeSlotKey = GlobalKey();
+
   /// The corner cluster the new-topic circle shares with the jump button:
   /// one size, one baseline and one gap, so the two circles line up exactly.
   static const double _cornerControlSize = botTopicCornerBadgeSize;
@@ -3171,7 +3177,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                   return Opacity(opacity: 1 - exit, child: child);
                 },
                 child: KeyedSubtree(
-                  key: botTopicCardKey,
+                  key: _botTopicCardKey,
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
@@ -3181,6 +3187,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                         onTap: () => unawaited(_openCreateTopicDialog()),
                         // The badge is drawn by the flying overlay below.
                         flyBadge: false,
+                        badgeSlotKey: _botTopicCardBadgeSlotKey,
                       ),
                     ),
                   ),
@@ -3432,7 +3439,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   /// right footprint instead of growing into place over the newest message.
   double get _botTopicIslandInset {
     final box =
-        botTopicCardKey.currentContext?.findRenderObject() as RenderBox?;
+        _botTopicCardKey.currentContext?.findRenderObject() as RenderBox?;
     final height = (box != null && box.attached && box.hasSize)
         ? box.size.height
         : mounted
@@ -3622,7 +3629,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                 _botTopicOverlayKey.currentContext?.findRenderObject()
                     as RenderBox?;
             final slot =
-                botTopicCardBadgeSlotKey.currentContext?.findRenderObject()
+                _botTopicCardBadgeSlotKey.currentContext?.findRenderObject()
                     as RenderBox?;
             Rect? cardRect;
             if (overlay != null &&
