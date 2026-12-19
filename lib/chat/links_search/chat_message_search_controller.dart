@@ -862,15 +862,17 @@ class ChatMessageSearchController extends ChangeNotifier {
   }
 
   /// Search hits arrive without a resolved sender, so a group would otherwise
-  /// attribute every row to the chat itself.
+  /// attribute every row to the chat itself. Every hit names its author —
+  /// including our own outgoing messages, which a result row still attributes
+  /// to a person — so a custom title (sender_tag / author_signature) never
+  /// stands in for the sender's name.
   Future<void> _hydrateSenders(List<ChatMessage> batch, int runId) async {
     var changed = false;
     for (final message in batch) {
       if (_disposed || runId != _runId) return;
       final senderId = message.senderId;
       if (senderId == null || senderId == 0) continue;
-      if (message.isOutgoing && !message.senderIsChat) continue;
-      if (message.senderName != null) continue;
+      if (message.senderName != null && message.senderPhoto != null) continue;
       var sender = _senders[senderId];
       if (sender == null) {
         sender = await _resolveSender(senderId);
