@@ -4385,7 +4385,10 @@
     <string name="storyPublished">Story publiée</string>
     <string name="storyPublishedCount">{count} stories publiées</string>
     <string name="storyStealthViewsHidden">Mode furtif · vues masquées</string>
-    <string name="storyViewCount">{count} vues</string>
+    <plurals name="storyViewCount">
+        <item quantity="one">{count} vue</item>
+        <item quantity="other">{count} vues</item>
+    </plurals>
     <string name="storyNotifyEnable">Activer les notifications de story</string>
     <string name="storyNotifyMute">Désactiver les notifications de story</string>
     <string name="storyStealthActive">Mode furtif actif</string>

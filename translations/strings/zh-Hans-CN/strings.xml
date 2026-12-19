@@ -4367,7 +4367,9 @@
     <string name="storyPublished">快拍已发布</string>
     <string name="storyPublishedCount">已发布 {count} 条快拍</string>
     <string name="storyStealthViewsHidden">隐身模式 · 观看记录已隐藏</string>
-    <string name="storyViewCount">{count} 次观看</string>
+    <plurals name="storyViewCount">
+        <item quantity="other">{count} 次观看</item>
+    </plurals>
     <string name="storyNotifyEnable">开启快拍通知</string>
     <string name="storyNotifyMute">关闭快拍通知</string>
     <string name="storyStealthActive">隐身模式已开启</string>

@@ -4385,7 +4385,10 @@
     <string name="storyPublished">Story veröffentlicht</string>
     <string name="storyPublishedCount">{count} Stories veröffentlicht</string>
     <string name="storyStealthViewsHidden">Stealth-Modus · Aufrufe verborgen</string>
-    <string name="storyViewCount">{count} Aufrufe</string>
+    <plurals name="storyViewCount">
+        <item quantity="one">{count} Aufruf</item>
+        <item quantity="other">{count} Aufrufe</item>
+    </plurals>
     <string name="storyNotifyEnable">Story-Benachrichtigungen aktivieren</string>
     <string name="storyNotifyMute">Story-Benachrichtigungen stummschalten</string>
     <string name="storyStealthActive">Stealth-Modus aktiv</string>

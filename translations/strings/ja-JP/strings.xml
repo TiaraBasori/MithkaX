@@ -4366,8 +4366,10 @@
     <string name="profilePhotoDeleteFromHistory">履歴から削除</string>
     <string name="storyPublished">ストーリーを公開しました</string>
     <string name="storyPublishedCount">{count} 件のストーリーを公開しました</string>
-    <string name="storyStealthViewsHidden">ステルスモード · 閲覧者は非表示</string>
-    <string name="storyViewCount">{count} 回閲覧</string>
+    <string name="storyStealthViewsHidden">ステルスモード · 閲覧数は非表示</string>
+    <plurals name="storyViewCount">
+        <item quantity="other">{count} 回閲覧</item>
+    </plurals>
     <string name="storyNotifyEnable">ストーリー通知をオンにする</string>
     <string name="storyNotifyMute">ストーリー通知をオフにする</string>
     <string name="storyStealthActive">ステルスモードが有効です</string>

@@ -5882,6 +5882,8 @@ abstract final class AppStringKeys {
   static const storyPublished = 'storyPublished';
   static const storyPublishedCount = 'storyPublishedCount';
   static const storyStealthViewsHidden = 'storyStealthViewsHidden';
+
+  /// Counted (`AppStrings.plural`): `{count}` views.
   static const storyViewCount = 'storyViewCount';
   static const storyNotifyEnable = 'storyNotifyEnable';
   static const storyNotifyMute = 'storyNotifyMute';

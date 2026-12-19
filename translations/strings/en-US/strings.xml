@@ -4385,7 +4385,10 @@
     <string name="storyPublished">Story published</string>
     <string name="storyPublishedCount">{count} stories published</string>
     <string name="storyStealthViewsHidden">Stealth mode · views hidden</string>
-    <string name="storyViewCount">{count} views</string>
+    <plurals name="storyViewCount">
+        <item quantity="one">{count} view</item>
+        <item quantity="other">{count} views</item>
+    </plurals>
     <string name="storyNotifyEnable">Enable story notifications</string>
     <string name="storyNotifyMute">Mute story notifications</string>
     <string name="storyStealthActive">Stealth mode active</string>

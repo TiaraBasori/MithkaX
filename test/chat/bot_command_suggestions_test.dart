@@ -5,7 +5,7 @@
 //  command (avatar and name), a tap sends the command and clears the
 //  half-typed `/query` from the field, and a long press drops the command in
 //  the field without sending. The bot menu behind the leading button does the
-//  same: tap sends, long press fills the field.
+//  same: tap sends, long press inserts the command without eating the draft.
 //
 
 import 'dart:async';
@@ -92,6 +92,7 @@ void main() {
   final updates = StreamController<Map<String, dynamic>>.broadcast();
   final sent = <String>[];
   const groupId = 950;
+  const soloCommandGroupId = 960;
 
   setUpAll(() {
     TdClient.shared.configureProxy(
@@ -102,6 +103,22 @@ void main() {
             case 'getMe':
               return {'@type': 'user', 'id': 1, 'first_name': 'Me'};
             case 'getChat':
+              if (request['chat_id'] == soloCommandGroupId) {
+                return {
+                  '@type': 'chat',
+                  'id': soloCommandGroupId,
+                  'type': {
+                    '@type': 'chatTypeSupergroup',
+                    'supergroup_id': 9600,
+                  },
+                  'title': 'One Command Bot Group',
+                  'last_message': _message(
+                    3,
+                    chatId: soloCommandGroupId,
+                    sender: 7001,
+                  ),
+                };
+              }
               if (request['chat_id'] == groupId) {
                 return {
                   '@type': 'chat',
@@ -130,6 +147,16 @@ void main() {
               }
               return _botUser(_botId, 'Helper Bot', 'helper_bot');
             case 'getSupergroup':
+              if (request['supergroup_id'] == 9600) {
+                return {
+                  '@type': 'supergroup',
+                  'id': 9600,
+                  'title': 'One Command Bot Group',
+                  'member_count': 5,
+                  'status': {'@type': 'chatMemberStatusMember'},
+                  'permissions': {'can_send_messages': true},
+                };
+              }
               return {
                 '@type': 'supergroup',
                 'id': 9500,
@@ -139,6 +166,31 @@ void main() {
                 'permissions': {'can_send_messages': true},
               };
             case 'getSupergroupFullInfo':
+              if (request['supergroup_id'] == 9600) {
+                return {
+                  '@type': 'supergroupFullInfo',
+                  'can_send_messages': true,
+                  'bot_commands': [
+                    {
+                      '@type': 'botCommands',
+                      'bot_user_id': 7001,
+                      'commands': [
+                        {
+                          '@type': 'botCommand',
+                          'command': 'start',
+                          'description': 'Start the bot',
+                        },
+                      ],
+                    },
+                    // Beta Bot is a member but advertises no commands.
+                    {
+                      '@type': 'botCommands',
+                      'bot_user_id': 7002,
+                      'commands': <Map<String, dynamic>>[],
+                    },
+                  ],
+                };
+              }
               return {
                 '@type': 'supergroupFullInfo',
                 'can_send_messages': true,
@@ -197,7 +249,7 @@ void main() {
               };
             case 'getChatHistory':
               final chat = request['chat_id'] ?? _chatId;
-              final sender = chat == groupId ? 7001 : _botId;
+              final sender = chat == _chatId ? _botId : 7001;
               return {
                 '@type': 'messages',
                 'messages': [
@@ -281,7 +333,11 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: ChatView(
             chatId: chatId,
-            title: chatId == groupId ? 'Two Bots Group' : 'Helper Bot',
+            title: chatId == groupId
+                ? 'Two Bots Group'
+                : chatId == soloCommandGroupId
+                ? 'One Command Bot Group'
+                : 'Helper Bot',
           ),
         ),
       ),
@@ -388,6 +444,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(sent, isEmpty);
     expect(fieldText(tester), '/status ');
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(
+      field.controller!.selection,
+      const TextSelection.collapsed(offset: 8),
+      reason: 'the cursor lands right after the inserted command',
+    );
 
     // Clear the field, open the menu again and tap a command: it is sent and
     // the field is left empty.
@@ -418,6 +480,46 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(sent, ['/start']);
     expect(fieldText(tester), 'unfinished notes');
+    await teardownChat(tester);
+  });
+
+  testWidgets('a command long-press in the bot menu keeps an unrelated draft', (
+    tester,
+  ) async {
+    await pumpChat(tester, chatId: _chatId);
+    await typeQuery(tester, 'unfinished notes');
+    final menuButton = find.byIcon(HeroAppIcons.bot.data).first;
+    await tester.tap(menuButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.longPress(find.text('/start'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(sent, isEmpty, reason: 'long press only fills the field');
+    expect(fieldText(tester), '/start unfinished notes');
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(
+      field.controller!.selection,
+      const TextSelection.collapsed(offset: 7),
+      reason: 'the cursor lands right after the inserted command',
+    );
+    await teardownChat(tester);
+  });
+
+  testWidgets('a menu long-press replaces only the half-typed query', (
+    tester,
+  ) async {
+    await pumpChat(tester, chatId: _chatId);
+    await typeQuery(tester, '/sta');
+    final menuButton = find.byIcon(HeroAppIcons.bot.data).first;
+    await tester.tap(menuButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.longPress(find.text('/start'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(sent, isEmpty);
+    expect(fieldText(tester), '/start ');
     await teardownChat(tester);
   });
 
@@ -483,6 +585,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(sent, ['/status@alpha_bot']);
     expect(fieldText(tester), '/status@beta_bot ');
+    await teardownChat(tester);
+  });
+
+  testWidgets('a group with one command bot still addresses its commands', (
+    tester,
+  ) async {
+    await pumpChat(
+      tester,
+      chatId: soloCommandGroupId,
+      platform: TargetPlatform.macOS,
+      logicalSize: const Size(1280, 900),
+    );
+    final menuButton = find.byKey(
+      const ValueKey('desktopComposerBotMenuAction'),
+    );
+    expect(menuButton, findsOneWidget);
+    await tester.tap(menuButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // Beta Bot is in the group but advertises no commands; the lone command
+    // bot's row must still carry its username so a privacy-mode bot receives
+    // the command.
+    expect(find.text('/start@alpha_bot'), findsOneWidget);
+    await tester.tap(find.text('/start@alpha_bot'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(sent, ['/start@alpha_bot']);
     await teardownChat(tester);
   });
 }

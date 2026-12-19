@@ -4385,7 +4385,10 @@
     <string name="storyPublished">Story publicada</string>
     <string name="storyPublishedCount">{count} stories publicadas</string>
     <string name="storyStealthViewsHidden">Modo sigiloso · visitas ocultas</string>
-    <string name="storyViewCount">{count} visualizaciones</string>
+    <plurals name="storyViewCount">
+        <item quantity="one">{count} visualización</item>
+        <item quantity="other">{count} visualizaciones</item>
+    </plurals>
     <string name="storyNotifyEnable">Activar notificaciones de stories</string>
     <string name="storyNotifyMute">Silenciar notificaciones de stories</string>
     <string name="storyStealthActive">Modo sigiloso activo</string>

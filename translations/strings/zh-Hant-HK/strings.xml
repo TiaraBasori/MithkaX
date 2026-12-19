@@ -4438,7 +4438,9 @@
     <string name="storyStealthActivate">開啟隱身模式</string>
     <string name="storyStealthActive">隱身模式已開啟</string>
     <string name="storyStealthViewsHidden">隱身模式 · 觀看記錄已隱藏</string>
-    <string name="storyViewCount">{count} 次觀看</string>
+    <plurals name="storyViewCount">
+        <item quantity="other">{count} 次觀看</item>
+    </plurals>
     <string name="videoExpandPlayer">展開播放器</string>
     <string name="videoNoteHint">按住錄製，向上掃鎖定，向左掃取消</string>
     <string name="videoNotePauseRecording">暫停錄製</string>
