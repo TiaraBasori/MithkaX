@@ -1,10 +1,11 @@
 //
 //  filter_rule_packs_view_test.dart
 //
-//  The built-in ad-filter page: two localized pack rows in one card, and
-//  download concurrency — toggling one pack while another downloads must
-//  work, refresh must stay usable mid-download, and a cached enable must
-//  keep its switch row mounted (no progress-row swap, no spinner flash).
+//  The built-in ad-filter page: per-category pack rows in two edition groups
+//  (规则包1 targeted first, 规则包2 broad), and download concurrency —
+//  toggling one pack while another downloads must work, refresh must stay
+//  usable mid-download, and a cached enable must keep its switch row mounted
+//  (no progress-row swap, no spinner flash).
 //
 
 import 'dart:async';
@@ -58,34 +59,49 @@ void main() {
       '${temporary.path}/${FilterRulePackStore.cacheDirectoryName}',
     );
     if (cacheDir.existsSync()) cacheDir.deleteSync(recursive: true);
-    const pack1Body = '# pack1\nre:vpn\nre:airport\n';
-    const pack2Body = '# pack2\nre:casino\nre:vpn\n';
+    const vpnBody = '# targeted-vpn\nre:vpn\nre:airport\n';
+    const gamblingBody = '# targeted-gambling\nre:casino\nre:vpn\n';
+    const adsBody = '# broad-ads\nre:shop\nre:deal\n';
     source = _FakeSource(
       const [
         FilterRulePack(
-          id: 'pack1',
-          name: '规则包1',
+          id: 'targeted-vpn',
+          name: '机场类',
           edition: 'targeted',
-          risk: 'low',
+          risk: '低',
+          riskCode: 'low',
           count: 228,
           recommended: true,
           channelMessageId: 64,
-          sizeBytes: pack1Body.length,
+          sizeBytes: vpnBody.length,
           chatId: -100,
         ),
         FilterRulePack(
-          id: 'pack2',
-          name: '规则包2',
+          id: 'targeted-gambling',
+          name: '黑产赌博类',
+          edition: 'targeted',
+          risk: '低',
+          riskCode: 'low',
+          count: 156,
+          recommended: true,
+          channelMessageId: 68,
+          sizeBytes: gamblingBody.length,
+          chatId: -100,
+        ),
+        FilterRulePack(
+          id: 'broad-ads',
+          name: '广告推广类',
           edition: 'broad',
-          risk: 'medium',
+          risk: '中',
+          riskCode: 'medium',
           count: 813,
           recommended: false,
-          channelMessageId: 68,
-          sizeBytes: pack2Body.length,
+          channelMessageId: 72,
+          sizeBytes: adsBody.length,
           chatId: -100,
         ),
       ],
-      {64: pack1Body, 68: pack2Body},
+      {64: vpnBody, 68: gamblingBody, 72: adsBody},
     );
     store = FilterRulePackStore()..debugChannelSource = source;
     store.initialize(prefs);
@@ -134,23 +150,31 @@ void main() {
 
   Finder packRow(String id) => find.byKey(ValueKey('filter-pack-$id'));
 
-  testWidgets('two localized rows, recommended first, one card', (
+  testWidgets('two edition groups with per-category rows, targeted first', (
     tester,
   ) async {
     await pumpView(tester);
-    expect(find.text('Rule Pack 1 · Recommended'), findsOneWidget);
+    // Group headers are localized; pack names stay the channel's verbatim.
+    expect(find.text('Rule Pack 1'), findsOneWidget);
     expect(find.text('Rule Pack 2'), findsOneWidget);
-    expect(find.textContaining('risk Low'), findsOneWidget);
+    expect(find.text('机场类 · Recommended'), findsOneWidget);
+    expect(find.text('黑产赌博类 · Recommended'), findsOneWidget);
+    expect(find.text('广告推广类'), findsOneWidget);
+    expect(find.textContaining('risk Low'), findsNWidgets(2));
     expect(find.textContaining('risk Medium'), findsOneWidget);
-    expect(find.byType(SettingsSwitchRow), findsNWidgets(2));
+    expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
     expect(
-      tester.getTopLeft(find.text('Rule Pack 1 · Recommended')).dy,
+      tester.getTopLeft(find.text('Rule Pack 1')).dy,
       lessThan(tester.getTopLeft(find.text('Rule Pack 2')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('机场类 · Recommended')).dy,
+      lessThan(tester.getTopLeft(find.text('广告推广类')).dy),
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('toggling pack2 while pack1 downloads is not blocked', (
+  testWidgets('toggling one pack while another downloads is not blocked', (
     tester,
   ) async {
     final gate1 = Completer<void>();
@@ -159,31 +183,31 @@ void main() {
     source.gates[68] = gate2;
     await pumpView(tester);
 
-    await tester.tap(packRow('pack1'));
+    await tester.tap(packRow('targeted-vpn'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
-    expect(source.downloads, [64], reason: 'pack1 download is in flight');
+    expect(source.downloads, [64], reason: 'the vpn download is in flight');
 
-    // pack1 is still gated; pack2's switch must respond anyway.
-    await tester.tap(packRow('pack2'));
+    // targeted-vpn is still gated; targeted-gambling's switch must respond.
+    await tester.tap(packRow('targeted-gambling'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
     expect(
       source.downloads,
       containsAll([64, 68]),
-      reason: 'pack2 downloads concurrently with pack1',
+      reason: 'the gambling pack downloads concurrently with the vpn pack',
     );
 
     gate1.complete();
     gate2.complete();
     await settleIo(tester);
-    expect(store.isEnabled('pack1'), isTrue);
-    expect(store.isEnabled('pack2'), isTrue);
+    expect(store.isEnabled('targeted-vpn'), isTrue);
+    expect(store.isEnabled('targeted-gambling'), isTrue);
     expect(
       tester
           .widget<AppSwitch>(
             find.descendant(
-              of: packRow('pack1'),
+              of: packRow('targeted-vpn'),
               matching: find.byType(AppSwitch),
             ),
           )
@@ -194,7 +218,7 @@ void main() {
       tester
           .widget<AppSwitch>(
             find.descendant(
-              of: packRow('pack2'),
+              of: packRow('targeted-gambling'),
               matching: find.byType(AppSwitch),
             ),
           )
@@ -210,7 +234,7 @@ void main() {
     await pumpView(tester);
     expect(source.fetchCalls, 1);
 
-    await tester.tap(packRow('pack1'));
+    await tester.tap(packRow('targeted-vpn'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
     expect(source.downloads, [64]);
@@ -218,11 +242,15 @@ void main() {
     await tester.tap(find.text('Refresh'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
-    expect(source.fetchCalls, 2, reason: 'refresh is not blocked by pack1');
+    expect(
+      source.fetchCalls,
+      2,
+      reason: 'refresh is not blocked by the vpn pack',
+    );
 
     gate.complete();
     await settleIo(tester);
-    expect(store.isEnabled('pack1'), isTrue);
+    expect(store.isEnabled('targeted-vpn'), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -232,13 +260,13 @@ void main() {
     // Seed the cache, then switch the pack off again: enabling it now is a
     // pure cache hit. Real file I/O needs the real event loop.
     await tester.runAsync(() async {
-      await store.setPackEnabled('pack1', true);
-      await store.setPackEnabled('pack1', false);
+      await store.setPackEnabled('targeted-vpn', true);
+      await store.setPackEnabled('targeted-vpn', false);
     });
     await pumpView(tester);
 
-    final rowElement = tester.element(packRow('pack1'));
-    await tester.tap(packRow('pack1'));
+    final rowElement = tester.element(packRow('targeted-vpn'));
+    await tester.tap(packRow('targeted-vpn'));
     // Pump past the 200ms progress debounce in small steps: a cached enable
     // must never show a spinner nor swap the row type.
     for (var i = 0; i < 30; i++) {
@@ -251,16 +279,16 @@ void main() {
         findsNothing,
         reason: 'a cached enable must not flash a spinner (step $i)',
       );
-      expect(find.byType(SettingsSwitchRow), findsNWidgets(2));
+      expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
     }
-    expect(store.isEnabled('pack1'), isTrue);
+    expect(store.isEnabled('targeted-vpn'), isTrue);
     expect(
-      identical(tester.element(packRow('pack1')), rowElement),
+      identical(tester.element(packRow('targeted-vpn')), rowElement),
       isTrue,
       reason: 'the switch row element must stay mounted (smooth animation)',
     );
     expect(
-      find.widgetWithText(SettingsRow, 'Rule Pack 1 · Recommended'),
+      find.widgetWithText(SettingsRow, '机场类 · Recommended'),
       findsNothing,
       reason: 'the pack row must never swap to a progress SettingsRow',
     );
@@ -274,7 +302,7 @@ void main() {
     source.gates[64] = gate;
     await pumpView(tester);
 
-    await tester.tap(packRow('pack1'));
+    await tester.tap(packRow('targeted-vpn'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
     expect(source.downloads, [64]);
@@ -284,11 +312,11 @@ void main() {
     // the switch row still mounted.
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(SettingsSwitchRow), findsNWidgets(2));
+    expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
 
     gate.complete();
     await settleIo(tester);
-    expect(store.isEnabled('pack1'), isTrue);
+    expect(store.isEnabled('targeted-vpn'), isTrue);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -296,31 +324,31 @@ void main() {
   testWidgets('disabling is instant while another pack downloads', (
     tester,
   ) async {
-    await tester.runAsync(() => store.setPackEnabled('pack1', true));
+    await tester.runAsync(() => store.setPackEnabled('targeted-vpn', true));
     final gate = Completer<void>();
     source.gates[68] = gate;
     await pumpView(tester);
 
-    await tester.tap(packRow('pack2'));
+    await tester.tap(packRow('targeted-gambling'));
     await tester.pump();
     await settleIo(tester, rounds: 6);
     expect(
       source.downloads,
       contains(68),
-      reason: 'pack2 download is in flight (64 was the cache seed)',
+      reason: 'the gambling download is in flight (64 was the cache seed)',
     );
 
-    await tester.tap(packRow('pack1'));
+    await tester.tap(packRow('targeted-vpn'));
     await tester.pump();
     expect(
-      store.isEnabled('pack1'),
+      store.isEnabled('targeted-vpn'),
       isFalse,
       reason: 'disabling never waits for an in-flight download',
     );
 
     gate.complete();
     await settleIo(tester);
-    expect(store.isEnabled('pack2'), isTrue);
+    expect(store.isEnabled('targeted-gambling'), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

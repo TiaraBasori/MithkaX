@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -33,30 +32,32 @@ void main() {
     temporary = await Directory.systemTemp.createTemp('filter_rule_store');
     messenger.setMockMethodCallHandler(paths, (call) async => temporary.path);
 
-    const pack1Body = '# pack1\nre:vpn\nre:airport\n';
-    const pack2Body = '# pack2\nre:casino\nre:vpn\n';
-    rules = {64: pack1Body, 68: pack2Body};
+    const vpnBody = '# targeted-vpn\nre:vpn\nre:airport\n';
+    const gamblingBody = '# targeted-gambling\nre:casino\nre:vpn\n';
+    rules = {64: vpnBody, 68: gamblingBody};
     packs = const [
       FilterRulePack(
-        id: 'pack1',
-        name: '规则包1',
+        id: 'targeted-vpn',
+        name: '机场类',
         edition: 'targeted',
-        risk: 'low',
+        risk: '低',
+        riskCode: 'low',
         count: 2,
         recommended: true,
         channelMessageId: 64,
-        sizeBytes: pack1Body.length,
+        sizeBytes: vpnBody.length,
         chatId: -100,
       ),
       FilterRulePack(
-        id: 'pack2',
-        name: '规则包2',
-        edition: 'broad',
-        risk: 'medium',
+        id: 'targeted-gambling',
+        name: '黑产赌博类',
+        edition: 'targeted',
+        risk: '低',
+        riskCode: 'low',
         count: 2,
-        recommended: false,
+        recommended: true,
         channelMessageId: 68,
-        sizeBytes: pack2Body.length,
+        sizeBytes: gamblingBody.length,
         chatId: -100,
       ),
     ];
@@ -76,7 +77,7 @@ void main() {
     store.initialize(prefs);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(store.enabledCount, 0);
-    expect(store.isEnabled('pack1'), isFalse);
+    expect(store.isEnabled('targeted-vpn'), isFalse);
     expect(KeywordBlocker.shared.packRules, isEmpty);
     expect(KeywordBlocker.shared.hasTextRules, isFalse);
   });
@@ -85,15 +86,15 @@ void main() {
     await store.loadCatalog();
     expect(store.packs.length, 2);
 
-    expect(await store.setPackEnabled('pack1', true), isTrue);
-    expect(store.isEnabled('pack1'), isTrue);
+    expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
+    expect(store.isEnabled('targeted-vpn'), isTrue);
     expect(source.downloads, [64]);
     expect(
       KeywordBlocker.shared.packRules,
       containsAll(['re:vpn', 're:airport']),
     );
 
-    expect(await store.setPackEnabled('pack2', true), isTrue);
+    expect(await store.setPackEnabled('targeted-gambling', true), isTrue);
     final union = KeywordBlocker.shared.packRules;
     expect(union, containsAll(['re:vpn', 're:airport', 're:casino']));
     expect(
@@ -102,17 +103,50 @@ void main() {
       reason: 'the shared rule must be deduped across packs',
     );
 
-    expect(await store.setPackEnabled('pack1', false), isTrue);
-    expect(store.isEnabled('pack1'), isFalse);
+    expect(await store.setPackEnabled('targeted-vpn', false), isTrue);
+    expect(store.isEnabled('targeted-vpn'), isFalse);
     final remaining = KeywordBlocker.shared.packRules;
     expect(remaining, contains('re:casino'));
     expect(remaining, isNot(contains('re:airport')));
   });
 
+  test('the enabled choice persists as the per-category ids', () async {
+    await store.loadCatalog();
+    await store.setPackEnabled('targeted-vpn', true);
+    await store.setPackEnabled('targeted-gambling', true);
+    expect(
+      prefs.getStringList('filterRulePacks.enabled'),
+      ['targeted-gambling', 'targeted-vpn'],
+      reason: 'the exact per-category ids are persisted, sorted',
+    );
+
+    await store.setPackEnabled('targeted-vpn', false);
+    expect(prefs.getStringList('filterRulePacks.enabled'), [
+      'targeted-gambling',
+    ]);
+  });
+
+  test('initialize reads stored ids as-is, without any migration', () async {
+    await prefs.setStringList('filterRulePacks.enabled', [
+      'targeted-vpn',
+      'broad-ads',
+    ]);
+    final restarted = FilterRulePackStore()..debugChannelSource = source;
+    restarted.initialize(prefs);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(restarted.enabledPackIds, {'targeted-vpn', 'broad-ads'});
+    expect(
+      prefs.getStringList('filterRulePacks.enabled'),
+      ['targeted-vpn', 'broad-ads'],
+      reason: 'initialize must not rewrite the stored choice',
+    );
+  });
+
   test('manual keywords stay separate from pack rules', () async {
     KeywordBlocker.shared.add('manualword');
     await store.loadCatalog();
-    await store.setPackEnabled('pack1', true);
+    await store.setPackEnabled('targeted-vpn', true);
 
     expect(KeywordBlocker.shared.keywords, ['manualword']);
     expect(
@@ -129,7 +163,7 @@ void main() {
 
   test('initialize re-derives pack rules from cached files', () async {
     await store.loadCatalog();
-    await store.setPackEnabled('pack1', true);
+    await store.setPackEnabled('targeted-vpn', true);
     final downloadsBefore = source.downloads.length;
 
     // A fresh process: clear the sink, then initialize from prefs + cache.
@@ -138,7 +172,7 @@ void main() {
     restarted.initialize(prefs);
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(restarted.isEnabled('pack1'), isTrue);
+    expect(restarted.isEnabled('targeted-vpn'), isTrue);
     expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
     expect(
       source.downloads.length,
@@ -155,6 +189,12 @@ void main() {
     await offline.loadCatalog(forceRefresh: true);
     expect(offline.packs.length, 2);
     expect(offline.hasCatalogError, isFalse);
+    expect(
+      offline.packs.first.riskCode,
+      'low',
+      reason: 'the cached catalog round-trip must keep the risk code',
+    );
+    expect(offline.packs.first.risk, '低');
   });
 
   test('parseRules skips comments and blank lines', () {
@@ -164,134 +204,6 @@ void main() {
     ]);
   });
 
-  test('legacy enabled ids migrate to the two consolidated packs', () async {
-    await prefs.setStringList('filterRulePacks.enabled', [
-      'targeted-vpn',
-      'targeted-gambling',
-      'broad-ads',
-      'pack2',
-    ]);
-    final migrated = FilterRulePackStore()..debugChannelSource = source;
-    migrated.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-
-    expect(migrated.enabledPackIds, {'pack1', 'pack2'});
-    expect(
-      prefs.getStringList('filterRulePacks.enabled'),
-      ['pack1', 'pack2'],
-      reason: 'the migrated choice must be persisted once',
-    );
-  });
-
-  test('migration unions with an existing pack choice and dedupes', () async {
-    await prefs.setStringList('filterRulePacks.enabled', [
-      'targeted-vpn',
-      'pack1',
-    ]);
-    final migrated = FilterRulePackStore()..debugChannelSource = source;
-    migrated.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-
-    expect(migrated.enabledPackIds, {'pack1'});
-    expect(prefs.getStringList('filterRulePacks.enabled'), ['pack1']);
-  });
-
-  test('a fresh install enables nothing and writes no migration', () async {
-    final fresh = FilterRulePackStore()..debugChannelSource = source;
-    fresh.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(fresh.enabledPackIds, isEmpty);
-    expect(prefs.getStringList('filterRulePacks.enabled'), isNull);
-  });
-
-  test('migrated enabled packs restore their rules without a toggle', () async {
-    await prefs.setStringList('filterRulePacks.enabled', ['targeted-vpn']);
-    final migrated = FilterRulePackStore()..debugChannelSource = source;
-    migrated.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(migrated.enabledPackIds, {'pack1'});
-    expect(
-      KeywordBlocker.shared.packRules,
-      isEmpty,
-      reason: 'the fresh v2 cache holds no pack1 rule file yet',
-    );
-
-    await migrated.loadCatalog();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-
-    expect(migrated.isEnabled('pack1'), isTrue);
-    expect(source.downloads, [64]);
-    expect(
-      KeywordBlocker.shared.packRules,
-      containsAll(['re:vpn', 're:airport']),
-      reason: 'the silent auto-download restored the migrated pack rules',
-    );
-    expect(KeywordBlocker.shared.matches('cheap VPN offer'), isTrue);
-
-    // A second catalog adoption must not re-download a verified file.
-    await migrated.loadCatalog(forceRefresh: true);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(source.downloads, [64]);
-  });
-
-  test(
-    'a failed restore keeps the pack enabled and retries on the next load',
-    () async {
-      await prefs.setStringList('filterRulePacks.enabled', ['targeted-vpn']);
-      source.failOnce.add(64);
-      final migrated = FilterRulePackStore()..debugChannelSource = source;
-      migrated.initialize(prefs);
-      await migrated.loadCatalog();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-
-      expect(source.downloads, [64], reason: 'the restore attempt happened');
-      expect(migrated.isEnabled('pack1'), isTrue);
-      expect(KeywordBlocker.shared.packRules, isEmpty);
-
-      await migrated.loadCatalog(forceRefresh: true);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(source.downloads, [64, 64]);
-      expect(
-        KeywordBlocker.shared.packRules,
-        containsAll(['re:vpn', 're:airport']),
-      );
-    },
-  );
-
-  test('cache dir is v2; a stale v1 catalog is never adopted', () async {
-    expect(FilterRulePackStore.cacheDirectoryName, 'filter_rule_packs_v2');
-    // A leftover 15-pack-era catalog from the old cache directory.
-    final staleDir = Directory('${temporary.path}/filter_rule_packs_v1');
-    await staleDir.create(recursive: true);
-    await File('${staleDir.path}/catalog.json').writeAsString(
-      jsonEncode({
-        'chat_id': -100,
-        'packs': [for (final pack in packs) pack.toCatalogJson()],
-      }),
-    );
-    source.online = false;
-    await store.loadCatalog();
-    expect(
-      store.packs,
-      isEmpty,
-      reason: 'the v1 cache must not be adopted by the v2 store',
-    );
-    expect(store.hasCatalogError, isTrue);
-
-    // Online: the fresh catalog lands in the v2 directory and is re-read
-    // offline by a restarted store.
-    source.online = true;
-    await store.loadCatalog(forceRefresh: true);
-    expect(store.packs.length, 2);
-    final v2Cache = File('${temporary.path}/filter_rule_packs_v2/catalog.json');
-    expect(await v2Cache.exists(), isTrue);
-    source.online = false;
-    final restarted = FilterRulePackStore()..debugChannelSource = source;
-    await restarted.loadCatalog();
-    expect(restarted.packs.length, 2);
-    expect(restarted.hasCatalogError, isFalse);
-  });
-
   test('concurrent enables of both packs both succeed', () async {
     await store.loadCatalog();
     final gate1 = Completer<void>();
@@ -299,8 +211,8 @@ void main() {
     source.gates[64] = gate1;
     source.gates[68] = gate2;
 
-    final enable1 = store.setPackEnabled('pack1', true);
-    final enable2 = store.setPackEnabled('pack2', true);
+    final enable1 = store.setPackEnabled('targeted-vpn', true);
+    final enable2 = store.setPackEnabled('targeted-gambling', true);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(
       source.downloads,
@@ -312,37 +224,52 @@ void main() {
     gate2.complete();
     expect(await enable1, isTrue);
     expect(await enable2, isTrue);
-    expect(store.enabledPackIds, {'pack1', 'pack2'});
+    expect(store.enabledPackIds, {'targeted-vpn', 'targeted-gambling'});
     expect(
       KeywordBlocker.shared.packRules,
       containsAll(['re:vpn', 're:airport', 're:casino']),
     );
   });
 
-  test('the two-pack catalog parses risk codes and recommendations', () {
+  test('the catalog parses risk codes alongside the verbatim risk label', () {
     const body =
         '#filtersv1\n{"packs":['
-        '{"id":"pack1","name":"规则包1","edition":"targeted",'
-        '"risk":"low","count":228,"recommended":true,"file":70,"size":4096},'
-        '{"id":"pack2","name":"规则包2","edition":"broad",'
-        '"risk":"medium","count":813,"recommended":false,"file":71,"size":16384}'
+        '{"id":"targeted-vpn","name":"机场类","edition":"targeted",'
+        '"risk":"低","riskCode":"low","count":228,"recommended":true,'
+        '"file":70,"size":4096},'
+        '{"id":"broad-ads","name":"广告推广类","edition":"broad",'
+        '"risk":"中","riskCode":"medium","count":813,"recommended":false,'
+        '"file":71,"size":16384}'
         ']}';
     final parsed = FilterRuleChannelSource.parseCatalogBody(body);
     expect(parsed, isNotNull);
     expect(parsed!.length, 2);
-    expect(parsed[0].id, 'pack1');
-    expect(parsed[0].risk, 'low');
+    expect(parsed[0].id, 'targeted-vpn');
+    expect(parsed[0].riskCode, 'low');
+    expect(parsed[0].risk, '低');
     expect(parsed[0].edition, 'targeted');
     expect(parsed[0].isTargeted, isTrue);
     expect(parsed[0].recommended, isTrue);
     expect(parsed[0].count, 228);
     expect(parsed[0].channelMessageId, 70);
     expect(parsed[0].sizeBytes, 4096);
-    expect(parsed[1].id, 'pack2');
-    expect(parsed[1].risk, 'medium');
+    expect(parsed[1].id, 'broad-ads');
+    expect(parsed[1].riskCode, 'medium');
+    expect(parsed[1].risk, '中');
     expect(parsed[1].edition, 'broad');
+    expect(parsed[1].isTargeted, isFalse);
     expect(parsed[1].recommended, isFalse);
     expect(parsed[1].count, 813);
+
+    // An older catalog without riskCode still parses; risk stays verbatim.
+    const legacy =
+        '#filtersv1\n{"packs":[{"id":"targeted-vpn","name":"机场类",'
+        '"edition":"targeted","risk":"低","count":228,"recommended":true,'
+        '"file":70,"size":4096}]}';
+    final old = FilterRuleChannelSource.parseCatalogBody(legacy);
+    expect(old, isNotNull);
+    expect(old!.single.riskCode, isNull);
+    expect(old.single.risk, '低');
   });
 }
 
@@ -355,9 +282,6 @@ class _FakeSource implements FilterRuleChannelSource {
   final Map<int, String> rules;
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};
-
-  /// Message ids whose next download attempt fails once (then succeeds).
-  final Set<int> failOnce = {};
   bool online = true;
 
   @override
@@ -373,7 +297,6 @@ class _FakeSource implements FilterRuleChannelSource {
     final body = rules[messageId];
     if (body == null) return null;
     downloads.add(messageId);
-    if (failOnce.remove(messageId)) return null;
     final gate = gates[messageId];
     if (gate != null) await gate.future;
     final file = File(destPath);
