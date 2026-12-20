@@ -200,6 +200,33 @@ void main() {
     },
   );
 
+  testWidgets('the saved keyboard height follows an account switch', (
+    tester,
+  ) async {
+    // The account in slot 0 measures a keyboard.
+    await pumpChat(tester, platform: TargetPlatform.android);
+    await showKeyboard(tester, 330);
+    expect(
+      ComposerPanelKeyboardMetrics.instance.heightFor(Orientation.portrait),
+      330,
+    );
+
+    // Switch the foreground account to another slot. The height record is
+    // process-global — its preference key carries no account slot — so it
+    // must survive the switch without a restart or a re-measure.
+    TdClient.shared.debugSetActiveAccountForTesting(1, 1);
+    addTearDown(() => TdClient.shared.debugSetActiveAccountForTesting(0, 1));
+
+    // Open a chat under the new account and a panel: it still matches the
+    // keyboard measured on the previous account.
+    await pumpChat(tester, platform: TargetPlatform.android);
+    await openPanel(tester, 'composerFunctionAction');
+    final panel = find.byKey(const ValueKey('composerFunctionPanel'));
+    expect(tester.getSize(panel).height, moreOrLessEquals(330, epsilon: 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets(
     'only settled keyboard heights survive, separately per orientation',
     (tester) async {
