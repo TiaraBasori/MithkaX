@@ -227,6 +227,25 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('the first panel open defers its content build by a frame', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    await showKeyboard(tester, 300);
+
+    // The tap frame starts the dock height animation (and the keyboard
+    // slide); the panel grid itself mounts on the next frame so that busy
+    // first frame only lays out the dock surface.
+    await tester.tap(find.byKey(const ValueKey('composerFunctionAction')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('composerFunctionPanel')), findsNothing);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('composerFunctionPanel')), findsOneWidget);
+    while (tester.takeException() != null) {}
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets(
     'only settled keyboard heights survive, separately per orientation',
     (tester) async {
