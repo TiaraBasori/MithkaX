@@ -43,6 +43,7 @@ class _GroupAdvancedAdministrationViewState
     extends State<GroupAdvancedAdministrationView> {
   final _service = GroupAdministrationService();
   bool _loading = true;
+  bool _loadFailed = false;
   bool _isChannel = false;
   bool _protectedContent = false;
   bool _hiddenMembers = false;
@@ -98,6 +99,10 @@ class _GroupAdvancedAdministrationViewState
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       // getChat and getSupergroup are local database reads, so the page
       // renders as soon as they land. getSupergroupFullInfo refetches from the
@@ -130,7 +135,10 @@ class _GroupAdvancedAdministrationViewState
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
       showToast(
         context,
         context.l10n.t(AppStringKeys.groupAdminErrorLoad, {'value1': error}),
@@ -551,6 +559,8 @@ class _GroupAdvancedAdministrationViewState
     title: AppStringKeys.groupAdminAdvancedTitle.l10n(context),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _loadFailed
+        ? _AdminLoadError(onRetry: _load)
         : ListView(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 30),
             children: [
@@ -2397,14 +2407,24 @@ class _ChatStatisticsAdministrationViewState
   final _service = GroupAdministrationService();
   Map<String, dynamic>? _statistics;
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    // The is_dark probe reads the theme (an inherited lookup), which is only
+    // legal after the first frame — calling it inside initState throws in
+    // debug and would leave the page permanently "unavailable".
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final stats = await _service.statistics(
         widget.chatId,
@@ -2418,7 +2438,10 @@ class _ChatStatisticsAdministrationViewState
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(
@@ -2434,6 +2457,8 @@ class _ChatStatisticsAdministrationViewState
     title: AppStrings.t(AppStringKeys.groupAdministrationStatistics),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _failed
+        ? _AdminLoadError(onRetry: _load)
         : _statistics == null
         ? Center(
             child: Text(
@@ -2540,6 +2565,7 @@ class _ChatBoostsAdministrationViewState
   List<Map<String, dynamic>> _premiumOptions = const [];
   List<Map<String, dynamic>> _starOptions = const [];
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -2548,6 +2574,10 @@ class _ChatBoostsAdministrationViewState
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final values = await Future.wait([
         _service.boostStatus(widget.chatId),
@@ -2567,7 +2597,10 @@ class _ChatBoostsAdministrationViewState
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(AppStringKeys.groupAdministrationCouldnTLoadBoostsValue1, {
@@ -2595,6 +2628,8 @@ class _ChatBoostsAdministrationViewState
       title: AppStrings.t(AppStringKeys.groupAdministrationBoostsAndGiveaways),
       child: _loading
           ? const Center(child: AppActivityIndicator())
+          : _failed
+          ? _AdminLoadError(onRetry: _load)
           : ListView(
               padding: const EdgeInsets.all(14),
               children: [

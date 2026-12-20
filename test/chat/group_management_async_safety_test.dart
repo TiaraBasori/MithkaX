@@ -40,6 +40,9 @@ void main() {
   var inviteMembersFail = false;
   var discussionFail = false;
   var appearanceFail = false;
+  var statisticsFail = false;
+  var boostsFail = false;
+  var chatFail = false;
 
   setUpAll(() {
     TdClient.shared.configureProxy(
@@ -48,6 +51,9 @@ void main() {
         query: (request) async {
           switch (request['@type']) {
             case 'getChat':
+              if (chatFail) {
+                return {'@type': 'error', 'code': 400, 'message': 'chat gone'};
+              }
               return {
                 '@type': 'chat',
                 'id': 10,
@@ -123,6 +129,28 @@ void main() {
                 };
               }
               return {'@type': 'messages', 'messages': const <Object>[]};
+            case 'getChatStatistics':
+              if (statisticsFail) {
+                return {'@type': 'error', 'code': 400, 'message': 'flood'};
+              }
+              return {
+                '@type': 'chatStatisticsSupergroup',
+                'member_count': {
+                  '@type': 'statisticalValue',
+                  'current': 5.0,
+                  'previous': 3.0,
+                },
+              };
+            case 'getChatBoostStatus':
+              if (boostsFail) {
+                return {'@type': 'error', 'code': 400, 'message': 'flood'};
+              }
+              return {
+                '@type': 'chatBoostStatus',
+                'level': 1,
+                'boost_count': 2,
+                'next_level_boost_count': 5,
+              };
             case 'loadDirectMessagesChatTopics':
               if (topicsGate != null) return topicsGate!.future;
               return {'@type': 'ok'};
@@ -191,6 +219,9 @@ void main() {
     inviteMembersFail = false;
     discussionFail = false;
     appearanceFail = false;
+    statisticsFail = false;
+    boostsFail = false;
+    chatFail = false;
   });
 
   Future<void> pumpPage(WidgetTester tester, Widget page) async {
@@ -616,6 +647,75 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('None'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  // --- Follow-up: newest-id scroll tracking, revenue failure state, and
+  // fail-closed retry cards for statistics / boosts / advanced admin. ---
+
+  testWidgets('statistics load on first open (theme read is frame-safe)', (
+    tester,
+  ) async {
+    await pumpPage(tester, const ChatStatisticsAdministrationView(chatId: 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.byKey(const ValueKey('admin-load-retry')), findsNothing);
+  });
+
+  testWidgets('a failed statistics load offers retry', (tester) async {
+    statisticsFail = true;
+    await pumpPage(tester, const ChatStatisticsAdministrationView(chatId: 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('admin-load-retry')), findsOneWidget);
+    expect(find.text('Statistics are unavailable for this chat'), findsNothing);
+
+    statisticsFail = false;
+    await tester.tap(find.byKey(const ValueKey('admin-load-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Overview'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('a failed boosts load offers retry', (tester) async {
+    boostsFail = true;
+    await pumpPage(tester, const ChatBoostsAdministrationView(chatId: 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('admin-load-retry')), findsOneWidget);
+
+    boostsFail = false;
+    await tester.tap(find.byKey(const ValueKey('admin-load-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Level'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('a failed advanced-admin load offers retry', (tester) async {
+    chatFail = true;
+    await pumpPage(
+      tester,
+      const GroupAdvancedAdministrationView(chatId: 10, supergroupId: 20),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('admin-load-retry')), findsOneWidget);
+    expect(find.text('Description'), findsNothing);
+
+    chatFail = false;
+    await tester.tap(find.byKey(const ValueKey('admin-load-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Description'), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
