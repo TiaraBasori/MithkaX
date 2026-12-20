@@ -1860,7 +1860,7 @@ extension _ChatViewActions on _ChatViewState {
       senderChatIsChannel = await _senderChatIsChannel(senderId, accountSlot);
       if (!mounted || _vm.accountSlot != accountSlot) return;
     }
-    bool current() => mounted && _vm.accountSlot == accountSlot;
+    bool current() => mounted && TdClient.shared.activeSlot == accountSlot;
     final actions = <AvatarPreviewMenuAction>[
       AvatarPreviewMenuAction(
         id: 'profile',
@@ -2026,7 +2026,7 @@ extension _ChatViewActions on _ChatViewState {
             final full = await TdClient.shared.queryForSlot({
               '@type': 'getUserFullInfo',
               'user_id': senderId,
-            }, _vm.accountSlot);
+            }, accountSlot);
             for (final key in const [
               'personal_photo',
               'photo',

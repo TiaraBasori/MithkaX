@@ -72,6 +72,18 @@ libraries=()
 while IFS= read -r -d '' library; do
   libraries+=(--library "$library")
 done < <(find "$appdir/usr/lib" -type f -name '*.so*' -print0)
+version="$(sed -nE 's/^version: +([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$repository_root/pubspec.yaml")"
+test -n "$version"
+desktop="$work/x.empty.mithka.desktop"
+cp "$repository_root/linux/appimage/x.empty.mithka.desktop" "$desktop"
+cat >> "$desktop" <<EOF
+X-AppImage-Homepage=https://github.com/TiaraBasori/MithkaX
+X-AppImage-Name=Mithka X
+X-AppImage-Version=$version
+X-AppImage-Arch=$appimage_arch
+X-AppImage-UpdateURL=https://github.com/TiaraBasori/MithkaX
+EOF
+export LDAI_UPDATE_INFORMATION="gh-releases-zsync|TiaraBasori|MithkaX|latest|MithkaX-*-linux-$architecture.AppImage.zsync"
 export ARCH="$appimage_arch" OUTPUT="$output" APPIMAGE_EXTRACT_AND_RUN=1
 export DEPLOY_GTK_VERSION=3
 # Some FFI libraries have no peer-library
@@ -79,11 +91,15 @@ export DEPLOY_GTK_VERSION=3
 export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 "$tool" --appdir "$appdir" --executable "$appdir/usr/bin/mithka" \
   "${libraries[@]}" --plugin gtk \
-  --desktop-file "$repository_root/linux/appimage/x.empty.mithka.desktop" \
+  --desktop-file "$desktop" \
   --icon-file "$work/x.empty.mithka.png" \
   --custom-apprun "$repository_root/linux/appimage/AppRun" --output appimage
 test -s "$output"
+unset APPIMAGE_EXTRACT_AND_RUN
 chmod 0755 "$output"
+test -s "$output.zsync"
+test "$("$output" --appimage-updateinformation)" = "$LDAI_UPDATE_INFORMATION"
+grep -aFxq "Filename: $(basename "$output")" "$output.zsync"
 if find "$appdir" -name 'libjvm.so*' -print | grep -q .; then
   echo 'The AppImage must not bundle a JVM; package:jni is Android-only' >&2
   exit 1
@@ -99,4 +115,7 @@ test -x "$work/check/squashfs-root/AppRun"
 test -x "$work/check/squashfs-root/usr/bin/mithka"
 test -f "$work/check/squashfs-root/usr/bin/lib/libtdjson.so"
 test -d "$work/check/squashfs-root/usr/bin/data/flutter_assets"
+while IFS= read -r field; do
+  grep -Fxq "$field" "$work/check/squashfs-root/x.empty.mithka.desktop"
+done < <(grep '^X-AppImage-' "$desktop")
 echo "AppImage created and extracted successfully: $output"

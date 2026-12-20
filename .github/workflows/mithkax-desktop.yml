@@ -99,6 +99,7 @@ jobs:
           path: |
             ${{ runner.temp }}/mithkax-linux-${{ matrix.architecture }}.tar.gz
             ${{ runner.temp }}/MithkaX-linux-${{ matrix.architecture }}.AppImage
+            ${{ runner.temp }}/MithkaX-linux-${{ matrix.architecture }}.AppImage.zsync
 
   windows:
     name: Windows ${{ matrix.architecture }}
