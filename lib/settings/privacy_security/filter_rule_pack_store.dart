@@ -10,6 +10,15 @@
 //  stay separate: the union is pushed through KeywordBlocker.setPackRules,
 //  never into spamBlockKeywords.
 //
+//  One master button downloads/updates every pack at once. A pack's switch
+//  is fail-closed until its rule file is cached; after that, toggling is a
+//  pure in-memory operation — the parsed rules live in a per-pack cache
+//  (keyed by pack id + catalog byte size, invalidated when the file changes)
+//  and KeywordBlocker keeps a per-rule compile cache, so assembling the
+//  enabled union never re-reads a file and never recompiles an unchanged
+//  regex. Startup defers the disk reads and the first union push past the
+//  first frame so app entry does not freeze.
+//
 
 import 'dart:async';
 import 'dart:convert';
@@ -20,6 +29,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'filter_rule_channel_source.dart';
 import 'keyword_blocker.dart';
 
+/// In-memory parsed rules for one downloaded pack. [catalogSize] is the
+/// catalog byte size the file was verified against; when the catalog later
+/// reports a different size the entry goes [stale] (its rules keep filtering
+/// until the update re-downloads the file, but the switch reads as not
+/// downloaded).
+class _PackRuleCache {
+  _PackRuleCache({required this.rules, required this.catalogSize});
+
+  final List<String> rules;
+  final int? catalogSize;
+  bool stale = false;
+}
+
 class FilterRulePackStore extends ChangeNotifier {
   FilterRulePackStore();
 
@@ -27,6 +49,13 @@ class FilterRulePackStore extends ChangeNotifier {
 
   static const _enabledKey = 'filterRulePacks.enabled';
   static const cacheDirectoryName = 'filter_rule_packs_v1';
+
+  /// Startup deferral: the cached-file reads, rule parsing and the first
+  /// union push (which re-filters every chat preview through the listeners)
+  /// must not run on the pre-first-frame path. A short timer keeps this
+  /// testable without pumping frames; the work itself is async I/O plus
+  /// cache-backed compilation, so it never blocks a frame once it starts.
+  static const _startupDelay = Duration(milliseconds: 200);
 
   /// Pluggable channel source; production shares one instance so the channel
   /// chat id resolves once per process. Tests inject a fake.
@@ -41,6 +70,10 @@ class FilterRulePackStore extends ChangeNotifier {
   bool _loadingCatalog = false;
   bool _catalogError = false;
   int? _channelLastChatId;
+  final Map<String, _PackRuleCache> _ruleCache = {};
+  bool _downloadingAll = false;
+  double? _downloadProgress;
+  Timer? _startupTimer;
 
   Set<String> get enabledPackIds => Set.unmodifiable(_enabled);
   int get enabledCount => _enabled.length;
@@ -50,14 +83,37 @@ class FilterRulePackStore extends ChangeNotifier {
   bool get hasCatalogError => _catalogError;
   bool isEnabled(String id) => _enabled.contains(id);
 
-  /// Seeds the enabled set from preferences and re-derives the pack rules from
-  /// the enabled packs' cached files, pushing them into KeywordBlocker. The
-  /// default is none enabled, so a fresh install applies no pack rules.
+  /// A pack is downloaded when its verified rule file has been read into the
+  /// in-memory cache and the catalog has not moved past it. Only downloaded
+  /// packs can be toggled — the switch is fail-closed before that.
+  bool isDownloaded(String id) {
+    final entry = _ruleCache[id];
+    return entry != null && !entry.stale;
+  }
+
+  /// True once every catalog pack is cached: the master button reads 更新
+  /// (update) instead of 下载 (download).
+  bool get allPacksDownloaded =>
+      _packs.isNotEmpty && _packs.every((pack) => isDownloaded(pack.id));
+
+  bool get downloadingAll => _downloadingAll;
+  double? get downloadProgress => _downloadProgress;
+
+  /// Seeds the enabled set from preferences, then defers the cached-file
+  /// reads and the first union push past the first frame. The default is
+  /// none enabled, so a fresh install applies no pack rules.
   void initialize(SharedPreferences prefs) {
     _prefs = prefs;
     _enabled = (prefs.getStringList(_enabledKey) ?? const []).toSet();
     notifyListeners();
-    unawaited(syncPackRules());
+    _startupTimer?.cancel();
+    _startupTimer = Timer(_startupDelay, () => unawaited(_loadFromDisk()));
+  }
+
+  @override
+  void dispose() {
+    _startupTimer?.cancel();
+    super.dispose();
   }
 
   /// Loads the catalog: on-disk cache first, then the channel, falling back to
@@ -74,6 +130,8 @@ class FilterRulePackStore extends ChangeNotifier {
         final cached = await _readCachedPacks(cacheFile);
         if (cached != null && cached.isNotEmpty) {
           _adoptPacks(cached);
+          await _refreshCacheFromDisk();
+          syncPackRules();
           return;
         }
       }
@@ -84,6 +142,8 @@ class FilterRulePackStore extends ChangeNotifier {
           final cached = await _readCachedPacks(cacheFile);
           if (cached != null && cached.isNotEmpty) {
             _adoptPacks(cached);
+            await _refreshCacheFromDisk();
+            syncPackRules();
             return;
           }
         }
@@ -93,6 +153,8 @@ class FilterRulePackStore extends ChangeNotifier {
       }
       _adoptPacks(fetched);
       await _writeCachedPacks(cacheFile, fetched);
+      await _refreshCacheFromDisk();
+      syncPackRules();
     } catch (error) {
       debugPrint(
         '[filter_rule_pack_store] catalog load failed '
@@ -112,27 +174,15 @@ class FilterRulePackStore extends ChangeNotifier {
     _catalogLoaded = true;
   }
 
-  /// Enables or disables a pack. Enabling downloads and caches its rule file
-  /// first (only then is the choice persisted), so an enabled pack always has
-  /// rules on disk; a failed download leaves the pack off and returns false.
-  /// Disabling drops the pack from the union immediately.
-  Future<bool> setPackEnabled(
-    String id,
-    bool enabled, {
-    void Function(double progress)? onProgress,
-  }) async {
+  /// Enables or disables a pack. Both directions are instant and offline:
+  /// enabling requires the pack's rules to already be cached (fail-closed
+  /// otherwise, no network on the toggle path), and the union is re-derived
+  /// from the in-memory per-pack caches. Disabling drops the pack from the
+  /// union immediately.
+  Future<bool> setPackEnabled(String id, bool enabled) async {
     if (enabled) {
-      final pack = _packById(id);
-      if (pack == null) return false;
-      final downloaded = await _ensurePackDownloaded(
-        pack,
-        onProgress: onProgress,
-      );
-      if (!downloaded) return false;
-      if (_enabled.contains(id)) {
-        await syncPackRules();
-        return true;
-      }
+      if (!isDownloaded(id)) return false;
+      if (_enabled.contains(id)) return true;
       _enabled = {..._enabled, id};
     } else {
       if (!_enabled.contains(id)) return true;
@@ -140,42 +190,149 @@ class FilterRulePackStore extends ChangeNotifier {
     }
     await _prefs?.setStringList(_enabledKey, _enabled.toList()..sort());
     notifyListeners();
-    await syncPackRules();
+    syncPackRules();
     return true;
   }
 
-  /// Re-derives the deduped union of the enabled packs' cached rule files and
-  /// pushes it into KeywordBlocker. Manual keywords are untouched.
-  Future<void> syncPackRules() async {
-    final rules = await _collectPackRules();
-    KeywordBlocker.shared.setPackRules(rules);
-  }
-
-  FilterRulePack? _packById(String id) {
-    for (final pack in _packs) {
-      if (pack.id == id) return pack;
+  /// The master button: downloads every pack's rule file (or, with
+  /// [forceRefresh], re-fetches the catalog and re-downloads only the packs
+  /// whose cached file is missing or no longer matches the catalog size).
+  /// The enabled set survives untouched. Returns false when the catalog
+  /// could not be loaded or any pack failed to download; packs that did
+  /// download stay cached and usable.
+  Future<bool> downloadAllPacks({
+    bool forceRefresh = false,
+    void Function(double progress)? onProgress,
+  }) async {
+    if (_downloadingAll) return false;
+    _downloadingAll = true;
+    _downloadProgress = null;
+    notifyListeners();
+    var ok = true;
+    try {
+      if (forceRefresh || !_catalogLoaded) {
+        await loadCatalog(forceRefresh: forceRefresh);
+      }
+      if (_packs.isEmpty) return false;
+      final dir = await _cacheDir();
+      final total = _packs.length;
+      var done = 0;
+      for (final pack in _packs) {
+        final entry = _ruleCache[pack.id];
+        final file = File('${dir.path}/${pack.id}.txt');
+        if (entry != null &&
+            !entry.stale &&
+            entry.catalogSize == pack.sizeBytes &&
+            await file.exists()) {
+          done++;
+          _downloadProgress = done / total;
+          onProgress?.call(done / total);
+          notifyListeners();
+          continue;
+        }
+        final downloaded = await _downloadPackFile(
+          pack,
+          onProgress: (progress) {
+            final overall = (done + progress) / total;
+            _downloadProgress = overall;
+            onProgress?.call(overall);
+            notifyListeners();
+          },
+        );
+        if (!downloaded) ok = false;
+        done++;
+        _downloadProgress = done / total;
+        onProgress?.call(done / total);
+        notifyListeners();
+      }
+      syncPackRules();
+      return ok;
+    } finally {
+      _downloadingAll = false;
+      _downloadProgress = null;
+      notifyListeners();
     }
-    return null;
   }
 
-  Future<List<String>> _collectPackRules() async {
-    final dir = await _cacheDir();
+  /// Re-derives the deduped union of the enabled packs' cached rules and
+  /// pushes it into KeywordBlocker. Pure in-memory concat: no file reads, and
+  /// KeywordBlocker's compile cache reuses the regexes of unchanged rules.
+  /// Manual keywords are untouched.
+  void syncPackRules() {
     final seen = <String>{};
     final out = <String>[];
     for (final id in _enabled) {
-      final file = File('${dir.path}/$id.txt');
-      if (!await file.exists()) continue;
-      final String body;
-      try {
-        body = await file.readAsString();
-      } catch (_) {
-        continue;
-      }
-      for (final rule in parseRules(body)) {
+      final entry = _ruleCache[id];
+      if (entry == null) continue;
+      for (final rule in entry.rules) {
         if (seen.add(rule)) out.add(rule);
       }
     }
-    return out;
+    KeywordBlocker.shared.setPackRules(out);
+  }
+
+  /// Startup path (deferred past the first frame): adopt the on-disk catalog
+  /// without touching the network, read every cached rule file into the
+  /// per-pack cache, then push the enabled union once.
+  Future<void> _loadFromDisk() async {
+    if (!_catalogLoaded) {
+      final cacheFile = await _catalogCacheFile();
+      if (await cacheFile.exists()) {
+        final cached = await _readCachedPacks(cacheFile);
+        if (cached != null && cached.isNotEmpty) {
+          _adoptPacks(cached);
+          notifyListeners();
+        }
+      }
+    }
+    await _refreshCacheFromDisk();
+    // Enabled ids the catalog does not know (older catalog, removed pack)
+    // still load by existence alone, matching the no-size verification rule.
+    final dir = await _cacheDir();
+    for (final id in _enabled) {
+      if (_ruleCache.containsKey(id)) continue;
+      final file = File('${dir.path}/$id.txt');
+      if (!await file.exists()) continue;
+      try {
+        final rules = parseRules(await file.readAsString());
+        _ruleCache[id] = _PackRuleCache(rules: rules, catalogSize: null);
+      } catch (_) {
+        continue;
+      }
+    }
+    syncPackRules();
+    notifyListeners();
+  }
+
+  /// Verifies each catalog pack's cached file against its byte size and
+  /// (re)reads it into the per-pack cache. A size mismatch marks the entry
+  /// stale instead of dropping it: an enabled pack keeps filtering with its
+  /// last good rules until the update re-downloads the file.
+  Future<void> _refreshCacheFromDisk() async {
+    if (_packs.isEmpty) return;
+    final dir = await _cacheDir();
+    for (final pack in _packs) {
+      final entry = _ruleCache[pack.id];
+      if (entry != null &&
+          !entry.stale &&
+          entry.catalogSize == pack.sizeBytes) {
+        continue;
+      }
+      final file = File('${dir.path}/${pack.id}.txt');
+      if (!await _verifyRuleFile(pack, file)) {
+        if (entry != null) entry.stale = true;
+        continue;
+      }
+      try {
+        final rules = parseRules(await file.readAsString());
+        _ruleCache[pack.id] = _PackRuleCache(
+          rules: rules,
+          catalogSize: pack.sizeBytes,
+        );
+      } catch (_) {
+        if (entry != null) entry.stale = true;
+      }
+    }
   }
 
   /// One rule per line; blank lines and `#` / `//` comments are skipped. The
@@ -191,13 +348,14 @@ class FilterRulePackStore extends ChangeNotifier {
     }).toList();
   }
 
-  Future<bool> _ensurePackDownloaded(
+  /// Downloads one pack's rule file and populates its in-memory rule cache.
+  /// Only the master download/update button reaches this — never a toggle.
+  Future<bool> _downloadPackFile(
     FilterRulePack pack, {
     void Function(double progress)? onProgress,
   }) async {
     final dir = await _cacheDir();
     final file = File('${dir.path}/${pack.id}.txt');
-    if (await _verifyRuleFile(pack, file)) return true;
     var chatId = pack.chatId != 0 ? pack.chatId : _channelLastChatId;
     if (chatId == null || chatId == 0) {
       final refreshed = await (debugChannelSource ?? _channelSource)
@@ -218,6 +376,15 @@ class FilterRulePackStore extends ChangeNotifier {
     await file.parent.create(recursive: true);
     if (await file.exists()) await file.delete();
     await File('${file.path}.tmp').rename(file.path);
+    try {
+      final rules = parseRules(await file.readAsString());
+      _ruleCache[pack.id] = _PackRuleCache(
+        rules: rules,
+        catalogSize: pack.sizeBytes,
+      );
+    } catch (_) {
+      return false;
+    }
     return true;
   }
 

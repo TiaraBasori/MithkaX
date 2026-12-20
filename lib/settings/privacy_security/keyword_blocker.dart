@@ -35,6 +35,22 @@ class KeywordBlocker extends ChangeNotifier {
   List<RegExp> _compiledPackRules = const [];
   List<String> _plainPackLowered = const [];
 
+  // Per-rule compile cache keyed by the trimmed rule text. Re-deriving the
+  // enabled union (every pack toggle, every startup sync) reuses the RegExp
+  // instances already compiled for unchanged rules instead of recompiling
+  // every alternation on the UI isolate. A null entry memoizes an invalid or
+  // plain rule so it is never re-parsed either.
+  final Map<String, RegExp?> _regexCache = {};
+  int _regexCompiles = 0;
+
+  /// Test probe: how many rules went through compilation (cache misses).
+  @visibleForTesting
+  int get debugRegexCompiles => _regexCompiles;
+
+  /// Test probe: the cached RegExp instance for a rule, for identity checks.
+  @visibleForTesting
+  RegExp? debugCompiledRuleFor(String rule) => _regexCache[rule.trim()];
+
   List<String> get keywords => List.unmodifiable(_keywords);
   List<String> get packRules => List.unmodifiable(_packRules);
   bool get hasTextRules => _keywords.isNotEmpty || _packRules.isNotEmpty;
@@ -80,9 +96,13 @@ class KeywordBlocker extends ChangeNotifier {
 
   /// Replaces the channel rule-pack rules with the deduped union of the
   /// enabled packs. Rebuilds the compiled pack rules and notifies, but never
-  /// writes spamBlockKeywords — manual keywords are untouched.
+  /// writes spamBlockKeywords — manual keywords are untouched. An unchanged
+  /// union is a no-op: listeners (chat-list previews, open transcripts) must
+  /// not re-filter when nothing changed, e.g. the second startup sync.
   void setPackRules(List<String> rules) {
-    _packRules = _normalizeList(rules);
+    final next = _normalizeList(rules);
+    if (listEquals(_packRules, next)) return;
+    _packRules = next;
     _rebuildPackRules();
     notifyListeners();
   }
@@ -91,7 +111,7 @@ class KeywordBlocker extends ChangeNotifier {
     final compiled = <RegExp>[];
     final plain = <String>[];
     for (final rule in _packRules) {
-      final regex = _regexFromRule(rule);
+      final regex = _compiledFor(rule);
       if (regex != null) {
         compiled.add(regex);
       } else {
@@ -106,7 +126,7 @@ class KeywordBlocker extends ChangeNotifier {
     final compiled = <RegExp>[];
     final plain = <String>[];
     for (final keyword in _keywords) {
-      final regex = _regexFromRule(keyword);
+      final regex = _compiledFor(keyword);
       if (regex != null) {
         compiled.add(regex);
       } else {
@@ -115,6 +135,15 @@ class KeywordBlocker extends ChangeNotifier {
     }
     _compiledRules = compiled;
     _plainLowered = plain;
+  }
+
+  RegExp? _compiledFor(String rule) {
+    final key = rule.trim();
+    if (_regexCache.containsKey(key)) return _regexCache[key];
+    _regexCompiles++;
+    final regex = _regexFromRule(key);
+    _regexCache[key] = regex;
+    return regex;
   }
 
   bool isSenderBlocked(int? senderId) {

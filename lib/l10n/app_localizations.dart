@@ -2483,15 +2483,15 @@ abstract final class AppStringKeys {
   static const instantViewRetry = 'instantViewRetry';
   static const filterRulePackDownloadFailed = 'filterRulePackDownloadFailed';
   static const filterRulePackMeta = 'filterRulePackMeta';
-  static const filterRulePackRecommended = 'filterRulePackRecommended';
   static const filterRulePacksBroad = 'filterRulePacksBroad';
   static const filterRulePacksDescription = 'filterRulePacksDescription';
+  static const filterRulePacksDownload = 'filterRulePacksDownload';
   static const filterRulePacksEmpty = 'filterRulePacksEmpty';
   static const filterRulePacksEnabledCount = 'filterRulePacksEnabledCount';
   static const filterRulePacksLoadFailed = 'filterRulePacksLoadFailed';
-  static const filterRulePacksRefresh = 'filterRulePacksRefresh';
   static const filterRulePacksTargeted = 'filterRulePacksTargeted';
   static const filterRulePacksTitle = 'filterRulePacksTitle';
+  static const filterRulePacksUpdate = 'filterRulePacksUpdate';
   static const filterRuleRiskHigh = 'filterRuleRiskHigh';
   static const filterRuleRiskLow = 'filterRuleRiskLow';
   static const filterRuleRiskMedium = 'filterRuleRiskMedium';
