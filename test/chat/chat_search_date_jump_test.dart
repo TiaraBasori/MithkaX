@@ -23,6 +23,15 @@ void main() {
   late List<Map<String, dynamic>> requests;
   late Future<Map<String, dynamic>> Function(Map<String, dynamic>) handler;
 
+  /// The calendar's confirm re-validates the picked day through the same
+  /// `getChatMessageByDate` anchor query the jump uses. These tests hold the
+  /// JUMP lookup, not the day-probe: while [holdDateLookups] is false the
+  /// anchor query answers immediately (a non-message answer proves nothing,
+  /// so the day stays selectable and confirm pops), and arming the hold
+  /// suspends only the lookup issued after the sheet closes.
+  late bool holdDateLookups;
+  Completer<Map<String, dynamic>>? heldDateLookup;
+
   setUpAll(() {
     updates = StreamController<Map<String, dynamic>>.broadcast();
     TdClient.shared.configureProxy(
@@ -40,19 +49,15 @@ void main() {
 
   setUp(() {
     requests = [];
-    handler = (request) async => <String, dynamic>{'@type': 'ok'};
-  });
-
-  tearDownAll(() async {
-    await TdClient.shared.closeProxy();
-    await updates.close();
-  });
-
-  Completer<Map<String, dynamic>> heldLookup() {
-    final completer = Completer<Map<String, dynamic>>();
+    holdDateLookups = false;
+    heldDateLookup = null;
     handler = (request) async {
       if (request['@type'] == 'getChatMessageByDate') {
-        return completer.future;
+        final held = heldDateLookup;
+        if (holdDateLookups && held != null) return held.future;
+        // Day-probe: answer now so the confirm-time re-validation resolves
+        // and the sheet pops. A non-message answer leaves the day selectable.
+        return const <String, dynamic>{'@type': 'ok'};
       }
       if (request['@type'] == 'getChatHistory') {
         // A real TDLib answers a walk below the only message with an empty
@@ -65,20 +70,42 @@ void main() {
       }
       return const <String, dynamic>{'@type': 'ok'};
     };
+  });
+
+  tearDownAll(() async {
+    await TdClient.shared.closeProxy();
+    await updates.close();
+  });
+
+  /// Arms the hold for the jump lookup issued after the picker confirms.
+  /// Call it once the sheet is open and its day-probes have settled, so the
+  /// confirm pops and only the subsequent `messageAtDate` anchor is held.
+  Completer<Map<String, dynamic>> holdJumpLookup() {
+    final completer = Completer<Map<String, dynamic>>();
+    heldDateLookup = completer;
+    holdDateLookups = true;
     return completer;
   }
 
   testWidgets('a lookup held across close/reopen never lands', (tester) async {
-    final held = heldLookup();
     final controller = ChatMessageSearchController(chatId: _chatId);
     addTearDown(controller.dispose);
     var jumps = 0;
     await tester.pumpWidget(_harness(controller, onJump: (_) => jumps++));
 
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
+    // The day-probes answer immediately, so today is proven selectable and
+    // confirm will pop without waiting on the network.
     await tester.pumpAndSettle();
+    final probesDone = requests.length;
+    final held = holdJumpLookup();
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
-    await tester.pump(); // Lookup in flight; the dialog is closed.
+    await tester.pumpAndSettle(); // Sheet closed; the jump lookup is in flight.
+    // Confirm popped and issued exactly the held jump anchor — the lookup
+    // this test abandons is really in flight, not the day-probe.
+    expect(requests.length, probesDone + 1);
+    expect(requests.last['@type'], 'getChatMessageByDate');
+    expect(held.isCompleted, isFalse);
 
     // Close and reopen the same search before the response arrives.
     controller.close();
@@ -100,7 +127,6 @@ void main() {
   });
 
   testWidgets('a newer pick supersedes the older held lookup', (tester) async {
-    final first = heldLookup();
     final controller = ChatMessageSearchController(chatId: _chatId);
     addTearDown(controller.dispose);
     final landed = <int>[];
@@ -109,16 +135,17 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(); // Day-probes settle; today is selectable.
+    final first = holdJumpLookup();
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
-    await tester.pump();
+    await tester.pumpAndSettle(); // First jump lookup held; sheet closed.
 
     // Second pick while the first is still held: it supersedes the first.
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
     await tester.pumpAndSettle();
-    final second = heldLookup();
+    final second = holdJumpLookup();
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final now = DateTime.now();
     final todayNoon =
