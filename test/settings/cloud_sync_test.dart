@@ -593,6 +593,41 @@ void main() {
         }
       },
     );
+
+    test(
+      'each slot warms the bot user before its first custom request',
+      () async {
+        final env = await openAccount();
+        final otherSlot = env.client.addSlot();
+        final otherClient = env.client.clientId(otherSlot)!;
+        expect(otherClient, isNot(env.clientId));
+        // One shared client: the numeric bot id is cached across slots, but
+        // every slot's own TDLib user cache must be warmed separately.
+        final storage = CloudStorageClient(client: env.client);
+
+        await storage.saveValue('key_a', 'v', accountSlot: env.slot);
+        await storage.saveValue('key_b', 'v', accountSlot: otherSlot);
+
+        // searchPublicChat ran on BOTH clients, in order, before each one's
+        // first sendWebAppCustomRequest.
+        final resolves = env.fake.requests
+            .where((r) => r['@type'] == 'searchPublicChat')
+            .map((r) => r['@client_id'])
+            .toList();
+        expect(resolves, [env.clientId, otherClient]);
+        expect(env.fake.storeFor(env.clientId)['key_a'], 'v');
+        expect(env.fake.storeFor(otherClient)['key_b'], 'v');
+
+        // A warmed slot reuses the cached id without resolving again.
+        env.fake.requests.clear();
+        await storage.saveValue('key_c', 'v', accountSlot: env.slot);
+        expect(
+          env.fake.requests.where((r) => r['@type'] == 'searchPublicChat'),
+          isEmpty,
+        );
+        expect(env.fake.storeFor(env.clientId)['key_c'], 'v');
+      },
+    );
   });
 
   group('transport limits', () {
@@ -647,6 +682,12 @@ class _CloudStorageFake {
   final List<Map<String, dynamic>> requests = [];
   void Function(Map<String, dynamic> request, int clientId)? onRequest;
 
+  /// Clients that have loaded the bot user via searchPublicChat. Each TDLib
+  /// client keeps its own user cache, and sendWebAppCustomRequest resolves
+  /// the bot with get_input_user — a client that never loaded the user
+  /// answers "User not found", exactly like the real transport.
+  final Set<int> _botResolvedClients = {};
+
   Map<String, String> storeFor(int clientId) =>
       stores.putIfAbsent(clientId, () => {});
 
@@ -658,6 +699,7 @@ class _CloudStorageFake {
     onRequest?.call(request, clientId);
     final type = request['@type'];
     if (type == 'searchPublicChat') {
+      _botResolvedClients.add(clientId);
       return {
         '@type': 'chat',
         'id': CloudStorageClient.botUserId,
@@ -669,6 +711,9 @@ class _CloudStorageFake {
     }
     if (type == 'sendWebAppCustomRequest') {
       expect(request['bot_user_id'], CloudStorageClient.botUserId);
+      if (!_botResolvedClients.contains(clientId)) {
+        return {'@type': 'error', 'code': 400, 'message': 'User not found'};
+      }
       final method = request['method'] as String;
       final params =
           jsonDecode(request['parameters'] as String) as Map<String, Object?>;

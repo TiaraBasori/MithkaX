@@ -58,11 +58,19 @@ class CloudStorageClient {
   /// warms TDLib's user cache so the first custom request does not race it.
   int? _cachedBotId;
 
+  /// Slots whose TDLib client has resolved the bot. Each slot is a separate
+  /// client with its own user cache: sendWebAppCustomRequest looks the bot
+  /// up with get_input_user, which fails on a client that never loaded the
+  /// user. The numeric id is global, but the warm-up is per slot — a second
+  /// account must run searchPublicChat on its own client before its first
+  /// custom request.
+  final Set<int> _warmedSlots = {};
+
   static bool isValidKey(String key) => _keyPattern.hasMatch(key);
 
   Future<int> _botId(int slot) async {
     final cached = _cachedBotId;
-    if (cached != null) return cached;
+    if (cached != null && _warmedSlots.contains(slot)) return cached;
     final chat = await _client.queryForSlot(
       {'@type': 'searchPublicChat', 'username': botUsername},
       slot,
@@ -76,6 +84,7 @@ class CloudStorageClient {
       );
     }
     _cachedBotId = id;
+    _warmedSlots.add(slot);
     return id;
   }
 
