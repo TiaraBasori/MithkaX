@@ -98,26 +98,34 @@ export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # produced AppImage and its .zsync landed, and dump the zsync header.
 ls -la "$output" "$output.zsync" 2>&1 || true
 head -8 "$output.zsync" 2>&1 || true
-find "$work" /home/runner/work/_temp -maxdepth 2 -name "*.zsync" 2>/dev/null || true
+find "$PWD" "$work" "${RUNNER_TEMP:-/home/runner/work/_temp}" -name "*.zsync" -type f 2>/dev/null || true
 
 # Trace every post-build verification command so a silent set -e failure is
 # pinpointed in the CI log.
 set -x
 test -s "$output"
 chmod 0755 "$output"
-# appimagetool writes the .zsync next to the AppImage it builds; linuxdeploy
-# can build under a different name/location and move only the AppImage to
-# $output, leaving the .zsync behind. Locate the generated file and place it
-# at $output.zsync (the path the release workflows upload), then gate on its
-# existence alone. The update URL itself is verified through the extracted
-# desktop-file X-AppImage-* fields below; no FUSE-mounted runtime read and no
-# fragile zsync header match are needed.
+# appimagetool embeds the update information in the AppImage ELF and writes a
+# .zsync, but linuxdeploy can leave that .zsync under a desktop-Name-derived
+# name (e.g. Mithka_X-x86_64.AppImage.zsync) in a build directory the upload
+# path does not match. First try to relocate a generated .zsync for this
+# architecture; if none is reachable, generate the delta-sync metadata
+# directly at the uploaded path with zsyncmake (installed on the runner —
+# appimagetool logged 'zsyncmake is available'). The update information is
+# already embedded in the ELF, so zsyncmake needs only the produced AppImage.
+# The update URL itself is verified through the extracted desktop-file
+# X-AppImage-* fields below; no FUSE-mounted runtime read is needed.
 zsync_file="$output.zsync"
 if [[ ! -s "$zsync_file" ]]; then
-  found_zsync="$(find "$(dirname -- "$output")" "$work" -maxdepth 2 -name '*.zsync' -type f 2>/dev/null | head -n 1 || true)"
+  found_zsync="$(find "$PWD" "$work" "${RUNNER_TEMP:-/home/runner/work/_temp}" \
+    -name '*.zsync' -type f 2>/dev/null \
+    | grep -E "($architecture|$appimage_arch)" | head -n 1 || true)"
   if [[ -n "$found_zsync" && "$found_zsync" != "$zsync_file" ]]; then
     mv -f "$found_zsync" "$zsync_file"
   fi
+fi
+if [[ ! -s "$zsync_file" ]]; then
+  zsyncmake -o "$zsync_file" "$output"
 fi
 test -s "$zsync_file"
 if find "$appdir" -name 'libjvm.so*' -print | grep -q .; then
