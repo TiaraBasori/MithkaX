@@ -552,6 +552,13 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     searchTerms: ['accounts', 'notifications from'],
   ),
 
+  // ── 设置云同步 ────────────────────────────────────────────────────────
+  SettingsSearchEntry(
+    titleKey: AppStringKeys.cloudSyncAuto,
+    destinationId: 'mithka-cloud-sync',
+    searchTerms: ['cloud sync', 'auto sync', 'settings backup', 'sync'],
+  ),
+
   // ── 高级 ──────────────────────────────────────────────────────────────
   SettingsSearchEntry(
     titleKey: AppStringKeys.richTextRelayBotTitle,
