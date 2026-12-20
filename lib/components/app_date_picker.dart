@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
@@ -18,7 +20,9 @@ import 'app_interactive_surface.dart';
 /// picked (the search date-jump disables days proven to hold no messages). It
 /// is evaluated lazily per visible day and never blocks the sheet: a day stays
 /// tappable until the predicate proves it unselectable, then renders dimmed and
-/// inert like an out-of-range day. Omitting it keeps every in-range day live.
+/// inert like an out-of-range day. Confirming re-validates the picked day
+/// against the predicate, so a fast tap on a not-yet-probed empty day can never
+/// be confirmed. Omitting it keeps every in-range day live.
 Future<DateTime?> showAppDatePicker(
   BuildContext context, {
   required String title,
@@ -70,9 +74,12 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
 
   /// Per-day predicate answers, cached so a month is only ever probed once.
   /// A day absent from the map is still tappable (optimistic) until proven
-  /// unselectable; the sheet never waits on the network to render.
+  /// unselectable; the sheet never waits on the network to render. In-flight
+  /// probes are shared so confirming a pending day awaits the same query
+  /// instead of issuing a second one.
   final Map<DateTime, bool> _daySelectable = {};
-  final Set<DateTime> _pendingDays = {};
+  final Map<DateTime, Future<bool>> _pendingProbes = {};
+  bool _confirming = false;
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -93,34 +100,44 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
   /// per day. Answers arrive asynchronously and disable a day only when it is
   /// proven unselectable; a failed probe leaves the day tappable.
   void _evaluateMonth() {
-    final predicate = widget.selectableDatePredicate;
-    if (predicate == null) return;
+    if (widget.selectableDatePredicate == null) return;
     final dayCount = DateTime(_shownMonth.year, _shownMonth.month + 1, 0).day;
     for (var day = 1; day <= dayCount; day++) {
       final date = DateTime(_shownMonth.year, _shownMonth.month, day);
       if (!_inRange(date)) continue;
-      final normalized = _dateOnly(date);
-      if (_daySelectable.containsKey(normalized) ||
-          _pendingDays.contains(normalized)) {
-        continue;
-      }
-      _pendingDays.add(normalized);
-      predicate(normalized)
-          .then((selectable) {
-            if (!mounted) return;
-            setState(() {
-              _pendingDays.remove(normalized);
-              _daySelectable[normalized] = selectable;
-            });
-          })
-          .catchError((Object _) {
-            if (!mounted) return;
-            setState(() {
-              _pendingDays.remove(normalized);
-              _daySelectable[normalized] = true;
-            });
-          });
+      unawaited(_probeDay(_dateOnly(date)));
     }
+  }
+
+  /// The cached answer for [normalized], the in-flight probe, or a fresh one.
+  /// A failed probe answers true (optimistic), matching the render contract.
+  Future<bool> _probeDay(DateTime normalized) {
+    final cached = _daySelectable[normalized];
+    if (cached != null) return Future.value(cached);
+    final pending = _pendingProbes[normalized];
+    if (pending != null) return pending;
+    final probe =
+        Future<bool>.sync(() => widget.selectableDatePredicate!(normalized))
+            .then((selectable) {
+              if (mounted) {
+                setState(() {
+                  _pendingProbes.remove(normalized);
+                  _daySelectable[normalized] = selectable;
+                });
+              }
+              return selectable;
+            })
+            .catchError((Object _) {
+              if (mounted) {
+                setState(() {
+                  _pendingProbes.remove(normalized);
+                  _daySelectable[normalized] = true;
+                });
+              }
+              return true;
+            });
+    _pendingProbes[normalized] = probe;
+    return probe;
   }
 
   bool _inRange(DateTime day) {
@@ -163,9 +180,21 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
     _evaluateMonth();
   }
 
-  void _confirm() {
+  Future<void> _confirm() async {
+    if (_confirming) return;
     final target = _validSelectedDate;
     if (target == null) return;
+    // An unproven day may still be empty: never confirm it on optimism alone.
+    // Await the shared probe (no second query) and drop the confirm when the
+    // day turns out unselectable or the selection moved while it was in flight.
+    if (widget.selectableDatePredicate != null &&
+        _daySelectable[target] != true) {
+      _confirming = true;
+      final selectable = await _probeDay(target);
+      _confirming = false;
+      if (!mounted || !selectable || _validSelectedDate != target) return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pop(target);
   }
 
@@ -258,7 +287,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
           key: const ValueKey('appDatePickerConfirm'),
           label: ok,
           primary: true,
-          onTap: _confirm,
+          onTap: () => unawaited(_confirm()),
         ),
       ],
     );
