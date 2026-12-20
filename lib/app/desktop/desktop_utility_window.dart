@@ -65,6 +65,7 @@ import '../../settings/privacy_security/filter_rule_pack_store.dart';
 import '../../settings/privacy_security/ghost_mode_controller.dart';
 import '../../settings/privacy_security/hidden_sender_store.dart';
 import '../../settings/privacy_security/keyword_blocker.dart';
+import '../../settings/privacy_security/message_filter_settings.dart';
 import '../../settings/privacy_security/safety_notice_controller.dart';
 import '../../settings/privacy_security/sensitive_content_controller.dart';
 import '../../settings/profile_account/edit_profile_view.dart';
@@ -244,6 +245,7 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
     WidgetsBinding.instance.addObserver(this);
     KeywordBlocker.shared.initialize(widget.prefs);
     FilterRulePackStore.shared.initialize(widget.prefs);
+    MessageFilterSettings.shared.initialize(widget.prefs);
     LinkPreviewFixer.shared.initialize(widget.prefs);
     HiddenSenderStore.shared
       ..initialize(widget.prefs)

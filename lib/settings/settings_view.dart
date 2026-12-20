@@ -18,6 +18,7 @@ import '../app/adaptive_split_layout.dart';
 import '../app/app_version.dart';
 import '../app/ipad_window_chrome.dart';
 import '../app/top_corner_cluster.dart';
+import '../auth/account_backup_service.dart';
 import '../auth/account_store.dart';
 import '../auth/auth_manager.dart';
 import '../chat/stickers/chat_sticker_packs_view.dart';
@@ -43,6 +44,7 @@ import 'general_settings_view.dart';
 import 'language_settings_view.dart';
 import 'network_proxy/proxy_view.dart';
 import 'notification_settings_view.dart';
+import 'ohos_support_view.dart';
 import 'privacy_security/blocking_settings_view.dart';
 import 'privacy_security/privacy_detail_views.dart';
 import 'privacy_security/privacy_security_view.dart';
@@ -83,6 +85,12 @@ class _SettingsViewState extends State<SettingsView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   late String _selectedCategoryId;
+  bool _backupAvailable = !isOhosTarget;
+
+  Future<void> _checkDeviceBackup() async {
+    final available = await AccountBackupService.shared.isLocalStorageSupported;
+    if (mounted && available) setState(() => _backupAvailable = true);
+  }
 
   /// The destination shown in the detail pane, once one has been chosen.
   ///
@@ -96,6 +104,9 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   void initState() {
     super.initState();
+    if (isOhosTarget && widget.allowSessionLifecycleActions) {
+      unawaited(_checkDeviceBackup());
+    }
     final initialCategoryId = widget.initialCategoryId;
     // Support Us sits first in the sidebar but is not a settings page, so the
     // first real category opens by default.
@@ -826,6 +837,19 @@ class _SettingsViewState extends State<SettingsView> {
   List<_SettingsDestination> _destinations(BuildContext context) {
     final developer = context.watch<DeveloperModeController>();
     return [
+      // The fork ships every feature unlocked, so the purchase page is gone;
+      // HarmonyOS keeps upstream's non-purchase AppGallery support page.
+      if (isOhosTarget)
+        _SettingsDestination(
+          id: 'mithka-pro',
+          owner: _SettingsOwner.mithka,
+          group: 1,
+          order: 0,
+          titleKey: AppStringKeys.mithkaProTitle,
+          icon: HeroAppIcons.star,
+          destination: () => const OhosSupportView(),
+          searchTerms: const ['support', 'AppGallery', 'review', 'GitHub'],
+        ),
       _SettingsDestination(
         id: 'notifications',
         group: 1,
@@ -994,20 +1018,22 @@ class _SettingsViewState extends State<SettingsView> {
           'auto download',
         ],
       ),
-      if (widget.allowSessionLifecycleActions && !isOhosTarget)
+      if (widget.allowSessionLifecycleActions && _backupAvailable)
         _SettingsDestination(
           id: 'mithka-account-backup',
           owner: _SettingsOwner.mithka,
           group: 5,
           order: 10,
           titleKey: AppStringKeys.accountBackupTitle,
-          icon: HeroAppIcons.cloudArrowDown,
+          icon: isOhosTarget
+              ? HeroAppIcons.mobileScreenButton
+              : HeroAppIcons.cloudArrowDown,
           destination: () => const AccountBackupView(),
-          searchTerms: const [
+          searchTerms: [
             'backup',
             'restore',
             'session',
-            'export',
+            if (!isOhosTarget) 'export',
             'import',
           ],
         ),
@@ -1478,6 +1504,13 @@ List<_SettingsCategory> _settingsCategories(
 //  while it is one of those. Fill is reserved for those two states, so an idle
 //  row and an active one never share a glyph.
 const _settingsCategoryDefinitions = <_SettingsCategoryDefinition>[
+  _SettingsCategoryDefinition(
+    id: 'support',
+    titleKey: AppStringKeys.mithkaProTitle,
+    icon: HeroAppIcons.heart,
+    selectedIcon: HeroAppIcons.solidHeart,
+    destinationIds: ['mithka-pro'],
+  ),
   _SettingsCategoryDefinition(
     id: 'notifications',
     titleKey: AppStringKeys.notificationNotifications,

@@ -69,6 +69,7 @@ import 'history/message_history_settings.dart';
 import 'history/message_history_store.dart';
 import 'l10n/app_locale_controller.dart';
 import 'l10n/app_localizations.dart';
+import 'media/video_codecs.dart';
 import 'media/video_playback_reporting.dart';
 import 'media/video_view_compatibility.dart';
 import 'notifications/in_app_notification_banner.dart';
@@ -101,6 +102,7 @@ import 'settings/privacy_security/filter_rule_pack_store.dart';
 import 'settings/privacy_security/ghost_mode_controller.dart';
 import 'settings/privacy_security/hidden_sender_store.dart';
 import 'settings/privacy_security/keyword_blocker.dart';
+import 'settings/privacy_security/message_filter_settings.dart';
 import 'settings/privacy_security/safety_notice_controller.dart';
 import 'settings/privacy_security/sensitive_content_controller.dart';
 import 'tdlib/forum_topic_index.dart';
@@ -141,6 +143,7 @@ Future<SharedPreferences?> _optionalPreferences() async {
 }
 
 Future<void> main(List<String> arguments) async {
+  installVideoCodecs();
   if (supportsDesktopVideoWindows) {
     final videoArguments = await FVideoDesktopWindows.initialize(arguments);
     if (videoArguments != null) {
@@ -326,6 +329,7 @@ Future<void> _bootstrapAndRunApp() async {
   DesktopHotkeyController.initializeShared(prefs, replace: true);
   KeywordBlocker.shared.initialize(prefs);
   FilterRulePackStore.shared.initialize(prefs);
+  MessageFilterSettings.shared.initialize(prefs);
   LinkPreviewFixer.shared.initialize(prefs);
   HiddenSenderStore.shared.initialize(prefs);
   AppHaptics.shared.initialize(prefs);
@@ -751,6 +755,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
         _autoDownload.initialize(widget.prefs);
         KeywordBlocker.shared.initialize(widget.prefs);
         FilterRulePackStore.shared.initialize(widget.prefs);
+        MessageFilterSettings.shared.initialize(widget.prefs);
         HiddenSenderStore.shared.initialize(widget.prefs);
         CountryMessageFilter.shared.initialize(widget.prefs);
         GroupScheduledDeletionController.shared.initialize(widget.prefs);

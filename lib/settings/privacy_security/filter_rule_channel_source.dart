@@ -24,6 +24,7 @@ class FilterRulePack {
     required this.name,
     required this.edition,
     required this.risk,
+    this.riskCode,
     required this.count,
     required this.recommended,
     required this.channelMessageId,
@@ -37,8 +38,14 @@ class FilterRulePack {
   /// 'targeted' (recommended, low false-positive) or 'broad' (wider net).
   final String edition;
 
-  /// Channel-provided risk label, shown verbatim as catalog content.
+  /// Risk label from the catalog (Chinese 低/中/高), kept verbatim for older
+  /// clients that display it as-is. New clients localize [riskCode] instead.
   final String risk;
+
+  /// Risk code from the catalog ('low' / 'medium' / 'high'). The UI maps it
+  /// to a localized label; an unknown code falls back to the raw string.
+  /// Null when an older catalog omits it.
+  final String? riskCode;
   final int count;
   final bool recommended;
 
@@ -61,6 +68,7 @@ class FilterRulePack {
     'name': name,
     'edition': edition,
     'risk': risk,
+    'riskCode': riskCode,
     'count': count,
     'recommended': recommended,
     'file': channelMessageId,
@@ -72,6 +80,7 @@ class FilterRulePack {
     name: name,
     edition: edition,
     risk: risk,
+    riskCode: riskCode,
     count: count,
     recommended: recommended,
     channelMessageId: channelMessageId,
@@ -186,6 +195,7 @@ class FilterRuleChannelSource {
           name: name,
           edition: (item['edition'] as String?)?.trim() ?? 'broad',
           risk: (item['risk'] as String?)?.trim() ?? '',
+          riskCode: (item['riskCode'] as String?)?.trim(),
           count: (item['count'] as num?)?.toInt() ?? 0,
           recommended: item['recommended'] == true,
           channelMessageId: file,

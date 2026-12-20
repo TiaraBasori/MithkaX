@@ -420,6 +420,7 @@ abstract final class AppStringKeys {
   static const accountBackupLoadSessionTitle = 'accountBackupLoadSessionTitle';
   static const accountBackupNotice = 'accountBackupNotice';
   static const accountBackupNoticeAndroid = 'accountBackupNoticeAndroid';
+  static const accountBackupNoticeDeviceOnly = 'accountBackupNoticeDeviceOnly';
   static const accountBackupNoticeICloud = 'accountBackupNoticeICloud';
   static const accountBackupNoticeWithLocal = 'accountBackupNoticeWithLocal';
   static const accountBackupRestore = 'accountBackupRestore';
@@ -468,6 +469,9 @@ abstract final class AppStringKeys {
   static const supporterPlansRetry = 'supporterPlansRetry';
   static const supporterPlansUnavailable = 'supporterPlansUnavailable';
   static const supporterPurchasePending = 'supporterPurchasePending';
+  static const supporterReviewAppGallery = 'supporterReviewAppGallery';
+  static const supporterAppGalleryUnavailable =
+      'supporterAppGalleryUnavailable';
   static const supporterPurchaseSuccess = 'supporterPurchaseSuccess';
   static const supporterPurchasing = 'supporterPurchasing';
   static const supporterRestoreSuccess = 'supporterRestoreSuccess';
@@ -1331,7 +1335,10 @@ abstract final class AppStringKeys {
   static const chatInlineSwitchButtonUnsupported =
       'chatInlineSwitchButtonUnsupported';
   static const chatJoinChannel = 'chatJoinChannel';
+  static const chatJoinDeclined = 'chatJoinDeclined';
   static const chatJoinGroup = 'chatJoinGroup';
+  static const chatJoinGuardBotApprovalRequired =
+      'chatJoinGuardBotApprovalRequired';
   static const chatJoinRequestPending = 'chatJoinRequestPending';
   static const chatJoinRequestSent = 'chatJoinRequestSent';
   static const chatLeaveAndDeleteDescription = 'chatLeaveAndDeleteDescription';
@@ -2476,6 +2483,7 @@ abstract final class AppStringKeys {
   static const instantViewRetry = 'instantViewRetry';
   static const filterRulePackDownloadFailed = 'filterRulePackDownloadFailed';
   static const filterRulePackMeta = 'filterRulePackMeta';
+  static const filterRulePackRecommended = 'filterRulePackRecommended';
   static const filterRulePacksBroad = 'filterRulePacksBroad';
   static const filterRulePacksDescription = 'filterRulePacksDescription';
   static const filterRulePacksEmpty = 'filterRulePacksEmpty';
@@ -2484,6 +2492,10 @@ abstract final class AppStringKeys {
   static const filterRulePacksRefresh = 'filterRulePacksRefresh';
   static const filterRulePacksTargeted = 'filterRulePacksTargeted';
   static const filterRulePacksTitle = 'filterRulePacksTitle';
+  static const filterRuleRiskHigh = 'filterRuleRiskHigh';
+  static const filterRuleRiskLow = 'filterRuleRiskLow';
+  static const filterRuleRiskMedium = 'filterRuleRiskMedium';
+  static const filteredMessageHint = 'filteredMessageHint';
   static const keywordBlockerAddFromMessageTitle =
       'keywordBlockerAddFromMessageTitle';
   static const keywordBlockerDescription = 'keywordBlockerDescription';
@@ -2689,6 +2701,15 @@ abstract final class AppStringKeys {
   static const messageBubbleForwardedFrom = 'messageBubbleForwardedFrom';
   static const messageBubbleViaBot = 'messageBubbleViaBot';
   static const messageBubbleTranslating = 'messageBubbleTranslating';
+  static const messageFilterExemptManaged = 'messageFilterExemptManaged';
+  static const messageFilterExemptManagedHint =
+      'messageFilterExemptManagedHint';
+  static const messageFilterExemptPrivate = 'messageFilterExemptPrivate';
+  static const messageFilterExemptPrivateHint =
+      'messageFilterExemptPrivateHint';
+  static const messageFilterSection = 'messageFilterSection';
+  static const messageFilterShowFiltered = 'messageFilterShowFiltered';
+  static const messageFilterShowFilteredHint = 'messageFilterShowFilteredHint';
   static const messageRepliesEmpty = 'messageRepliesEmpty';
   static const messageLeaveAComment = 'messageLeaveAComment';
   static const messageRepliesTitle = 'messageRepliesTitle';
@@ -3577,6 +3598,7 @@ abstract final class AppStringKeys {
   static const storyChoose = 'storyChoose';
   static const storyChooseDestination = 'storyChooseDestination';
   static const storyChooseMedia = 'storyChooseMedia';
+  static const storyChoosePhotos = 'storyChoosePhotos';
   static const storyChooseMediaHint = 'storyChooseMediaHint';
   static const storyClickableAreas = 'storyClickableAreas';
   static const storyClickableAreasHint = 'storyClickableAreasHint';
@@ -5148,6 +5170,8 @@ abstract final class AppStringKeys {
       'groupAdministrationValue1Pending';
   static const groupAdministrationValue1PurchaseOptions =
       'groupAdministrationValue1PurchaseOptions';
+  static const groupAdministrationValue1ReadyToLaunch =
+      'groupAdministrationValue1ReadyToLaunch';
   static const loginPurchaseSupportValue1 = 'loginPurchaseSupportValue1';
   static const mediaSendPreviewValue1ToValue2 =
       'mediaSendPreviewValue1ToValue2';
@@ -5860,6 +5884,8 @@ abstract final class AppStringKeys {
   static const storyPublished = 'storyPublished';
   static const storyPublishedCount = 'storyPublishedCount';
   static const storyStealthViewsHidden = 'storyStealthViewsHidden';
+
+  /// Counted (`AppStrings.plural`): `{count}` views.
   static const storyViewCount = 'storyViewCount';
   static const storyNotifyEnable = 'storyNotifyEnable';
   static const storyNotifyMute = 'storyNotifyMute';

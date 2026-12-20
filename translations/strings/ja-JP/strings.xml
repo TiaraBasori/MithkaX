@@ -51,6 +51,7 @@
     <string name="accountBackupLoginICloud">このアカウントを iCloud キーチェーンに保存</string>
     <string name="accountBackupNotice">端末の Keychain には TDLib のセッションファイルのみ保存されます。メッセージデータベース、メディア、ログ、キャッシュはバックアップされません。この Keychain 項目を新しい端末へ移行するには、暗号化された端末バックアップから復元してください。</string>
     <string name="accountBackupNoticeAndroid">Android バックアップには TDLib の認証セッションだけが保存されます。メッセージ、メディア、ログ、キャッシュは保存されません。</string>
+    <string name="accountBackupNoticeDeviceOnly">この端末には Telegram のログインセッションのみが保存され、同期されません。アカウントを端末から削除するか、Mithka をアンインストールすると、バックアップも削除されます。</string>
     <string name="accountBackupNoticeICloud">iCloud キーチェーンには TDLib の認証セッションだけが保存されます。メッセージ、メディア、ログ、キャッシュは保存されません。</string>
     <string name="accountBackupNoticeWithLocal">クラウドバックアップは暗号化された端末バックアップと一緒に移行できます。この端末に保存したバックアップは別に保管され、同期されません。保存されるのは TDLib の認証セッションだけで、メッセージ、メディア、ログ、キャッシュは含まれません。</string>
     <string name="accountBackupRestore">復元</string>
@@ -1121,7 +1122,9 @@
     <string name="chatInputBarUseInlineMode">インラインモードを使用する</string>
     <string name="chatInputResizeMessageInput">入力欄の高さを調整</string>
     <string name="chatJoinChannel">チャンネルに参加</string>
+    <string name="chatJoinDeclined">参加申請が拒否されました</string>
     <string name="chatJoinGroup">グループに参加</string>
+    <string name="chatJoinGuardBotApprovalRequired">このチャットへの参加にはガードボットの承認が必要です</string>
     <string name="chatJoinRequestPending">参加申請済み、承認待ちです</string>
     <string name="chatJoinRequestSent">参加申請を送信しました</string>
     <string name="chatLeaveAndDeleteDescription">「{value1}」から退出し、チャット一覧から削除します。他のメンバーのメッセージは削除されません。</string>
@@ -1714,14 +1717,19 @@
     <string name="fileDetailOpen">開く</string>
     <string name="filterRulePackDownloadFailed">このルールパックをダウンロードできませんでした。</string>
     <string name="filterRulePackMeta">{value1} 件のルール · リスク {value2} · {value3}</string>
-    <string name="filterRulePacksBroad">広範囲</string>
+    <string name="filterRulePackRecommended">おすすめ</string>
+    <string name="filterRulePacksBroad">ルールパック2</string>
     <string name="filterRulePacksDescription">ルールパックはメタデータチャンネルからダウンロードされ、キーワードブロッカーに反映されます。有効にしたパックは一致するメッセージを非表示にします。手動のキーワードは別途保持されます。すべてのパックは既定でオフです。</string>
     <string name="filterRulePacksEmpty">利用可能なルールパックがありません。</string>
     <string name="filterRulePacksEnabledCount">{value1} 件有効</string>
     <string name="filterRulePacksLoadFailed">ルールパックを読み込めませんでした。接続を確認して更新してください。</string>
     <string name="filterRulePacksRefresh">更新</string>
-    <string name="filterRulePacksTargeted">ターゲット · 推奨</string>
-    <string name="filterRulePacksTitle">フィルタールールパック</string>
+    <string name="filterRulePacksTargeted">ルールパック1</string>
+    <string name="filterRulePacksTitle">内蔵広告フィルター</string>
+    <string name="filterRuleRiskHigh">高</string>
+    <string name="filterRuleRiskLow">低</string>
+    <string name="filterRuleRiskMedium">中</string>
+    <string name="filteredMessageHint">メッセージはフィルタ済み。長押しで表示</string>
     <string name="gallerySendLiveAsVideo">動画として送信</string>
     <string name="gallerySendOriginal">オリジナル</string>
     <string name="generalAdvancedAutomaticDownload">自動ダウンロードの詳細設定</string>
@@ -1931,6 +1939,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} さんがメンバーに参加しました</string>
     <string name="groupAdministrationValue1Pending">{value1} 保留中</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} 購入オプション</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1} 件開始可能</string>
     <string name="groupAdministrationViaSharedFolder">共有フォルダー経由</string>
     <string name="groupAppearanceAutomaticTranslation">自動翻訳</string>
     <string name="groupAppearanceBoostLevel">現在のブーストレベル: {value1}</string>
@@ -2511,6 +2520,13 @@
     <string name="messageChecklistNewTask">新しいチェックリストタスク</string>
     <string name="messageChecklistProgress">{value2} 件中 {value1} 件完了</string>
     <string name="messageChecklistTaskHint">タスクの説明</string>
+    <string name="messageFilterExemptManaged">管理中のチャットではフィルタしない</string>
+    <string name="messageFilterExemptManagedHint">自分がオーナーまたは管理者のチャットにはフィルタを適用しません。</string>
+    <string name="messageFilterExemptPrivate">プライベートチャットではフィルタしない</string>
+    <string name="messageFilterExemptPrivateHint">プライベートチャット（ボットやシークレットチャットを含む）にはキーワードとルールパックのフィルタを適用しません。</string>
+    <string name="messageFilterSection">メッセージフィルタリング</string>
+    <string name="messageFilterShowFiltered">フィルタ済みメッセージを表示</string>
+    <string name="messageFilterShowFilteredHint">フィルタ済みメッセージは半透明のプレースホルダーバブルで表示され、長押しで内容を確認できます。</string>
     <string name="messageLeaveAComment">コメントを残す</string>
     <string name="messageLinkCopied">リンクをコピーしました</string>
     <string name="messageLinkCopyEmail">メールをコピー</string>
@@ -3589,6 +3605,7 @@
     <string name="storyChoose">選択</string>
     <string name="storyChooseDestination">投稿先を選択</string>
     <string name="storyChooseMedia">写真または動画を選択</string>
+    <string name="storyChoosePhotos">写真を選択</string>
     <string name="storyChooseMediaHint">タップして選択 · 長い動画は60秒ごとに分割されます</string>
     <string name="storyClickableAreas">タップ可能なエリア</string>
     <string name="storyClickableAreasHint">リンク、リアクション、場所を追加</string>
@@ -3742,6 +3759,8 @@
     <string name="supporterPlansRetry">もう一度試す</string>
     <string name="supporterPlansUnavailable">現在プランを利用できません。しばらくしてからお試しください。</string>
     <string name="supporterPurchasePending">購入は保留中です。確認されるとサポーターが有効になります。</string>
+    <string name="supporterReviewAppGallery">AppGallery で Mithka を評価</string>
+    <string name="supporterAppGalleryUnavailable">AppGallery を開けませんでした</string>
     <string name="supporterPurchaseSuccess">Mithka X のご支援ありがとうございます。</string>
     <string name="supporterPurchasing">購入を完了中…</string>
     <string name="supporterRestoreSuccess">サポーターを復元しました。</string>
@@ -4348,8 +4367,10 @@
     <string name="profilePhotoDeleteFromHistory">履歴から削除</string>
     <string name="storyPublished">ストーリーを公開しました</string>
     <string name="storyPublishedCount">{count} 件のストーリーを公開しました</string>
-    <string name="storyStealthViewsHidden">ステルスモード · 閲覧者は非表示</string>
-    <string name="storyViewCount">{count} 回閲覧</string>
+    <string name="storyStealthViewsHidden">ステルスモード · 閲覧数は非表示</string>
+    <plurals name="storyViewCount">
+        <item quantity="other">{count} 回閲覧</item>
+    </plurals>
     <string name="storyNotifyEnable">ストーリー通知をオンにする</string>
     <string name="storyNotifyMute">ストーリー通知をオフにする</string>
     <string name="storyStealthActive">ステルスモードが有効です</string>

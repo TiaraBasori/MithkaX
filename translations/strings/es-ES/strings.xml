@@ -51,6 +51,7 @@
     <string name="accountBackupLoginICloud">Guardar esta cuenta en el llavero de iCloud</string>
     <string name="accountBackupNotice">Solo el archivo de sesión de TDLib se guarda en Keychain del dispositivo. No se guardan bases de datos de mensajes, medios, registros ni cachés. Para transferir este elemento de Keychain a un dispositivo nuevo, restaura desde una copia de seguridad cifrada del dispositivo.</string>
     <string name="accountBackupNoticeAndroid">Solo se guarda la sesión de autorización de TDLib en Android Backup. Los mensajes, archivos multimedia, registros y cachés no se guardan.</string>
+    <string name="accountBackupNoticeDeviceOnly">Solo se guarda la sesión de Telegram en este dispositivo. No se sincroniza. Al quitar la cuenta o desinstalar Mithka, se elimina la copia de seguridad.</string>
     <string name="accountBackupNoticeICloud">Solo se guarda la sesión de autorización de TDLib en el llavero de iCloud. Los mensajes, archivos multimedia, registros y cachés no se guardan.</string>
     <string name="accountBackupNoticeWithLocal">Las copias en la nube pueden transferirse con una copia cifrada del dispositivo. Una copia guardada en este dispositivo se mantiene separada y nunca se sincroniza. Solo se guarda la sesión de autorización de TDLib; no se guardan mensajes, archivos multimedia, registros ni cachés.</string>
     <string name="accountBackupRestore">Restaurar</string>
@@ -1122,7 +1123,9 @@
     <string name="chatInputBarUseInlineMode">Usar el modo en línea</string>
     <string name="chatInputResizeMessageInput">Cambiar tamaño del cuadro de mensaje</string>
     <string name="chatJoinChannel">Unirse al canal</string>
+    <string name="chatJoinDeclined">Solicitud rechazada</string>
     <string name="chatJoinGroup">Unirse al grupo</string>
+    <string name="chatJoinGuardBotApprovalRequired">Este chat requiere la aprobación de su bot guardián</string>
     <string name="chatJoinRequestPending">Solicitud enviada, pendiente de aprobación</string>
     <string name="chatJoinRequestSent">Solicitud enviada</string>
     <string name="chatLeaveAndDeleteDescription">Salir de «{value1}» y quitarlo de tu lista de chats. No se eliminarán los mensajes para otros miembros.</string>
@@ -1721,14 +1724,19 @@
     <string name="fileDetailOpen">Abrir</string>
     <string name="filterRulePackDownloadFailed">No se pudo descargar este paquete de reglas.</string>
     <string name="filterRulePackMeta">{value1} reglas · riesgo {value2} · {value3}</string>
-    <string name="filterRulePacksBroad">Amplio</string>
+    <string name="filterRulePackRecommended">Recomendado</string>
+    <string name="filterRulePacksBroad">Paquete de reglas 2</string>
     <string name="filterRulePacksDescription">Los paquetes de reglas se descargan del canal de metadatos y se aplican al bloqueador de palabras clave. Los paquetes activados ocultan los mensajes coincidentes; tus palabras clave manuales se mantienen aparte. Todos los paquetes están desactivados por defecto.</string>
     <string name="filterRulePacksEmpty">No hay paquetes de reglas disponibles.</string>
     <string name="filterRulePacksEnabledCount">{value1} activado(s)</string>
     <string name="filterRulePacksLoadFailed">No se pudieron cargar los paquetes de reglas. Comprueba tu conexión y actualiza.</string>
     <string name="filterRulePacksRefresh">Actualizar</string>
-    <string name="filterRulePacksTargeted">Específico · Recomendado</string>
-    <string name="filterRulePacksTitle">Paquetes de reglas de filtrado</string>
+    <string name="filterRulePacksTargeted">Paquete de reglas 1</string>
+    <string name="filterRulePacksTitle">Filtro de anuncios integrado</string>
+    <string name="filterRuleRiskHigh">Alto</string>
+    <string name="filterRuleRiskLow">Bajo</string>
+    <string name="filterRuleRiskMedium">Medio</string>
+    <string name="filteredMessageHint">Mensaje filtrado, mantén pulsado para ver</string>
     <string name="gallerySendLiveAsVideo">Enviar como vídeo</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Descarga automática avanzada</string>
@@ -1938,6 +1946,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} miembros unidos</string>
     <string name="groupAdministrationValue1Pending">{value1} pendiente</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} opciones de compra</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1} listos para lanzar</string>
     <string name="groupAdministrationViaSharedFolder">A través de una carpeta compartida</string>
     <string name="groupAppearanceAutomaticTranslation">Traducción automática</string>
     <string name="groupAppearanceBoostLevel">Nivel de impulso actual: {value1}</string>
@@ -2518,6 +2527,13 @@
     <string name="messageChecklistNewTask">Nueva tarea de la lista</string>
     <string name="messageChecklistProgress">{value1} de {value2} completadas</string>
     <string name="messageChecklistTaskHint">Descripción de la tarea</string>
+    <string name="messageFilterExemptManaged">No filtrar en chats que administro</string>
+    <string name="messageFilterExemptManagedHint">Los chats donde soy propietario o administrador omiten el filtrado.</string>
+    <string name="messageFilterExemptPrivate">No filtrar en chats privados</string>
+    <string name="messageFilterExemptPrivateHint">Los chats privados (incluidos bots y chats secretos) omiten el filtrado por palabras clave y paquetes de reglas.</string>
+    <string name="messageFilterSection">Filtrado de mensajes</string>
+    <string name="messageFilterShowFiltered">Mostrar mensajes filtrados</string>
+    <string name="messageFilterShowFilteredHint">Los mensajes filtrados aparecen como una burbuja translúcida; mantén pulsado para verlos.</string>
     <string name="messageLeaveAComment">Deja un comentario</string>
     <string name="messageLinkCopied">Enlace copiado</string>
     <string name="messageLinkCopyEmail">Copiar correo</string>
@@ -3601,6 +3617,7 @@
     <string name="storyChoose">Elegir</string>
     <string name="storyChooseDestination">Elige dónde publicar</string>
     <string name="storyChooseMedia">Elige fotos o vídeos</string>
+    <string name="storyChoosePhotos">Elegir fotos</string>
     <string name="storyChooseMediaHint">Toca para explorar · los vídeos largos se dividen en historias de 60 segundos</string>
     <string name="storyClickableAreas">Áreas interactivas</string>
     <string name="storyClickableAreasHint">Añade un enlace, una reacción o un lugar</string>
@@ -3754,6 +3771,8 @@
     <string name="supporterPlansRetry">Intentar de nuevo</string>
     <string name="supporterPlansUnavailable">Los planes no están disponibles ahora. Inténtalo más tarde.</string>
     <string name="supporterPurchasePending">Tu compra está pendiente. El apoyo se activará cuando se confirme.</string>
+    <string name="supporterReviewAppGallery">Valorar Mithka en AppGallery</string>
+    <string name="supporterAppGalleryUnavailable">No se pudo abrir AppGallery</string>
     <string name="supporterPurchaseSuccess">Gracias por apoyar a Mithka X.</string>
     <string name="supporterPurchasing">Completando compra…</string>
     <string name="supporterRestoreSuccess">Apoyo restaurado.</string>
@@ -4367,7 +4386,10 @@
     <string name="storyPublished">Story publicada</string>
     <string name="storyPublishedCount">{count} stories publicadas</string>
     <string name="storyStealthViewsHidden">Modo sigiloso · visitas ocultas</string>
-    <string name="storyViewCount">{count} visualizaciones</string>
+    <plurals name="storyViewCount">
+        <item quantity="one">{count} visualización</item>
+        <item quantity="other">{count} visualizaciones</item>
+    </plurals>
     <string name="storyNotifyEnable">Activar notificaciones de stories</string>
     <string name="storyNotifyMute">Silenciar notificaciones de stories</string>
     <string name="storyStealthActive">Modo sigiloso activo</string>

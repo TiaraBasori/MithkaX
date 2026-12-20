@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
+import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/profile/profile_common_groups_view.dart';
@@ -210,9 +211,11 @@ void main() {
   testWidgets('bot with a main app and group access shows both actions', (
     tester,
   ) async {
-    user['type'] = {'@type': 'userTypeBot'};
-    user['bot_has_main_app'] = true;
-    user['bot_nochats'] = false;
+    user['type'] = {
+      '@type': 'userTypeBot',
+      'has_main_web_app': true,
+      'can_join_groups': true,
+    };
     await pumpProfile(tester);
     expect(find.text('Open app'), findsOneWidget);
     expect(find.text('Add to group'), findsOneWidget);
@@ -220,15 +223,18 @@ void main() {
   });
 
   testWidgets('bot without chats access hides Add to group', (tester) async {
-    user['type'] = {'@type': 'userTypeBot'};
-    user['bot_nochats'] = true;
+    user['type'] = {'@type': 'userTypeBot', 'can_join_groups': false};
     await pumpProfile(tester);
     expect(find.text('Add to group'), findsNothing);
+    expect(find.text('Open app'), findsNothing);
     while (tester.takeException() != null) {}
   });
 
   testWidgets('verified user carries the badge', (tester) async {
-    user['is_verified'] = true;
+    user['verification_status'] = {
+      '@type': 'verificationStatus',
+      'is_verified': true,
+    };
     await pumpProfile(tester);
     expect(find.byKey(const ValueKey('profileVerifiedBadge')), findsOneWidget);
     while (tester.takeException() != null) {}
@@ -237,6 +243,66 @@ void main() {
   testWidgets('unverified user has no badge', (tester) async {
     await pumpProfile(tester);
     expect(find.byKey(const ValueKey('profileVerifiedBadge')), findsNothing);
+    while (tester.takeException() != null) {}
+  });
+
+  testWidgets('bot-verified user does not carry the Telegram verified badge', (
+    tester,
+  ) async {
+    fullInfo['bot_verification'] = {
+      '@type': 'botVerification',
+      'bot_user_id': 700,
+      'custom_description': {
+        '@type': 'formattedText',
+        'text': 'verified by a bot',
+      },
+    };
+    await pumpProfile(tester);
+    expect(find.byKey(const ValueKey('profileVerifiedBadge')), findsNothing);
+    while (tester.takeException() != null) {}
+  });
+
+  testWidgets('the eye toggle hides and restores the info-card phone row', (
+    tester,
+  ) async {
+    user['phone_number'] = '+1234567890';
+    await pumpProfile(tester);
+    final phoneValue = find.byWidgetPredicate(
+      (w) =>
+          w is Text &&
+          (w.data ?? '').contains('234') &&
+          (w.data ?? '').contains('567'),
+    );
+    expect(find.text('Phone'), findsOneWidget);
+    expect(phoneValue, findsOneWidget);
+    // Hidden: the whole row goes absent, so its long-press copy affordance
+    // disappears with it — the same semantics the header's hidePhone uses.
+    await tester.tap(find.byIcon(HeroAppIcons.eyeSlash.data));
+    await tester.pump();
+    expect(find.text('Phone'), findsNothing);
+    expect(phoneValue, findsNothing);
+    // Toggled back: the row returns.
+    await tester.tap(find.byIcon(HeroAppIcons.eye.data));
+    await tester.pump();
+    expect(find.text('Phone'), findsOneWidget);
+    expect(phoneValue, findsOneWidget);
+    while (tester.takeException() != null) {}
+  });
+
+  testWidgets('a profile without a phone number renders no eye toggle', (
+    tester,
+  ) async {
+    // ID/username identity lines still render, but there is no phone row to
+    // hide, so the eye must be absent.
+    user['usernames'] = {
+      '@type': 'usernames',
+      'active_usernames': ['peerhandle'],
+    };
+    await pumpProfile(tester);
+    expect(find.byKey(const ValueKey('profileUsernamePill')), findsOneWidget);
+    expect(find.text('Phone'), findsNothing);
+    expect(find.byIcon(HeroAppIcons.eyeSlash.data), findsNothing);
+    expect(find.byIcon(HeroAppIcons.eye.data), findsNothing);
     while (tester.takeException() != null) {}
   });
 

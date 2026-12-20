@@ -22,7 +22,7 @@ import '../../contacts/contacts_view.dart';
 import '../../contacts/create_group_view.dart';
 import '../../moments/story_authoring_view.dart';
 import '../../moments/story_viewer_view.dart';
-import '../../platform/ohos_support.dart';
+import '../../profile/adaptive_profile_launcher.dart';
 import '../../profile/profile_view.dart';
 import '../../profile/qr_code_view.dart';
 import '../../settings/appearance/appearance_view.dart';
@@ -124,7 +124,9 @@ Future<void> openLink(
       keepTelegramInApp: keepTelegramInApp,
     );
   } catch (_) {
+    if (!context.mounted) return;
     if (!await _openTelegramFallback(
+          context,
           nav,
           fallbackLink,
           sourceChat: sourceChat,
@@ -215,6 +217,7 @@ Future<void> _dispatchInternalLinkType(
     case 'internalLinkTypePublicChat':
       final username = type.str('chat_username') ?? '';
       final opened = await _openPublicChat(
+        context,
         nav,
         username,
         draftText: type.str('draft_text') ?? '',
@@ -402,8 +405,8 @@ Future<void> _dispatchInternalLinkType(
         'token': type.str('token') ?? '',
       });
       final uid = user.int64('id');
-      if (uid != null) {
-        await _openUser(nav, uid, sourceChat: sourceChat, query: query);
+      if (uid != null && context.mounted) {
+        await _openUser(context, uid, query: query);
       }
     case 'internalLinkTypeDirectMessagesChat':
       await _openDirectMessagesChat(
@@ -445,7 +448,7 @@ Future<void> _dispatchInternalLinkType(
     case 'internalLinkTypeLiveStory':
       await _openLiveStory(nav, type, query: query);
     case 'internalLinkTypeNewStory':
-      if (!isOhos && nav.mounted) {
+      if (nav.mounted) {
         await nav.push(
           MaterialPageRoute<void>(builder: (_) => const StoryAuthoringView()),
         );
@@ -616,6 +619,7 @@ Future<void> _dispatchInternalLinkType(
       }
     default:
       if (!await _openTelegramFallback(
+            context,
             nav,
             link,
             sourceChat: sourceChat,
@@ -905,6 +909,7 @@ int? telegramFallbackMessageId(String link) {
 }
 
 Future<bool> _openTelegramFallback(
+  BuildContext context,
   NavigatorState nav,
   String link, {
   InternalChatLinkTarget? sourceChat,
@@ -921,13 +926,14 @@ Future<bool> _openTelegramFallback(
     final params = uri.queryParameters;
     final userId = int.tryParse(params['id'] ?? '');
     if (host == 'user' && userId != null) {
-      return _openUser(nav, userId, sourceChat: sourceChat, query: query);
+      return _openUser(context, userId, query: query);
     }
     if (host == 'resolve') {
       final username = params['domain'] ?? params['username'];
       final messageId = telegramFallbackMessageId(link);
       if (username != null && username.trim().isNotEmpty) {
         return _openPublicChat(
+          context,
           nav,
           username.trim(),
           initialMessageId: messageId,
@@ -981,6 +987,7 @@ Future<bool> _openTelegramFallback(
   if (!isPublicTelegramUsername(first)) return false;
 
   return _openPublicChat(
+    context,
     nav,
     first,
     initialMessageId: telegramFallbackMessageId(link),
@@ -990,23 +997,21 @@ Future<bool> _openTelegramFallback(
 }
 
 Future<bool> _openUser(
-  NavigatorState nav,
+  BuildContext context,
   int userId, {
-  InternalChatLinkTarget? sourceChat,
   _TdLinkQuery? query,
 }) async {
   final queryAccount = query ?? TdClient.shared.query;
   try {
-    final chat = await queryAccount({
-      '@type': 'createPrivateChat',
-      'user_id': userId,
-      'force': false,
-    });
-    await _openChat(
-      nav,
-      chat.int64('id'),
-      sourceChat: sourceChat,
-      query: queryAccount,
+    // A user link opens the person's profile, not a conversation. Resolve the
+    // name through the source account so the profile (and any desktop window
+    // title) starts with the right label even before the page loads the user.
+    final user = await queryAccount({'@type': 'getUser', 'user_id': userId});
+    if (!context.mounted) return false;
+    await openAdaptiveUserProfile(
+      context,
+      userId: userId,
+      name: TDParse.userName(user).trim(),
     );
     return true;
   } catch (_) {
@@ -1015,6 +1020,7 @@ Future<bool> _openUser(
 }
 
 Future<bool> _openPublicChat(
+  BuildContext context,
   NavigatorState nav,
   String username, {
   int? initialMessageId,
@@ -1028,6 +1034,16 @@ Future<bool> _openPublicChat(
       '@type': 'searchPublicChat',
       'username': username,
     });
+    if (!context.mounted) return false;
+    // A username that resolves to a person opens their profile; channels,
+    // supergroups and basic groups keep opening the conversation.
+    final chatType = chat.obj('type');
+    if (chatType?.str('@type') == 'chatTypePrivate') {
+      final userId = chatType?.int64('user_id');
+      if (userId != null) {
+        return _openUser(context, userId, query: queryAccount);
+      }
+    }
     final chatId = chat.int64('id');
     if (chatId != null && draftText.trim().isNotEmpty) {
       await _setChatDraft(chatId, {
@@ -1942,8 +1958,8 @@ Future<void> _createManagedBotFromLink(
     'via_link': true,
   });
   final userId = user.int64('id');
-  if (userId != null) {
-    await _openUser(nav, userId, sourceChat: sourceChat, query: queryAccount);
+  if (userId != null && context.mounted) {
+    await _openUser(context, userId, query: queryAccount);
   }
 }
 

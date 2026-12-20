@@ -260,7 +260,7 @@ class _DirectMessagesTopicRow extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: unread
                                 ? FontWeight.w600
-                                : FontWeight.w600,
+                                : FontWeight.w500,
                           ),
                         ),
                       ),
@@ -684,7 +684,11 @@ class _ChannelDirectMessageTopicViewState
     try {
       await _controller.sendText(value, replyToMessageId: replyToMessageId);
     } catch (error) {
-      if (mounted) showToast(context, error.toString());
+      if (!mounted) return;
+      // A failed send must not swallow the composed message: put it back
+      // unless the user already started typing a new one.
+      if (_text.text.isEmpty) _text.text = value;
+      showToast(context, error.toString());
     }
   }
 

@@ -51,6 +51,7 @@
     <string name="accountBackupLoginICloud">Back up this account to iCloud Keychain</string>
     <string name="accountBackupNotice">Only the TDLib session file is stored in the device Keychain. Message databases, media, logs, and caches are not backed up. To transfer this Keychain item to a new device, restore from an encrypted device backup.</string>
     <string name="accountBackupNoticeAndroid">Only the TDLib authorization session is stored in Android Backup. Messages, media, logs, and caches are not backed up.</string>
+    <string name="accountBackupNoticeDeviceOnly">Only the Telegram sign-in session is saved on this device. It does not sync. Removing the account or uninstalling Mithka deletes its backup.</string>
     <string name="accountBackupNoticeICloud">Only the TDLib authorization session is stored in iCloud Keychain. Messages, media, logs, and caches are not backed up.</string>
     <string name="accountBackupNoticeWithLocal">Cloud backups can move with your encrypted device backup. A backup saved on this device stays separate and is never synced. Only the TDLib authorization session is stored; messages, media, logs, and caches are not backed up.</string>
     <string name="accountBackupRestore">Restore</string>
@@ -1122,7 +1123,9 @@
     <string name="chatInputBarUseInlineMode">Use inline mode</string>
     <string name="chatInputResizeMessageInput">Resize message input</string>
     <string name="chatJoinChannel">Join channel</string>
+    <string name="chatJoinDeclined">Join request declined</string>
     <string name="chatJoinGroup">Join group</string>
+    <string name="chatJoinGuardBotApprovalRequired">This chat requires approval from its guard bot</string>
     <string name="chatJoinRequestPending">Join request sent, pending approval</string>
     <string name="chatJoinRequestSent">Join request sent</string>
     <string name="chatLeaveAndDeleteDescription">Leave “{value1}” and remove it from your chat list. This will not delete messages for other members.</string>
@@ -1721,14 +1724,19 @@
     <string name="fileDetailOpen">Open</string>
     <string name="filterRulePackDownloadFailed">Couldn’t download this rule pack.</string>
     <string name="filterRulePackMeta">{value1} rules · risk {value2} · {value3}</string>
-    <string name="filterRulePacksBroad">Broad</string>
+    <string name="filterRulePackRecommended">Recommended</string>
+    <string name="filterRulePacksBroad">Rule Pack 2</string>
     <string name="filterRulePacksDescription">Rule packs download from the metadata channel and feed the keyword blocker. Enabled packs hide matching messages; your manual keywords stay separate. Every pack is off by default.</string>
     <string name="filterRulePacksEmpty">No rule packs are available.</string>
     <string name="filterRulePacksEnabledCount">{value1} enabled</string>
     <string name="filterRulePacksLoadFailed">Couldn’t load rule packs. Check your connection, then refresh.</string>
     <string name="filterRulePacksRefresh">Refresh</string>
-    <string name="filterRulePacksTargeted">Targeted · Recommended</string>
-    <string name="filterRulePacksTitle">Filter Rule Packs</string>
+    <string name="filterRulePacksTargeted">Rule Pack 1</string>
+    <string name="filterRulePacksTitle">Built-in Ad Filter</string>
+    <string name="filterRuleRiskHigh">High</string>
+    <string name="filterRuleRiskLow">Low</string>
+    <string name="filterRuleRiskMedium">Medium</string>
+    <string name="filteredMessageHint">Message filtered, long-press to view</string>
     <string name="gallerySendLiveAsVideo">Send as video</string>
     <string name="gallerySendOriginal">Original</string>
     <string name="generalAdvancedAutomaticDownload">Advanced automatic download</string>
@@ -1938,6 +1946,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} joined members</string>
     <string name="groupAdministrationValue1Pending">{value1} pending</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} purchase options</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1} ready to launch</string>
     <string name="groupAdministrationViaSharedFolder">Via shared folder</string>
     <string name="groupAppearanceAutomaticTranslation">Automatic translation</string>
     <string name="groupAppearanceBoostLevel">Current boost level: {value1}</string>
@@ -2518,6 +2527,13 @@
     <string name="messageChecklistNewTask">New checklist task</string>
     <string name="messageChecklistProgress">{value1} of {value2} complete</string>
     <string name="messageChecklistTaskHint">Task description</string>
+    <string name="messageFilterExemptManaged">Don't filter in chats I manage</string>
+    <string name="messageFilterExemptManagedHint">Chats where I am owner or administrator skip filtering.</string>
+    <string name="messageFilterExemptPrivate">Don't filter in private chats</string>
+    <string name="messageFilterExemptPrivateHint">Private chats (including bots and secret chats) skip keyword and rule-pack filtering.</string>
+    <string name="messageFilterSection">Message Filtering</string>
+    <string name="messageFilterShowFiltered">Show filtered messages</string>
+    <string name="messageFilterShowFilteredHint">Filtered messages appear as a translucent placeholder bubble; long-press to view.</string>
     <string name="messageLeaveAComment">Leave a comment</string>
     <string name="messageLinkCopied">Link copied</string>
     <string name="messageLinkCopyEmail">Copy email</string>
@@ -3601,6 +3617,7 @@
     <string name="storyChoose">Choose</string>
     <string name="storyChooseDestination">Choose where to post</string>
     <string name="storyChooseMedia">Choose photos or videos</string>
+    <string name="storyChoosePhotos">Choose photos</string>
     <string name="storyChooseMediaHint">Tap to browse · long videos become 60-second stories</string>
     <string name="storyClickableAreas">Clickable areas</string>
     <string name="storyClickableAreasHint">Add link, reaction or place</string>
@@ -3754,6 +3771,8 @@
     <string name="supporterPlansRetry">Try again</string>
     <string name="supporterPlansUnavailable">Plans aren’t available right now. Try again later.</string>
     <string name="supporterPurchasePending">Your purchase is pending. Supporter will unlock once it’s confirmed.</string>
+    <string name="supporterReviewAppGallery">Review Mithka on AppGallery</string>
+    <string name="supporterAppGalleryUnavailable">Could not open AppGallery</string>
     <string name="supporterPurchaseSuccess">Thanks for supporting Mithka X.</string>
     <string name="supporterPurchasing">Completing purchase…</string>
     <string name="supporterRestoreSuccess">Supporter restored.</string>
@@ -4367,7 +4386,10 @@
     <string name="storyPublished">Story published</string>
     <string name="storyPublishedCount">{count} stories published</string>
     <string name="storyStealthViewsHidden">Stealth mode · views hidden</string>
-    <string name="storyViewCount">{count} views</string>
+    <plurals name="storyViewCount">
+        <item quantity="one">{count} view</item>
+        <item quantity="other">{count} views</item>
+    </plurals>
     <string name="storyNotifyEnable">Enable story notifications</string>
     <string name="storyNotifyMute">Mute story notifications</string>
     <string name="storyStealthActive">Stealth mode active</string>

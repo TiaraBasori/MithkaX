@@ -20,6 +20,7 @@ import '../notifications/scope_notification_settings.dart';
 import '../settings/chat_folder_service.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/keyword_blocker.dart';
+import '../settings/privacy_security/message_filter_settings.dart';
 import '../tdlib/chat_membership.dart';
 import '../tdlib/json_helpers.dart';
 import '../tdlib/td_client.dart';
@@ -29,6 +30,7 @@ import '../theme/theme_controller.dart';
 import 'chat_delete_policy.dart';
 import 'chat_list_preview.dart';
 import 'chat_removal_actions.dart';
+import 'filter_preview_resolver.dart';
 import 'local_folder_order_store.dart';
 import 'local_pin_store.dart';
 import 'playlist_folder_visibility.dart';
@@ -396,6 +398,20 @@ class ChatListViewModel extends ChangeNotifier {
   /// projections can never share one per-row flag.
   final Map<int, Map<int, bool>> _folderPins = {};
   final Map<int, bool> _joinedChatCache = {};
+
+  /// Chats where the account is creator/administrator, from the cached
+  /// basic-group/supergroup member status. Unknown reads as not-managed.
+  final Map<int, bool> _managedChatCache = {};
+  final Set<int> _resolvingManaged = {};
+
+  /// The unfiltered preview text per chat, so a policy change (exemption
+  /// toggle, keyword change, management status arriving) can re-derive the
+  /// row without waiting for the next last-message update.
+  final Map<int, String> _rawPreviewTexts = {};
+
+  /// The fallback currently shown for a chat whose last message is filtered;
+  /// its sender names the preview prefix, not the filtered message's.
+  final Map<int, FilterPreviewFallback> _previewFallbacks = {};
   final Map<String, String> _senderNames = {};
   final Map<String, Set<int>> _pendingSenderTargets = {};
   final Map<int, String?> _lastSenderKeys = {};
@@ -479,6 +495,9 @@ class ChatListViewModel extends ChangeNotifier {
     // The device-only pin switch is live: turning it on re-derives the rows,
     // turning it off releases every row it was holding at the top.
     LocalPinStore.shared.addListener(_handleLocalPinStoreChange);
+    KeywordBlocker.shared.addListener(_onTextFilterPolicyChanged);
+    MessageFilterSettings.shared.addListener(_onTextFilterPolicyChanged);
+    FilterPreviewResolver.shared.addListener(_onFilterPreviewResolved);
     if (LocalPinStore.shared.unlimitedEnabled) {
       unawaited(_refreshPinCap());
       _scheduleLocalPinSync();
@@ -628,6 +647,9 @@ class ChatListViewModel extends ChangeNotifier {
     // Also strands any bulk read whose requests are still in flight.
     _bulkReadGeneration++;
     LocalPinStore.shared.removeListener(_handleLocalPinStoreChange);
+    KeywordBlocker.shared.removeListener(_onTextFilterPolicyChanged);
+    MessageFilterSettings.shared.removeListener(_onTextFilterPolicyChanged);
+    FilterPreviewResolver.shared.removeListener(_onFilterPreviewResolved);
     LocalFolderOrderStore.shared.removeListener(_handleLocalFolderOrderChange);
     PlaylistFolderVisibility.shared.removeListener(
       _handleLocalFolderOrderChange,
@@ -2562,10 +2584,14 @@ class ChatListViewModel extends ChangeNotifier {
             s.lastChatMessage = TDParse.message(last, isChannel: isChannel);
             final content = last.obj('content');
             if (content != null) {
+              final raw = TDParse.messageText(content, isChannel: isChannel);
+              _rawPreviewTexts[id] = raw;
               s.lastMessage = _previewText(
-                TDParse.messageText(content, isChannel: isChannel),
+                raw,
                 chatId: id,
                 senderId: s.lastChatMessage?.senderId,
+                kind: s.kind,
+                lastMessageId: s.lastMessageId,
               );
             }
           } else {
@@ -2575,9 +2601,12 @@ class ChatListViewModel extends ChangeNotifier {
             s.lastChatMessage = null;
             s.lastSender = null;
             _lastSenderKeys[id] = null;
+            _rawPreviewTexts.remove(id);
+            _previewFallbacks.remove(id);
           }
         });
         _resolveSenderIfNeeded(id, update.obj('last_message'));
+        _applyPreviewSender(id);
         _scheduleResort(chatId: id);
 
       case 'updateChatPosition':
@@ -2748,6 +2777,11 @@ class ChatListViewModel extends ChangeNotifier {
         if (chatId == null || supergroup == null) return;
         final joined = isJoinedMemberStatus(supergroup.obj('status'));
         _joinedChatCache[chatId] = joined;
+        final managed = isManagedMemberStatus(supergroup.obj('status'));
+        if (_managedChatCache[chatId] != managed) {
+          _managedChatCache[chatId] = managed;
+          _refreshPreview(chatId);
+        }
         final needsReclassification =
             (joined && _communityDirectoryChats.containsKey(chatId)) ||
             (!joined && _map.containsKey(chatId));
@@ -2959,10 +2993,13 @@ class ChatListViewModel extends ChangeNotifier {
       }
     }
     if (_meId != null) summary.isSavedMessages = summary.peerUserId == _meId;
+    _rawPreviewTexts[summary.id] = summary.lastMessage;
     summary.lastMessage = _previewText(
       summary.lastMessage,
       chatId: summary.id,
       senderId: summary.lastChatMessage?.senderId,
+      kind: summary.kind,
+      lastMessageId: summary.lastMessageId,
     );
     _indexCommunityPeer(summary.id, raw);
     _resolveForumIfNeeded(summary, raw);
@@ -2977,6 +3014,7 @@ class ChatListViewModel extends ChangeNotifier {
       _resolvePeerIfNeeded(summary);
       _applyPositions(summary.id, raw.objects('positions'));
       _resolveSenderIfNeeded(summary.id, raw.obj('last_message'));
+      _applyPreviewSender(summary.id);
       final communityId = _communityByChat[summary.id];
       if (communityId != null) {
         _verifyCommunityChatIsPublic(summary.id, communityId);
@@ -2998,12 +3036,37 @@ class ChatListViewModel extends ChangeNotifier {
     _resolvePeerIfNeeded(summary);
     _applyPositions(summary.id, raw.objects('positions'));
     _resolveSenderIfNeeded(summary.id, raw.obj('last_message'));
+    _applyPreviewSender(summary.id);
     _scheduleResort(chatId: summary.id);
 
     if (summary.kind != ChatKind.group && summary.kind != ChatKind.channel) {
       return;
     }
     unawaited(_verifyMembershipAfterIngest(summary, raw));
+    unawaited(_resolveManagedStatusIfNeeded(summary, raw));
+  }
+
+  /// Caches whether the account manages this group/channel so the preview
+  /// exemption can apply. TDLib answers getBasicGroup/getSupergroup from its
+  /// local cache, and the query rides this list's own account slot.
+  Future<void> _resolveManagedStatusIfNeeded(
+    ChatSummary summary,
+    Map<String, dynamic> raw,
+  ) async {
+    if (_managedChatCache.containsKey(summary.id)) return;
+    if (!_resolvingManaged.add(summary.id)) return;
+    try {
+      final managed = await isManagedGroupOrChannelChat(
+        summary.id,
+        chat: raw,
+        query: _chatListQuery,
+      );
+      if (_disposed) return;
+      _managedChatCache[summary.id] = managed;
+      if (managed) _refreshPreview(summary.id);
+    } finally {
+      _resolvingManaged.remove(summary.id);
+    }
   }
 
   Future<void> _verifyMembershipAfterIngest(
@@ -3282,12 +3345,135 @@ class ChatListViewModel extends ChangeNotifier {
     await prefs.setBool(_communityCollapsedKey(communityId), collapsed);
   }
 
-  String _previewText(String text, {int? chatId, int? senderId}) {
+  String _previewText(
+    String text, {
+    int? chatId,
+    int? senderId,
+    ChatKind? kind,
+    int? lastMessageId,
+  }) {
     final hidden =
         chatId != null && HiddenSenderStore.shared.hides(senderId, chatId);
-    return hidden || KeywordBlocker.shared.matches(text)
-        ? AppStringKeys.chatListBlockedPlaceholder
-        : text;
+    if (hidden) {
+      _previewFallbacks.remove(chatId);
+      return AppStringKeys.chatListBlockedPlaceholder;
+    }
+    final isManaged = chatId != null && (_managedChatCache[chatId] ?? false);
+    // The exemption policy gates ONLY keyword/pack text filtering; hidden
+    // senders stay hidden in every chat.
+    final textFiltered =
+        MessageFilterSettings.shared.textFilterApplies(
+          kind: kind,
+          isManaged: isManaged,
+        ) &&
+        KeywordBlocker.shared.matches(text);
+    if (!textFiltered) {
+      if (chatId != null) _previewFallbacks.remove(chatId);
+      return text;
+    }
+    // Filtered last message: show the latest UNFILTERED message instead of
+    // the placeholder. Until the resolver lands (or when the window holds
+    // no unfiltered message) the placeholder stays.
+    if (chatId != null) {
+      final messageId = lastMessageId ?? _map[chatId]?.lastMessageId ?? 0;
+      final resolver = FilterPreviewResolver.shared;
+      final fallback = resolver.fallbackFor(
+        chatId,
+        messageId,
+        accountSlot: accountSlot,
+      );
+      if (fallback != null) {
+        _previewFallbacks[chatId] = fallback;
+        return fallback.text;
+      }
+      _previewFallbacks.remove(chatId);
+      resolver.resolve(
+        chatId: chatId,
+        lastMessageId: messageId,
+        isChannel: kind == ChatKind.channel,
+        query: _chatListQuery,
+        accountSlot: accountSlot,
+      );
+    }
+    return AppStringKeys.chatListBlockedPlaceholder;
+  }
+
+  /// A last-message-shaped map for sender resolution, synthesized from a
+  /// parsed message (or a preview fallback) instead of a raw TDLib update.
+  Map<String, dynamic>? _senderShape({
+    int? senderId,
+    bool isOutgoing = false,
+    bool senderIsChat = false,
+  }) {
+    if (senderId == null) {
+      return isOutgoing ? {'is_outgoing': true} : null;
+    }
+    return {
+      'is_outgoing': isOutgoing,
+      'sender_id': senderIsChat || senderId < 0
+          ? {'@type': 'messageSenderChat', 'chat_id': senderId}
+          : {'@type': 'messageSenderUser', 'user_id': senderId},
+    };
+  }
+
+  /// When the preview shows a fallback message, the sender prefix must name
+  /// that message's author, not the filtered last message's.
+  void _applyPreviewSender(int id) {
+    final fallback = _previewFallbacks[id];
+    if (fallback == null) return;
+    _resolveSenderIfNeeded(
+      id,
+      _senderShape(
+        senderId: fallback.senderId,
+        isOutgoing: fallback.isOutgoing,
+      ),
+    );
+  }
+
+  /// Re-derives one chat's preview from its stored unfiltered text.
+  void _refreshPreview(int id) {
+    final summary = _map[id];
+    final raw = _rawPreviewTexts[id];
+    if (summary == null || raw == null) return;
+    final next = _previewText(
+      raw,
+      chatId: id,
+      senderId: summary.lastChatMessage?.senderId,
+      kind: summary.kind,
+      lastMessageId: summary.lastMessageId,
+    );
+    if (next == summary.lastMessage) return;
+    summary.lastMessage = next;
+    if (_previewFallbacks[id] != null) {
+      _applyPreviewSender(id);
+    } else {
+      final last = summary.lastChatMessage;
+      _resolveSenderIfNeeded(
+        id,
+        last == null
+            ? null
+            : _senderShape(
+                senderId: last.senderId,
+                isOutgoing: last.isOutgoing,
+                senderIsChat: last.senderIsChat,
+              ),
+      );
+    }
+    _scheduleResort(chatId: id);
+  }
+
+  void _onTextFilterPolicyChanged() {
+    if (_disposed) return;
+    for (final id in _rawPreviewTexts.keys.toList()) {
+      _refreshPreview(id);
+    }
+  }
+
+  void _onFilterPreviewResolved() {
+    if (_disposed) return;
+    for (final id in _rawPreviewTexts.keys.toList()) {
+      _refreshPreview(id);
+    }
   }
 
   // MARK: - Sorting

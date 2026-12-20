@@ -13,12 +13,19 @@ import 'app_interactive_surface.dart';
 ///
 /// Resolves the picked day (local midnight) or null when dismissed. Days
 /// before [firstDate] or after [lastDate] render dimmed and inert.
+///
+/// [selectableDatePredicate] optionally narrows which in-range days can be
+/// picked (the search date-jump disables days proven to hold no messages). It
+/// is evaluated lazily per visible day and never blocks the sheet: a day stays
+/// tappable until the predicate proves it unselectable, then renders dimmed and
+/// inert like an out-of-range day. Omitting it keeps every in-range day live.
 Future<DateTime?> showAppDatePicker(
   BuildContext context, {
   required String title,
   DateTime? initialDate,
   DateTime? firstDate,
   DateTime? lastDate,
+  Future<bool> Function(DateTime date)? selectableDatePredicate,
 }) {
   final now = DateTime.now();
   return showGeneralDialog<DateTime>(
@@ -33,6 +40,7 @@ Future<DateTime?> showAppDatePicker(
       initialDate: initialDate ?? now,
       firstDate: firstDate ?? DateTime(2009, 8),
       lastDate: lastDate ?? now,
+      selectableDatePredicate: selectableDatePredicate,
     ),
   );
 }
@@ -43,12 +51,14 @@ class _AppDatePickerDialog extends StatefulWidget {
     required this.initialDate,
     required this.firstDate,
     required this.lastDate,
+    this.selectableDatePredicate,
   });
 
   final String title;
   final DateTime initialDate;
   final DateTime firstDate;
   final DateTime lastDate;
+  final Future<bool> Function(DateTime date)? selectableDatePredicate;
 
   @override
   State<_AppDatePickerDialog> createState() => _AppDatePickerDialogState();
@@ -57,6 +67,12 @@ class _AppDatePickerDialog extends StatefulWidget {
 class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
   late DateTime _shownMonth;
   DateTime? _selectedDate;
+
+  /// Per-day predicate answers, cached so a month is only ever probed once.
+  /// A day absent from the map is still tappable (optimistic) until proven
+  /// unselectable; the sheet never waits on the network to render.
+  final Map<DateTime, bool> _daySelectable = {};
+  final Set<DateTime> _pendingDays = {};
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -70,6 +86,41 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
     if (seed.isAfter(last)) seed = last;
     _shownMonth = DateTime(seed.year, seed.month);
     _selectedDate = _inRange(seed) ? seed : null;
+    _evaluateMonth();
+  }
+
+  /// Probes every in-range day of the shown month through the predicate, once
+  /// per day. Answers arrive asynchronously and disable a day only when it is
+  /// proven unselectable; a failed probe leaves the day tappable.
+  void _evaluateMonth() {
+    final predicate = widget.selectableDatePredicate;
+    if (predicate == null) return;
+    final dayCount = DateTime(_shownMonth.year, _shownMonth.month + 1, 0).day;
+    for (var day = 1; day <= dayCount; day++) {
+      final date = DateTime(_shownMonth.year, _shownMonth.month, day);
+      if (!_inRange(date)) continue;
+      final normalized = _dateOnly(date);
+      if (_daySelectable.containsKey(normalized) ||
+          _pendingDays.contains(normalized)) {
+        continue;
+      }
+      _pendingDays.add(normalized);
+      predicate(normalized)
+          .then((selectable) {
+            if (!mounted) return;
+            setState(() {
+              _pendingDays.remove(normalized);
+              _daySelectable[normalized] = selectable;
+            });
+          })
+          .catchError((Object _) {
+            if (!mounted) return;
+            setState(() {
+              _pendingDays.remove(normalized);
+              _daySelectable[normalized] = true;
+            });
+          });
+    }
   }
 
   bool _inRange(DateTime day) {
@@ -79,6 +130,11 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
     return !normalized.isBefore(first) && !normalized.isAfter(last);
   }
 
+  /// A day is pickable only when it is in range and the predicate has not
+  /// proven it unselectable. Unknown days stay pickable.
+  bool _isDayEnabled(DateTime day) =>
+      _inRange(day) && (_daySelectable[_dateOnly(day)] ?? true);
+
   DateTime? get _validSelectedDate {
     final selected = _selectedDate;
     if (selected == null) return null;
@@ -87,7 +143,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
         normalized.month != _shownMonth.month) {
       return null;
     }
-    return _inRange(normalized) ? normalized : null;
+    return _isDayEnabled(normalized) ? normalized : null;
   }
 
   void _shift(int months) {
@@ -104,6 +160,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
         _selectedDate = _inRange(candidate) ? candidate : null;
       }
     });
+    _evaluateMonth();
   }
 
   void _confirm() {
@@ -219,7 +276,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
     }
     for (var day = 1; day <= dayCount; day++) {
       final date = DateTime(_shownMonth.year, _shownMonth.month, day);
-      final enabled = _inRange(date);
+      final enabled = _isDayEnabled(date);
       final selected =
           enabled && validSelected != null && validSelected.day == day;
       cells.add(

@@ -153,6 +153,7 @@ class _ChatSearchDateJump extends StatelessWidget {
       initialDate: now,
       firstDate: DateTime(2009, 8),
       lastDate: now,
+      selectableDatePredicate: controller.hasMessagesOnDate,
     );
     if (date == null || !context.mounted) return;
     if (!controller.isCurrentSession(session)) return;
@@ -953,7 +954,13 @@ class ChatSearchResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final name = message.senderName ?? message.senderTitle ?? peerTitle;
+    // The row names the person who sent the hit (or the chat for a channel
+    // post), never their custom title: the title rides as a small badge beside
+    // the name, the same way a transcript bubble shows a sender tag.
+    final name = message.senderName ?? peerTitle;
+    final senderTitle = message.senderTitle?.trim();
+    final showTitleBadge =
+        !message.senderIsChat && (senderTitle?.isNotEmpty ?? false);
     final snippet = message.text.trim().isEmpty
         ? AppStringKeys.chatSearchMessageResultLabel.l10n(context)
         : message.text.replaceAll('\n', ' ');
@@ -988,14 +995,27 @@ class ChatSearchResultRow extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.footnote(
-                            c.textPrimary,
-                            weight: AppTextWeight.medium,
-                          ),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyle.footnote(
+                                  c.textPrimary,
+                                  weight: AppTextWeight.medium,
+                                ),
+                              ),
+                            ),
+                            if (showTitleBadge) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              RoleTag(
+                                role: message.senderRole ?? MemberRole.member,
+                                title: senderTitle,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),

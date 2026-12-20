@@ -110,6 +110,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   bool _canManageTags = false;
   bool _isCreator = false;
   bool _isChannel = false;
+  bool _loadFailed = false;
   int? _openRowId;
 
   /// Pins every query this view issues to the account that was active when
@@ -320,7 +321,14 @@ class _ChatMembersViewState extends State<ChatMembersView> {
         }
       }
       await _resolve(raw, epoch: myEpoch);
-    } catch (_) {}
+      if (mounted && myEpoch == _listEpoch) _loadFailed = false;
+    } catch (_) {
+      // A failed list query is not an empty group: surface the failure with
+      // a retry instead of the "no results" empty state.
+      if (mounted && myEpoch == _listEpoch) {
+        setState(() => _loadFailed = true);
+      }
+    }
     if (mounted && myEpoch == _listEpoch) {
       setState(() => _loading = false);
     }
@@ -685,6 +693,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   Future<void> _reload() async {
     setState(() {
       _loading = true;
+      _loadFailed = false;
       _members = [];
       _openRowId = null;
     });
@@ -714,6 +723,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
         'user_id': member.id,
         'tag': value.trim(),
       });
+      if (!mounted) return;
       setState(() {
         final index = _members.indexWhere((item) => item.id == member.id);
         if (index >= 0) {
@@ -775,7 +785,9 @@ class _ChatMembersViewState extends State<ChatMembersView> {
       confirmText: AppStrings.t(AppStringKeys.chatMembersDemote),
       destructive: true,
     );
-    if (!ok) return;
+    // Same ownership rule as the other moderation confirmations: a dialog
+    // that outlived its view (or its account lease) must send nothing.
+    if (!ok || !mounted || !_leaseValid) return;
     try {
       await _query({
         '@type': 'setChatMemberStatus',
@@ -835,6 +847,40 @@ class _ChatMembersViewState extends State<ChatMembersView> {
           Expanded(
             child: _loading && _visibleMembers.isEmpty
                 ? const Center(child: CircularProgressIndicator())
+                : _loadFailed && _visibleMembers.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          AppStrings.t(AppStringKeys.groupManagementLoadFailed),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        GestureDetector(
+                          key: const ValueKey('chat-members-load-retry'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _reload,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              AppStrings.t(AppStringKeys.groupManagementRetry),
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: AppTheme.brand,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
                 : _visibleMembers.isEmpty
                 ? Center(
                     child: Text(
@@ -1322,15 +1368,9 @@ class _MemberRestrictSheetState extends State<_MemberRestrictSheet> {
   String _durationLabel(BuildContext context, int seconds) => switch (seconds) {
     0 => AppStringKeys.chatMembersRestrictForever.l10n(context),
     3600 => AppStringKeys.groupAdminHour.l10n(context),
-    86400 => context.l10n.t(AppStringKeys.groupAdminMinutes, {
-      'value1': 24 * 60,
-    }),
-    604800 => context.l10n.t(AppStringKeys.groupAdminMinutes, {
-      'value1': 7 * 24 * 60,
-    }),
-    2592000 => context.l10n.t(AppStringKeys.groupAdminMinutes, {
-      'value1': 30 * 24 * 60,
-    }),
+    86400 => AppStringKeys.autoDeleteAfterOneDay.l10n(context),
+    604800 => AppStringKeys.autoDeleteAfterOneWeek.l10n(context),
+    2592000 => AppStringKeys.autoDeleteAfterOneMonth.l10n(context),
     _ => context.l10n.t(AppStringKeys.groupAdminSeconds, {'value1': seconds}),
   };
 

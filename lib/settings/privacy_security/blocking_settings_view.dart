@@ -15,6 +15,7 @@ import 'filter_rule_packs_view.dart';
 import 'hidden_sender_store.dart';
 import 'hidden_senders_view.dart';
 import 'keyword_blocker_view.dart';
+import 'message_filter_settings.dart';
 
 class BlockingSettingsView extends StatelessWidget {
   const BlockingSettingsView({super.key});
@@ -95,6 +96,36 @@ class BlockingSettingsView extends StatelessWidget {
                 },
               ),
             ]),
+            ListenableBuilder(
+              listenable: MessageFilterSettings.shared,
+              builder: (context, _) {
+                final filters = MessageFilterSettings.shared;
+                return SettingsSection(
+                  titleKey: AppStringKeys.messageFilterSection,
+                  dividerInset: AppMetric.settingsTextDividerInset,
+                  rows: [
+                    SettingsSwitchRow(
+                      title: AppStringKeys.messageFilterShowFiltered,
+                      subtitle: AppStringKeys.messageFilterShowFilteredHint,
+                      value: filters.showFilteredMessages,
+                      onChanged: filters.setShowFilteredMessages,
+                    ),
+                    SettingsSwitchRow(
+                      title: AppStringKeys.messageFilterExemptPrivate,
+                      subtitle: AppStringKeys.messageFilterExemptPrivateHint,
+                      value: filters.exemptPrivateChats,
+                      onChanged: filters.setExemptPrivateChats,
+                    ),
+                    SettingsSwitchRow(
+                      title: AppStringKeys.messageFilterExemptManaged,
+                      subtitle: AppStringKeys.messageFilterExemptManagedHint,
+                      value: filters.exemptManagedChats,
+                      onChanged: filters.setExemptManagedChats,
+                    ),
+                  ],
+                );
+              },
+            ),
             SettingsSection(
               titleKey: AppStringKeys.blockingCountry,
               rows: [

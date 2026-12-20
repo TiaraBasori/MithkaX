@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -40,6 +41,7 @@ void main() {
         name: '机场类',
         edition: 'targeted',
         risk: '低',
+        riskCode: 'low',
         count: 2,
         recommended: true,
         channelMessageId: 64,
@@ -51,6 +53,7 @@ void main() {
         name: '黑产赌博类',
         edition: 'targeted',
         risk: '低',
+        riskCode: 'low',
         count: 2,
         recommended: true,
         channelMessageId: 68,
@@ -107,6 +110,39 @@ void main() {
     expect(remaining, isNot(contains('re:airport')));
   });
 
+  test('the enabled choice persists as the per-category ids', () async {
+    await store.loadCatalog();
+    await store.setPackEnabled('targeted-vpn', true);
+    await store.setPackEnabled('targeted-gambling', true);
+    expect(
+      prefs.getStringList('filterRulePacks.enabled'),
+      ['targeted-gambling', 'targeted-vpn'],
+      reason: 'the exact per-category ids are persisted, sorted',
+    );
+
+    await store.setPackEnabled('targeted-vpn', false);
+    expect(prefs.getStringList('filterRulePacks.enabled'), [
+      'targeted-gambling',
+    ]);
+  });
+
+  test('initialize reads stored ids as-is, without any migration', () async {
+    await prefs.setStringList('filterRulePacks.enabled', [
+      'targeted-vpn',
+      'broad-ads',
+    ]);
+    final restarted = FilterRulePackStore()..debugChannelSource = source;
+    restarted.initialize(prefs);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(restarted.enabledPackIds, {'targeted-vpn', 'broad-ads'});
+    expect(
+      prefs.getStringList('filterRulePacks.enabled'),
+      ['targeted-vpn', 'broad-ads'],
+      reason: 'initialize must not rewrite the stored choice',
+    );
+  });
+
   test('manual keywords stay separate from pack rules', () async {
     KeywordBlocker.shared.add('manualword');
     await store.loadCatalog();
@@ -153,6 +189,12 @@ void main() {
     await offline.loadCatalog(forceRefresh: true);
     expect(offline.packs.length, 2);
     expect(offline.hasCatalogError, isFalse);
+    expect(
+      offline.packs.first.riskCode,
+      'low',
+      reason: 'the cached catalog round-trip must keep the risk code',
+    );
+    expect(offline.packs.first.risk, '低');
   });
 
   test('parseRules skips comments and blank lines', () {
@@ -160,6 +202,74 @@ void main() {
       're:a',
       're:b',
     ]);
+  });
+
+  test('concurrent enables of both packs both succeed', () async {
+    await store.loadCatalog();
+    final gate1 = Completer<void>();
+    final gate2 = Completer<void>();
+    source.gates[64] = gate1;
+    source.gates[68] = gate2;
+
+    final enable1 = store.setPackEnabled('targeted-vpn', true);
+    final enable2 = store.setPackEnabled('targeted-gambling', true);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(
+      source.downloads,
+      containsAll([64, 68]),
+      reason: 'both downloads run at once; neither enable blocks the other',
+    );
+
+    gate1.complete();
+    gate2.complete();
+    expect(await enable1, isTrue);
+    expect(await enable2, isTrue);
+    expect(store.enabledPackIds, {'targeted-vpn', 'targeted-gambling'});
+    expect(
+      KeywordBlocker.shared.packRules,
+      containsAll(['re:vpn', 're:airport', 're:casino']),
+    );
+  });
+
+  test('the catalog parses risk codes alongside the verbatim risk label', () {
+    const body =
+        '#filtersv1\n{"packs":['
+        '{"id":"targeted-vpn","name":"机场类","edition":"targeted",'
+        '"risk":"低","riskCode":"low","count":228,"recommended":true,'
+        '"file":70,"size":4096},'
+        '{"id":"broad-ads","name":"广告推广类","edition":"broad",'
+        '"risk":"中","riskCode":"medium","count":813,"recommended":false,'
+        '"file":71,"size":16384}'
+        ']}';
+    final parsed = FilterRuleChannelSource.parseCatalogBody(body);
+    expect(parsed, isNotNull);
+    expect(parsed!.length, 2);
+    expect(parsed[0].id, 'targeted-vpn');
+    expect(parsed[0].riskCode, 'low');
+    expect(parsed[0].risk, '低');
+    expect(parsed[0].edition, 'targeted');
+    expect(parsed[0].isTargeted, isTrue);
+    expect(parsed[0].recommended, isTrue);
+    expect(parsed[0].count, 228);
+    expect(parsed[0].channelMessageId, 70);
+    expect(parsed[0].sizeBytes, 4096);
+    expect(parsed[1].id, 'broad-ads');
+    expect(parsed[1].riskCode, 'medium');
+    expect(parsed[1].risk, '中');
+    expect(parsed[1].edition, 'broad');
+    expect(parsed[1].isTargeted, isFalse);
+    expect(parsed[1].recommended, isFalse);
+    expect(parsed[1].count, 813);
+
+    // An older catalog without riskCode still parses; risk stays verbatim.
+    const legacy =
+        '#filtersv1\n{"packs":[{"id":"targeted-vpn","name":"机场类",'
+        '"edition":"targeted","risk":"低","count":228,"recommended":true,'
+        '"file":70,"size":4096}]}';
+    final old = FilterRuleChannelSource.parseCatalogBody(legacy);
+    expect(old, isNotNull);
+    expect(old!.single.riskCode, isNull);
+    expect(old.single.risk, '低');
   });
 }
 
@@ -171,6 +281,7 @@ class _FakeSource implements FilterRuleChannelSource {
   final List<FilterRulePack> packs;
   final Map<int, String> rules;
   final List<int> downloads = [];
+  final Map<int, Completer<void>> gates = {};
   bool online = true;
 
   @override
@@ -186,6 +297,8 @@ class _FakeSource implements FilterRuleChannelSource {
     final body = rules[messageId];
     if (body == null) return null;
     downloads.add(messageId);
+    final gate = gates[messageId];
+    if (gate != null) await gate.future;
     final file = File(destPath);
     await file.parent.create(recursive: true);
     await file.writeAsString(body, flush: true);

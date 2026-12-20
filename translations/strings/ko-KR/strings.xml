@@ -51,6 +51,7 @@
     <string name="accountBackupLoginICloud">이 계정을 iCloud 키체인에 저장</string>
     <string name="accountBackupNotice">TDLib 세션 파일만 기기 Keychain에 저장됩니다. 메시지 데이터베이스, 미디어, 로그, 캐시는 백업되지 않습니다. 이 Keychain 항목을 새 기기로 옮기려면 암호화된 기기 백업에서 복원하세요.</string>
     <string name="accountBackupNoticeAndroid">Android 백업에는 TDLib 인증 세션만 저장됩니다. 메시지, 미디어, 로그 및 캐시는 백업되지 않습니다.</string>
+    <string name="accountBackupNoticeDeviceOnly">이 기기에는 Telegram 로그인 세션만 저장되며 동기화되지 않습니다. 계정을 제거하거나 Mithka를 삭제하면 백업도 삭제됩니다.</string>
     <string name="accountBackupNoticeICloud">iCloud 키체인에는 TDLib 인증 세션만 저장됩니다. 메시지, 미디어, 로그 및 캐시는 백업되지 않습니다.</string>
     <string name="accountBackupNoticeWithLocal">클라우드 백업은 암호화된 기기 백업과 함께 이동할 수 있습니다. 이 기기에 저장한 백업은 별도로 보관되며 동기화되지 않습니다. TDLib 인증 세션만 저장되며 메시지, 미디어, 로그 및 캐시는 백업되지 않습니다.</string>
     <string name="accountBackupRestore">복원</string>
@@ -1121,7 +1122,9 @@
     <string name="chatInputBarUseInlineMode">인라인 모드 사용</string>
     <string name="chatInputResizeMessageInput">입력창 크기 조절</string>
     <string name="chatJoinChannel">채널 참여</string>
+    <string name="chatJoinDeclined">참여 신청 거부됨</string>
     <string name="chatJoinGroup">그룹 참여</string>
+    <string name="chatJoinGuardBotApprovalRequired">이 채팅은 가드 봇의 승인이 필요합니다</string>
     <string name="chatJoinRequestPending">참여 신청됨, 승인 대기 중</string>
     <string name="chatJoinRequestSent">참여 신청됨</string>
     <string name="chatLeaveAndDeleteDescription">“{value1}”에서 나가고 채팅 목록에서 제거합니다. 다른 멤버의 메시지는 삭제되지 않습니다.</string>
@@ -1714,14 +1717,19 @@
     <string name="fileDetailOpen">열기</string>
     <string name="filterRulePackDownloadFailed">이 규칙 팩을 다운로드하지 못했습니다.</string>
     <string name="filterRulePackMeta">규칙 {value1}개 · 위험 {value2} · {value3}</string>
-    <string name="filterRulePacksBroad">광범위</string>
+    <string name="filterRulePackRecommended">추천</string>
+    <string name="filterRulePacksBroad">규칙 팩 2</string>
     <string name="filterRulePacksDescription">규칙 팩은 메타데이터 채널에서 다운로드되어 키워드 차단에 적용됩니다. 활성화한 팩은 일치하는 메시지를 숨기며, 수동 키워드는 별도로 유지됩니다. 모든 팩은 기본적으로 꺼져 있습니다.</string>
     <string name="filterRulePacksEmpty">사용 가능한 규칙 팩이 없습니다.</string>
     <string name="filterRulePacksEnabledCount">{value1}개 활성화</string>
     <string name="filterRulePacksLoadFailed">규칙 팩을 불러오지 못했습니다. 연결을 확인한 후 새로고침하세요.</string>
     <string name="filterRulePacksRefresh">새로고침</string>
-    <string name="filterRulePacksTargeted">표적 · 추천</string>
-    <string name="filterRulePacksTitle">필터 규칙 팩</string>
+    <string name="filterRulePacksTargeted">규칙 팩 1</string>
+    <string name="filterRulePacksTitle">내장 광고 필터</string>
+    <string name="filterRuleRiskHigh">높음</string>
+    <string name="filterRuleRiskLow">낮음</string>
+    <string name="filterRuleRiskMedium">보통</string>
+    <string name="filteredMessageHint">메시지가 필터링됨, 길게 눌러 보기</string>
     <string name="gallerySendLiveAsVideo">동영상으로 전송</string>
     <string name="gallerySendOriginal">원본</string>
     <string name="generalAdvancedAutomaticDownload">고급 자동 다운로드</string>
@@ -1931,6 +1939,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} 회원 가입</string>
     <string name="groupAdministrationValue1Pending">{value1} 보류 중</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} 구매 옵션</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1}개 시작 가능</string>
     <string name="groupAdministrationViaSharedFolder">공유 폴더를 통해</string>
     <string name="groupAppearanceAutomaticTranslation">자동 번역</string>
     <string name="groupAppearanceBoostLevel">현재 부스트 레벨: {value1}</string>
@@ -2511,6 +2520,13 @@
     <string name="messageChecklistNewTask">새 체크리스트 할 일</string>
     <string name="messageChecklistProgress">{value2}개 중 {value1}개 완료</string>
     <string name="messageChecklistTaskHint">할 일 설명</string>
+    <string name="messageFilterExemptManaged">내가 관리하는 채팅에서는 필터링 안 함</string>
+    <string name="messageFilterExemptManagedHint">내가 소유자 또는 관리자인 채팅에는 필터링을 적용하지 않습니다.</string>
+    <string name="messageFilterExemptPrivate">개인 채팅에서는 필터링 안 함</string>
+    <string name="messageFilterExemptPrivateHint">개인 채팅(봇 및 비밀 채팅 포함)에는 키워드 및 규칙 팩 필터링을 적용하지 않습니다.</string>
+    <string name="messageFilterSection">메시지 필터링</string>
+    <string name="messageFilterShowFiltered">필터링된 메시지 표시</string>
+    <string name="messageFilterShowFilteredHint">필터링된 메시지는 반투명 자리표시자 버블로 표시되며, 길게 눌러 내용을 볼 수 있습니다.</string>
     <string name="messageLeaveAComment">댓글 남기기</string>
     <string name="messageLinkCopied">링크 복사됨</string>
     <string name="messageLinkCopyEmail">이메일 복사</string>
@@ -3589,6 +3605,7 @@
     <string name="storyChoose">선택</string>
     <string name="storyChooseDestination">게시할 위치 선택</string>
     <string name="storyChooseMedia">사진 또는 동영상 선택</string>
+    <string name="storyChoosePhotos">사진 선택</string>
     <string name="storyChooseMediaHint">탭하여 탐색 · 긴 동영상은 60초 스토리로 분할됩니다</string>
     <string name="storyClickableAreas">탭 가능한 영역</string>
     <string name="storyClickableAreasHint">링크, 반응 또는 장소 추가</string>
@@ -3742,6 +3759,8 @@
     <string name="supporterPlansRetry">다시 시도</string>
     <string name="supporterPlansUnavailable">지금은 요금제를 이용할 수 없습니다. 나중에 다시 시도하세요.</string>
     <string name="supporterPurchasePending">구매가 대기 중입니다. 확인되면 서포터가 활성화됩니다.</string>
+    <string name="supporterReviewAppGallery">AppGallery에서 Mithka 평가하기</string>
+    <string name="supporterAppGalleryUnavailable">AppGallery를 열 수 없습니다</string>
     <string name="supporterPurchaseSuccess">Mithka X를 지원해 주셔서 감사합니다.</string>
     <string name="supporterPurchasing">구매 완료 중…</string>
     <string name="supporterRestoreSuccess">서포터가 복원되었습니다.</string>
@@ -4349,7 +4368,9 @@
     <string name="storyPublished">스토리를 게시했습니다</string>
     <string name="storyPublishedCount">스토리 {count}개를 게시했습니다</string>
     <string name="storyStealthViewsHidden">스텔스 모드 · 조회수 숨김</string>
-    <string name="storyViewCount">조회 {count}회</string>
+    <plurals name="storyViewCount">
+        <item quantity="other">조회 {count}회</item>
+    </plurals>
     <string name="storyNotifyEnable">스토리 알림 켜기</string>
     <string name="storyNotifyMute">스토리 알림 끄기</string>
     <string name="storyStealthActive">스텔스 모드가 켜져 있습니다</string>

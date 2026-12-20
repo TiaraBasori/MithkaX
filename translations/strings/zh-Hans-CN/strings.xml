@@ -51,6 +51,7 @@
     <string name="accountBackupLoginICloud">将此账号备份到 iCloud 钥匙串</string>
     <string name="accountBackupNotice">只会将 TDLib 会话文件保存到设备的钥匙串。消息数据库、媒体、日志和缓存不会被备份。若要把这个钥匙串项迁移到新设备，请从加密的设备备份恢复。</string>
     <string name="accountBackupNoticeAndroid">Android 备份仅保存 TDLib 授权会话，不会备份消息、媒体、日志或缓存。</string>
+    <string name="accountBackupNoticeDeviceOnly">仅在本机保存 Telegram 登录会话，不会同步。移除账号或卸载 Mithka 时，备份也会删除。</string>
     <string name="accountBackupNoticeICloud">iCloud 钥匙串仅保存 TDLib 授权会话，不会备份消息、媒体、日志或缓存。</string>
     <string name="accountBackupNoticeWithLocal">云备份可随加密的设备备份迁移。保存在此设备上的备份会单独存放且永不同步。只保存 TDLib 授权会话；不会备份消息、媒体、日志或缓存。</string>
     <string name="accountBackupRestore">恢复</string>
@@ -1121,7 +1122,9 @@
     <string name="chatInputBarUseInlineMode">使用内联模式</string>
     <string name="chatInputResizeMessageInput">调整输入框高度</string>
     <string name="chatJoinChannel">加入频道</string>
+    <string name="chatJoinDeclined">加入申请被拒绝</string>
     <string name="chatJoinGroup">加入群聊</string>
+    <string name="chatJoinGuardBotApprovalRequired">此聊天需要其守护机器人的批准</string>
     <string name="chatJoinRequestPending">已申请加入，等待审核</string>
     <string name="chatJoinRequestSent">已申请加入</string>
     <string name="chatLeaveAndDeleteDescription">退出“{value1}”，并将其从你的聊天列表中移除。不会为其他成员删除消息。</string>
@@ -1714,14 +1717,19 @@
     <string name="fileDetailOpen">打开</string>
     <string name="filterRulePackDownloadFailed">该规则包下载失败。</string>
     <string name="filterRulePackMeta">{value1} 条规则 · 风险 {value2} · {value3}</string>
-    <string name="filterRulePacksBroad">广谱版</string>
+    <string name="filterRulePackRecommended">推荐</string>
+    <string name="filterRulePacksBroad">规则包2</string>
     <string name="filterRulePacksDescription">规则包从元数据频道下载并汇入关键词屏蔽。启用的规则包会隐藏匹配的消息；你手动添加的关键词保持独立。所有规则包默认关闭。</string>
     <string name="filterRulePacksEmpty">暂无可用的规则包。</string>
     <string name="filterRulePacksEnabledCount">已启用 {value1} 个</string>
     <string name="filterRulePacksLoadFailed">无法加载规则包，请检查网络后刷新。</string>
     <string name="filterRulePacksRefresh">刷新</string>
-    <string name="filterRulePacksTargeted">精准版 · 推荐</string>
-    <string name="filterRulePacksTitle">过滤规则包</string>
+    <string name="filterRulePacksTargeted">规则包1</string>
+    <string name="filterRulePacksTitle">内置广告过滤</string>
+    <string name="filterRuleRiskHigh">高</string>
+    <string name="filterRuleRiskLow">低</string>
+    <string name="filterRuleRiskMedium">中</string>
+    <string name="filteredMessageHint">消息被过滤，长按显示</string>
     <string name="gallerySendLiveAsVideo">以视频发送</string>
     <string name="gallerySendOriginal">原图</string>
     <string name="generalAdvancedAutomaticDownload">高级自动下载</string>
@@ -1931,6 +1939,7 @@
     <string name="groupAdministrationValue1JoinedMembers">{value1} 已加入成员</string>
     <string name="groupAdministrationValue1Pending">{value1} 待处理</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} 购买选项</string>
+    <string name="groupAdministrationValue1ReadyToLaunch">{value1} 个可启动</string>
     <string name="groupAdministrationViaSharedFolder">通过共享文件夹</string>
     <string name="groupAppearanceAutomaticTranslation">自动翻译</string>
     <string name="groupAppearanceBoostLevel">当前助力等级：{value1}</string>
@@ -2511,6 +2520,13 @@
     <string name="messageChecklistNewTask">新建清单任务</string>
     <string name="messageChecklistProgress">已完成 {value1}/{value2}</string>
     <string name="messageChecklistTaskHint">任务描述</string>
+    <string name="messageFilterExemptManaged">我管理的聊天不过滤</string>
+    <string name="messageFilterExemptManagedHint">我是群主或管理员的聊天不应用过滤</string>
+    <string name="messageFilterExemptPrivate">私聊中不过滤</string>
+    <string name="messageFilterExemptPrivateHint">私聊（含机器人和秘密聊天）不应用关键词与规则包过滤</string>
+    <string name="messageFilterSection">消息过滤</string>
+    <string name="messageFilterShowFiltered">显示被过滤消息</string>
+    <string name="messageFilterShowFilteredHint">被过滤的消息显示为半透明占位气泡，长按查看内容</string>
     <string name="messageLeaveAComment">发表评论</string>
     <string name="messageLinkCopied">链接已复制</string>
     <string name="messageLinkCopyEmail">复制邮箱</string>
@@ -3589,6 +3605,7 @@
     <string name="storyChoose">选择</string>
     <string name="storyChooseDestination">选择发布位置</string>
     <string name="storyChooseMedia">选择照片或视频</string>
+    <string name="storyChoosePhotos">选择照片</string>
     <string name="storyChooseMediaHint">点击浏览 · 长视频会分割为 60 秒的故事</string>
     <string name="storyClickableAreas">可点击区域</string>
     <string name="storyClickableAreasHint">添加链接、回应或地点</string>
@@ -3742,6 +3759,8 @@
     <string name="supporterPlansRetry">重试</string>
     <string name="supporterPlansUnavailable">订阅方案暂不可用，请稍后重试。</string>
     <string name="supporterPurchasePending">购买正在等待确认。确认后即可解锁 Supporter。</string>
+    <string name="supporterReviewAppGallery">在应用市场评价 Mithka</string>
+    <string name="supporterAppGalleryUnavailable">无法打开应用市场</string>
     <string name="supporterPurchaseSuccess">感谢你支持 Mithka X。</string>
     <string name="supporterPurchasing">正在完成购买…</string>
     <string name="supporterRestoreSuccess">已恢复 Supporter。</string>
@@ -4349,7 +4368,9 @@
     <string name="storyPublished">快拍已发布</string>
     <string name="storyPublishedCount">已发布 {count} 条快拍</string>
     <string name="storyStealthViewsHidden">隐身模式 · 观看记录已隐藏</string>
-    <string name="storyViewCount">{count} 次观看</string>
+    <plurals name="storyViewCount">
+        <item quantity="other">{count} 次观看</item>
+    </plurals>
     <string name="storyNotifyEnable">开启快拍通知</string>
     <string name="storyNotifyMute">关闭快拍通知</string>
     <string name="storyStealthActive">隐身模式已开启</string>

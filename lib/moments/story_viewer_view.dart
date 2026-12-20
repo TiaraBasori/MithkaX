@@ -12,12 +12,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cineplay/cineplay.dart';
+import 'package:cineplay/video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:video_player/video_player.dart';
 import '../app/ipad_window_chrome.dart';
 import '../app/primary_chat_launcher.dart';
 import '../chat/chat_picker_view.dart';
@@ -696,9 +696,10 @@ class _StoryViewerViewState extends State<StoryViewerView>
                                   ? AppStrings.t(
                                       AppStringKeys.storyStealthViewsHidden,
                                     )
-                                  : AppStrings.t(AppStringKeys.storyViewCount, {
-                                      'count': _current?.viewCount ?? 0,
-                                    }),
+                                  : AppStrings.plural(
+                                      AppStringKeys.storyViewCount,
+                                      _current?.viewCount ?? 0,
+                                    ),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Colors.white.withValues(alpha: 0.75),
