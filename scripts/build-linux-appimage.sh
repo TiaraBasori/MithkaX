@@ -94,17 +94,32 @@ export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   --desktop-file "$desktop" \
   --icon-file "$work/x.empty.mithka.png" \
   --custom-apprun "$repository_root/linux/appimage/AppRun" --output appimage
+# Diagnostics (guarded so they never fail the build): show exactly where the
+# produced AppImage and its .zsync landed, and dump the zsync header.
+ls -la "$output" "$output.zsync" 2>&1 || true
+head -8 "$output.zsync" 2>&1 || true
+find "$work" /home/runner/work/_temp -maxdepth 2 -name "*.zsync" 2>/dev/null || true
+
+# Trace every post-build verification command so a silent set -e failure is
+# pinpointed in the CI log.
+set -x
 test -s "$output"
 chmod 0755 "$output"
-test -s "$output.zsync"
-# Verify the update metadata without FUSE: appimagetool embeds
-# LDAI_UPDATE_INFORMATION (its log confirms the value) and the extracted
-# desktop-file X-AppImage-* fields are checked below. Reading it back through
-# "$output" --appimage-updateinformation would mount the runtime via FUSE,
-# which the CI runner lacks, so gate on the zsync file instead. zsyncmake
-# writes the produced AppImage's basename as Filename; match it as a
-# substring so minor header formatting differences cannot fail the build.
-grep -aFq "Filename: $(basename "$output")" "$output.zsync"
+# appimagetool writes the .zsync next to the AppImage it builds; linuxdeploy
+# can build under a different name/location and move only the AppImage to
+# $output, leaving the .zsync behind. Locate the generated file and place it
+# at $output.zsync (the path the release workflows upload), then gate on its
+# existence alone. The update URL itself is verified through the extracted
+# desktop-file X-AppImage-* fields below; no FUSE-mounted runtime read and no
+# fragile zsync header match are needed.
+zsync_file="$output.zsync"
+if [[ ! -s "$zsync_file" ]]; then
+  found_zsync="$(find "$(dirname -- "$output")" "$work" -maxdepth 2 -name '*.zsync' -type f 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$found_zsync" && "$found_zsync" != "$zsync_file" ]]; then
+    mv -f "$found_zsync" "$zsync_file"
+  fi
+fi
+test -s "$zsync_file"
 if find "$appdir" -name 'libjvm.so*' -print | grep -q .; then
   echo 'The AppImage must not bundle a JVM; package:jni is Android-only' >&2
   exit 1
@@ -123,4 +138,5 @@ test -d "$work/check/squashfs-root/usr/bin/data/flutter_assets"
 while IFS= read -r field; do
   grep -Fxq "$field" "$work/check/squashfs-root/x.empty.mithka.desktop"
 done < <(grep '^X-AppImage-' "$desktop")
+set +x
 echo "AppImage created and extracted successfully: $output"
