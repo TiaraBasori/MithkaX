@@ -401,6 +401,14 @@ class ChatListViewModel extends ChangeNotifier {
   /// in a folder is not pinned in the Main list and vice versa, so the two
   /// projections can never share one per-row flag.
   final Map<int, Map<int, bool>> _folderPins = {};
+
+  /// Each folder's server rules, cached so a read receipt can re-check whether
+  /// a muted chat still belongs in an `exclude_muted` folder without waiting
+  /// for TDLib's own removal update (which can lag the read). Only
+  /// `exclude_muted` and the explicit inclusions are consulted; invalidated
+  /// whenever the folder snapshot changes so an edited rule is re-read.
+  final Map<int, ChatFolderDraft> _folderRules = {};
+  final Map<int, Future<ChatFolderDraft?>> _folderRuleLoads = {};
   final Map<int, bool> _joinedChatCache = {};
 
   /// Chats where the account is creator/administrator, from the cached
@@ -760,6 +768,10 @@ class ChatListViewModel extends ChangeNotifier {
 
   void _applyChatFolders(Map<String, dynamic> object) {
     _lastChatFolders = object;
+    // A snapshot can follow a folder edit; drop the cached rules so the next
+    // read re-checks the current `exclude_muted` / inclusion rules.
+    _folderRules.clear();
+    _folderRuleLoads.clear();
     final raw =
         object.objects('chat_folders') ??
         object.objects('chat_folder_infos') ??
@@ -2714,6 +2726,7 @@ class ChatListViewModel extends ChangeNotifier {
           s.unreadCount = update.integer('unread_count') ?? s.unreadCount;
         });
         _scheduleBadgeRefresh();
+        _reevaluateMutedChatFolders(id);
 
       case 'updateChatUnreadMentionCount':
       case 'updateMessageMentionRead':
@@ -2725,6 +2738,7 @@ class ChatListViewModel extends ChangeNotifier {
               update.integer('unread_mention_count') ?? s.unreadMentionCount,
         );
         _scheduleBadgeRefresh();
+        _reevaluateMutedChatFolders(id);
 
       case 'updateChatUnreadReactionCount':
       case 'updateMessageUnreadReactions':
@@ -2736,6 +2750,7 @@ class ChatListViewModel extends ChangeNotifier {
               update.integer('unread_reaction_count') ?? s.unreadReactionCount,
         );
         _scheduleBadgeRefresh();
+        _reevaluateMutedChatFolders(id);
 
       case 'updateChatIsMarkedAsUnread':
         final id = update.int64('chat_id');
@@ -2862,6 +2877,80 @@ class ChatListViewModel extends ChangeNotifier {
     for (final entry in _folderOrders.entries) {
       if ((entry.value[summary.id] ?? 0) > 0) summary.folderIds.add(entry.key);
     }
+  }
+
+  /// The cached server rules for [folderId], loaded once via `getChatFolder`
+  /// and reused. A failed load is not cached, so a later update can retry.
+  Future<ChatFolderDraft?> _folderRulesFor(int folderId) {
+    final cached = _folderRules[folderId];
+    if (cached != null) return Future<ChatFolderDraft?>.value(cached);
+    final existing = _folderRuleLoads[folderId];
+    if (existing != null) return existing;
+    final load = () async {
+      try {
+        final raw = await _chatListQuery({
+          '@type': 'getChatFolder',
+          'chat_folder_id': folderId,
+        });
+        if (_disposed) return null;
+        final draft = ChatFolderDraft.fromRaw(raw);
+        _folderRules[folderId] = draft;
+        return draft;
+      } catch (_) {
+        return null;
+      }
+    }();
+    _folderRuleLoads[folderId] = load;
+    load.whenComplete(() {
+      if (identical(_folderRuleLoads[folderId], load)) {
+        _folderRuleLoads.remove(folderId);
+      }
+    });
+    return load;
+  }
+
+  /// A muted chat only stays in an `exclude_muted` folder while it has an
+  /// unread mention or reaction (those notify even when muted). Once the last
+  /// one is read, TDLib drops it from the folder — but that removal update can
+  /// lag the read receipt, leaving the chat stuck in the tab. Re-check the
+  /// folder's rules here and drop the chat proactively. Explicitly included
+  /// chats are left alone: inclusion overrides the mute exclusion.
+  void _reevaluateMutedChatFolders(int id) {
+    final chat = _map[id];
+    if (chat == null || !chat.isMuted) return;
+    if (chat.unreadMentionCount > 0 || chat.unreadReactionCount > 0) return;
+    if (chat.folderIds.isEmpty) return;
+    unawaited(
+      _dropMutedChatFromExcludeMutedFolders(id, chat.folderIds.toList()),
+    );
+  }
+
+  Future<void> _dropMutedChatFromExcludeMutedFolders(
+    int id,
+    List<int> folderIds,
+  ) async {
+    var removed = false;
+    for (final folderId in folderIds) {
+      final rules = await _folderRulesFor(folderId);
+      if (_disposed) return;
+      if (rules == null || !rules.excludeMuted) continue;
+      if (rules.includedChatIds.contains(id)) continue;
+      // State may have changed while the rules were loading: a new mention
+      // arrived, the chat was unmuted, or TDLib's own removal already landed.
+      final chat = _map[id];
+      if (chat == null ||
+          !chat.isMuted ||
+          chat.unreadMentionCount > 0 ||
+          chat.unreadReactionCount > 0) {
+        return;
+      }
+      if ((_folderOrders[folderId]?[id] ?? 0) <= 0) continue;
+      _folderOrders[folderId]?.remove(id);
+      _folderPins[folderId]?.remove(id);
+      _mutate(id, (s) => s.folderIds.remove(folderId));
+      removed = true;
+    }
+    if (removed) _scheduleResort(chatId: id);
   }
 
   void _mutate(int id, void Function(ChatSummary) body) {

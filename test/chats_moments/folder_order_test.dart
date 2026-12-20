@@ -12,6 +12,7 @@ import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/chat_folder_management_view.dart';
 import 'package:mithka/settings/chat_folder_service.dart';
 import 'package:mithka/settings/local_premium.dart';
+import 'package:mithka/tdlib/td_models.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:provider/provider.dart';
@@ -459,4 +460,101 @@ void main() {
     await FolderMutedBadgeStore.shared.setHidesMutedUnread(42, 7, false);
     expect(folderFilter(model, 7).unreadChatCount, 2);
   });
+
+  // --- Exclude-muted folder: a read mention must drop the muted chat ---
+
+  ChatSummary mutedGroupChat(int id, {int unread = 0, int mentions = 0}) =>
+      ChatSummary(
+        id: id,
+        title: 'Group $id',
+        lastMessage: '@you',
+        lastMessageId: 7 << 20,
+        date: 1700000000,
+        unreadCount: unread,
+        order: 100,
+        isMuted: true,
+        kind: ChatKind.group,
+        unreadMentionCount: mentions,
+        useDefaultMuteFor: false,
+        muteForOverride: 2147483647,
+      );
+
+  ChatListViewModel excludeMutedModel({bool includeChat = false}) =>
+      ChatListViewModel(
+        queryForTesting: (request) async {
+          if (request['@type'] == 'getChatFolder') {
+            return {
+              '@type': 'chatFolder',
+              'id': 7,
+              'title': 'Alerts',
+              'exclude_muted': true,
+              if (includeChat) 'included_chat_ids': [11],
+            };
+          }
+          return {'@type': 'ok'};
+        },
+      );
+
+  void addChatToFolder(ChatListViewModel model, int id) =>
+      model.applyUpdateForTesting({
+        '@type': 'updateChatAddedToList',
+        'chat_id': id,
+        'chat_list': {'@type': 'chatListFolder', 'chat_folder_id': 7},
+      });
+
+  void readMention(ChatListViewModel model, int id) {
+    model.applyUpdateForTesting({
+      '@type': 'updateChatUnreadMentionCount',
+      'chat_id': id,
+      'unread_mention_count': 0,
+    });
+    model.applyUpdateForTesting({
+      '@type': 'updateChatReadInbox',
+      'chat_id': id,
+      'last_read_inbox_message_id': 7 << 20,
+      'unread_count': 0,
+    });
+  }
+
+  test(
+    'reading the mention drops a muted chat from an exclude_muted folder',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final model = excludeMutedModel();
+      addTearDown(model.dispose);
+      model.applyUpdateForTesting(badgeFoldersUpdate());
+      model.seedChatForTesting(mutedGroupChat(11, unread: 1, mentions: 1));
+      addChatToFolder(model, 11);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(model.chatsForFolder(7).map((c) => c.id), contains(11));
+      expect(folderFilter(model, 7).unreadChatCount, 1);
+
+      // The mention is read. TDLib's folder-removal update lags and is not
+      // delivered here; the list must re-check the folder itself.
+      readMention(model, 11);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(model.chatsForFolder(7).map((c) => c.id), isNot(contains(11)));
+      expect(folderFilter(model, 7).unreadChatCount, 0);
+    },
+  );
+
+  test(
+    'an explicitly included muted chat stays after the mention is read',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final model = excludeMutedModel(includeChat: true);
+      addTearDown(model.dispose);
+      model.applyUpdateForTesting(badgeFoldersUpdate());
+      model.seedChatForTesting(mutedGroupChat(11, unread: 1, mentions: 1));
+      addChatToFolder(model, 11);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(model.chatsForFolder(7).map((c) => c.id), contains(11));
+
+      readMention(model, 11);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(model.chatsForFolder(7).map((c) => c.id), contains(11));
+    },
+  );
 }
