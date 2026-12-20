@@ -699,6 +699,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
           name: member.name,
           status: member.rawStatus,
           canEdit: _canPromote && _canModerateTarget(member),
+          canManageTags: _canManageTags,
           canTransferOwnership:
               _isCreator &&
               member.role != MemberRole.owner &&
