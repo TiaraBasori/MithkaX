@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chats/chat_folder_tab_menu.dart';
 import 'package:mithka/chats/chat_list_view_model.dart';
+import 'package:mithka/chats/folder_muted_badge_store.dart';
 import 'package:mithka/chats/local_folder_order_store.dart';
 import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/components/chat_folder_icons.dart';
@@ -129,6 +130,7 @@ void main() {
   tearDown(() {
     LocalPremium.shared.setEnabled(false);
     LocalFolderOrderStore.shared.clearForTesting();
+    FolderMutedBadgeStore.shared.clearForTesting();
   });
 
   test('a locked main list cannot be moved by a folder drop', () {
@@ -361,5 +363,100 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  // --- Hide muted unread badge (per-folder display preference) ---
+
+  Map<String, dynamic> badgeFoldersUpdate() => {
+    '@type': 'updateChatFolders',
+    'chat_folders': [
+      {'id': 7, 'title': 'Work'},
+    ],
+    'main_chat_list_position': 0,
+  };
+
+  Map<String, dynamic> unreadChat(
+    int id, {
+    bool muted = true,
+    int folderId = 7,
+  }) => {
+    '@type': 'chat',
+    'id': id,
+    'title': 'Chat $id',
+    'type': {'@type': 'chatTypePrivate', 'user_id': id + 1000},
+    'unread_count': 5,
+    'is_marked_as_unread': false,
+    'last_read_inbox_message_id': 0,
+    'notification_settings': {
+      '@type': 'chatNotificationSettings',
+      'use_default_mute_for': false,
+      'mute_for': muted ? 2147483647 : 0,
+    },
+    'last_message': {
+      '@type': 'message',
+      'id': 10,
+      'date': 10,
+      'content': {
+        '@type': 'messageText',
+        'text': {'@type': 'formattedText', 'text': 'hi'},
+      },
+    },
+    'positions': [
+      {
+        '@type': 'chatPosition',
+        'list': {'@type': 'chatListMain'},
+        'order': 100,
+        'is_pinned': false,
+      },
+      {
+        '@type': 'chatPosition',
+        'list': {'@type': 'chatListFolder', 'chat_folder_id': folderId},
+        'order': 90,
+        'is_pinned': false,
+      },
+    ],
+  };
+
+  ChatFilterOption folderFilter(ChatListViewModel model, int id) =>
+      model.filters.firstWhere((filter) => filter.folderId == id);
+
+  test('the folder badge counts muted unread chats by default', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    FolderMutedBadgeStore.shared.initialize(prefs);
+    final model = ChatListViewModel();
+    addTearDown(model.dispose);
+    model.meId = 42;
+    model.applyUpdateForTesting(badgeFoldersUpdate());
+    await model.ingestRawChatForTesting(unreadChat(11));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
+    expect(folderFilter(model, 7).unreadChatCount, 1);
+    expect(folderFilter(model, 7).hasUnmutedUnread, isFalse);
+  });
+
+  test('the hide-muted toggle drops only muted chats from the count', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    FolderMutedBadgeStore.shared.initialize(prefs);
+    final model = ChatListViewModel();
+    addTearDown(model.dispose);
+    model.meId = 42;
+    model.applyUpdateForTesting(badgeFoldersUpdate());
+    await model.ingestRawChatForTesting(unreadChat(11));
+    await model.ingestRawChatForTesting(unreadChat(12, muted: false));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(folderFilter(model, 7).unreadChatCount, 2);
+
+    await FolderMutedBadgeStore.shared.setHidesMutedUnread(42, 7, true);
+    expect(folderFilter(model, 7).unreadChatCount, 1);
+    expect(folderFilter(model, 7).hasUnmutedUnread, isTrue);
+    expect(
+      prefs.getBool('mithka.folderBadge.hideMutedUnread.v1.user42.folder7'),
+      isTrue,
+    );
+
+    await FolderMutedBadgeStore.shared.setHidesMutedUnread(42, 7, false);
+    expect(folderFilter(model, 7).unreadChatCount, 2);
   });
 }

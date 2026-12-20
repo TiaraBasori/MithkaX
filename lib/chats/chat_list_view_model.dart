@@ -31,6 +31,7 @@ import 'chat_delete_policy.dart';
 import 'chat_list_preview.dart';
 import 'chat_removal_actions.dart';
 import 'filter_preview_resolver.dart';
+import 'folder_muted_badge_store.dart';
 import 'local_folder_order_store.dart';
 import 'local_pin_store.dart';
 import 'playlist_folder_visibility.dart';
@@ -163,6 +164,9 @@ class ChatListViewModel extends ChangeNotifier {
     // update; the tab strip follows the store directly.
     LocalFolderOrderStore.shared.addListener(_handleLocalFolderOrderChange);
     PlaylistFolderVisibility.shared.addListener(_handleLocalFolderOrderChange);
+    // The per-folder "hide muted unread badge" preference is a device display
+    // choice; a flip re-counts the badges without a server update.
+    FolderMutedBadgeStore.shared.addListener(_handleFolderBadgePrefChange);
   }
 
   List<ChatSummary> _chats = [];
@@ -654,6 +658,7 @@ class ChatListViewModel extends ChangeNotifier {
     PlaylistFolderVisibility.shared.removeListener(
       _handleLocalFolderOrderChange,
     );
+    FolderMutedBadgeStore.shared.removeListener(_handleFolderBadgePrefChange);
     ScopeNotificationSettings.shared.removeListener(_handleScopeSettingsChange);
     _sub?.cancel();
     _sub = null;
@@ -744,6 +749,13 @@ class ChatListViewModel extends ChangeNotifier {
     // main-list position (or the server's again after the switch is turned
     // off) without waiting for TDLib to send another snapshot.
     _loadFilters();
+  }
+
+  void _handleFolderBadgePrefChange() {
+    if (_disposed) return;
+    // Only the badge counts derive from the preference; the sort and the
+    // visible rows are untouched, so the cheap badge refresh is enough.
+    _refreshBadges();
   }
 
   void _applyChatFolders(Map<String, dynamic> object) {
@@ -3620,10 +3632,13 @@ class ChatListViewModel extends ChangeNotifier {
   /// Telegram's folder badge is a count of unread *chats*, not messages: a
   /// chat with 50 unread messages still contributes 1. A muted chat counts
   /// towards the number but not towards [ChatFilterOption.hasUnmutedUnread],
-  /// which is what decides the badge's colour. Native positive folder
-  /// positions and joined-chat visibility are authoritative, exactly as in
-  /// `_projectChats`; independently reapplying folder rules would disagree
-  /// with the visible list while metadata or positions are being refreshed.
+  /// which is what decides the badge's colour. The per-folder "hide muted
+  /// unread badge" preference ([FolderMutedBadgeStore]) drops muted chats from
+  /// the count entirely while keeping them visible in the folder. Native
+  /// positive folder positions and joined-chat visibility are authoritative,
+  /// exactly as in `_projectChats`; independently reapplying folder rules would
+  /// disagree with the visible list while metadata or positions are being
+  /// refreshed.
   void _refreshFolderUnreadCounts() {
     var changed = false;
     final updated = <ChatFilterOption>[];
@@ -3633,6 +3648,10 @@ class ChatListViewModel extends ChangeNotifier {
         updated.add(filter);
         continue;
       }
+      final hideMuted = FolderMutedBadgeStore.shared.hidesMutedUnread(
+        _meId,
+        folderId,
+      );
       var count = 0;
       var unmuted = false;
       final orders = _folderOrders[folderId];
@@ -3646,6 +3665,7 @@ class ChatListViewModel extends ChangeNotifier {
             continue;
           }
           if (!(chat.unreadCount > 0 || chat.isMarkedUnread)) continue;
+          if (hideMuted && chat.isMuted) continue;
           count++;
           if (!chat.isMuted) unmuted = true;
         }

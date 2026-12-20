@@ -5281,6 +5281,12 @@ abstract final class AppStringKeys {
       'chatFolderManagementSectionExclude';
   static const chatFolderManagementSectionSharing =
       'chatFolderManagementSectionSharing';
+  static const chatFolderManagementSectionUnreadBadge =
+      'chatFolderManagementSectionUnreadBadge';
+  static const chatFolderManagementHideMutedUnreadBadge =
+      'chatFolderManagementHideMutedUnreadBadge';
+  static const chatFolderManagementHideMutedUnreadBadgeHint =
+      'chatFolderManagementHideMutedUnreadBadgeHint';
   static const chatFolderManagementIncludeContacts =
       'chatFolderManagementIncludeContacts';
   static const chatFolderManagementIncludeNonContacts =

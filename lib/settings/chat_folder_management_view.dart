@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../auth/account_store.dart';
 import '../chat/chat_picker_view.dart';
 import '../chats/chat_folder_tag_controller.dart';
+import '../chats/folder_muted_badge_store.dart';
 import '../chats/local_folder_order_store.dart';
 import '../components/app_confirm_dialog.dart';
 import '../components/app_icons.dart';
@@ -648,6 +649,10 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
   late ChatFolderDraft _draft = widget.initial;
   final Map<int, String> _chatTitles = {};
 
+  /// The badge preference is account-scoped (folder ids are account-scoped),
+  /// so it is written for the account whose folder is being edited.
+  int? get _accountUserId => context.read<AccountStore?>()?.activeUserId;
+
   @override
   void initState() {
     super.initState();
@@ -979,6 +984,38 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
             if (widget.folderId != null) ...[
               const SizedBox(height: AppSpacing.xl),
               _section(
+                AppStrings.t(
+                  AppStringKeys.chatFolderManagementSectionUnreadBadge,
+                ),
+              ),
+              _card([
+                _toggle(
+                  AppStrings.t(
+                    AppStringKeys.chatFolderManagementHideMutedUnreadBadge,
+                  ),
+                  FolderMutedBadgeStore.shared.hidesMutedUnread(
+                    _accountUserId,
+                    widget.folderId!,
+                  ),
+                  (value) {
+                    unawaited(
+                      FolderMutedBadgeStore.shared.setHidesMutedUnread(
+                        _accountUserId,
+                        widget.folderId!,
+                        value,
+                      ),
+                    );
+                    setState(() {});
+                  },
+                  hint: AppStrings.t(
+                    AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
+                  ),
+                ),
+              ]),
+            ],
+            if (widget.folderId != null) ...[
+              const SizedBox(height: AppSpacing.xl),
+              _section(
                 AppStrings.t(AppStringKeys.chatFolderManagementSectionSharing),
               ),
               _card([
@@ -1045,21 +1082,36 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
     );
   }
 
-  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged) =>
-      SizedBox(
-        height: 52,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyle.bodyLarge(context.colors.textPrimary),
-              ),
-            ),
-            AppSwitch(value: value, onChanged: onChanged),
-          ],
-        ),
-      );
+  Widget _toggle(
+    String label,
+    bool value,
+    ValueChanged<bool> onChanged, {
+    String? hint,
+  }) {
+    final c = context.colors;
+    final labelWidget = hint == null
+        ? Text(label, style: AppTextStyle.bodyLarge(c.textPrimary))
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppTextStyle.bodyLarge(c.textPrimary)),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(hint, style: AppTextStyle.footnote(c.textTertiary)),
+            ],
+          );
+    final row = Row(
+      children: [
+        Expanded(child: labelWidget),
+        AppSwitch(value: value, onChanged: onChanged),
+      ],
+    );
+    if (hint == null) return SizedBox(height: 52, child: row);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: row,
+    );
+  }
 
   Widget _iconChoice(String name) {
     final c = context.colors;
