@@ -150,6 +150,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
     };
     _customTitle = widget.status?.str('custom_title')?.trim() ?? '';
     _loadSelf();
+    _loadExistingTitle();
   }
 
   @override
@@ -166,6 +167,29 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
       if (mounted) {
         setState(() => _isSelf = me.int64('id') == widget.userId);
       }
+    } catch (_) {}
+  }
+
+  /// Prefills the existing custom title from the authoritative member object.
+  /// The pinned TDLib (1.8.71) keeps an administrator's custom title in
+  /// `chatMember.tag` — `chatMemberStatusAdministrator` carries no
+  /// `custom_title` field — so the status handed over by the member list
+  /// usually lacks it and the row would otherwise always read "Not set".
+  /// Fetch through the pinned lease so an account switch mid-open cannot
+  /// prefill another account's member.
+  Future<void> _loadExistingTitle() async {
+    if (_customTitle.isNotEmpty) return;
+    try {
+      final member = await _query({
+        '@type': 'getChatMember',
+        'chat_id': widget.chatId,
+        'member_id': {'@type': 'messageSenderUser', 'user_id': widget.userId},
+      });
+      if (!mounted) return;
+      final title =
+          (member.str('tag') ?? member.obj('status')?.str('custom_title') ?? '')
+              .trim();
+      if (title.isNotEmpty) setState(() => _customTitle = title);
     } catch (_) {}
   }
 

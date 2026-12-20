@@ -16,6 +16,7 @@ void main() {
   final savedStatuses = <Map<String, dynamic>>[];
   Map<String, dynamic>? existingRights;
   var meId = 33;
+  String? memberTag;
 
   setUpAll(() {
     TdClient.shared.configureProxy(
@@ -25,6 +26,17 @@ void main() {
           switch (request['@type']) {
             case 'getMe':
               return {'@type': 'user', 'id': meId};
+            case 'getChatMember':
+              return {
+                '@type': 'chatMember',
+                'member_id': {'@type': 'messageSenderUser', 'user_id': 42},
+                'tag': memberTag ?? '',
+                'status': {
+                  '@type': 'chatMemberStatusAdministrator',
+                  'can_be_edited': true,
+                  'rights': {'@type': 'chatAdministratorRights'},
+                },
+              };
             case 'setChatMemberStatus':
               savedStatuses.add(request['status'] as Map<String, dynamic>);
               return {'@type': 'ok'};
@@ -42,6 +54,7 @@ void main() {
 
   setUp(() {
     meId = 33;
+    memberTag = null;
   });
 
   Future<void> pumpEditor(
@@ -190,5 +203,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsNothing);
     expect(savedStatuses, isEmpty);
+  });
+
+  // --- Existing-title preview (pinned TDLib 1.8.71) -----------------------
+  // chatMemberStatusAdministrator has no custom_title field in 1.8.71; the
+  // title lives in chatMember.tag. The editor must prefill from the
+  // authoritative member object when the passed status lacks it.
+
+  testWidgets('prefills a custom title carried by the passed status', (
+    tester,
+  ) async {
+    await pumpEditor(
+      tester,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'custom_title': 'Boss',
+        'rights': {'@type': 'chatAdministratorRights'},
+      },
+    );
+    expect(find.text('Boss'), findsOneWidget);
+    expect(find.text('Not set'), findsNothing);
+  });
+
+  testWidgets(
+    'prefills the title from the member tag when the status lacks it',
+    (tester) async {
+      memberTag = 'Chief';
+      await pumpEditor(
+        tester,
+        status: {
+          '@type': 'chatMemberStatusAdministrator',
+          'can_be_edited': true,
+          'rights': {'@type': 'chatAdministratorRights'},
+        },
+      );
+      expect(find.text('Chief'), findsOneWidget);
+      expect(find.text('Not set'), findsNothing);
+    },
+  );
+
+  testWidgets('the title edit field opens prefilled from the member tag', (
+    tester,
+  ) async {
+    memberTag = 'Chief';
+    await pumpEditor(
+      tester,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'can_be_edited': true,
+        'rights': {'@type': 'chatAdministratorRights'},
+      },
+    );
+    await tester.tap(find.text('Set Name Tag'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsOneWidget);
+    expect(find.text('Chief'), findsOneWidget);
   });
 }
