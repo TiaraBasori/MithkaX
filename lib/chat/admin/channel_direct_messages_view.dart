@@ -395,7 +395,7 @@ class _ChannelDirectMessageTopicViewState
   final ScrollController _scroll = ScrollController();
   ChatMessage? _replyTo;
   Timer? _draftTimer;
-  int _lastMessageCount = 0;
+  int _lastNewestMessageId = 0;
 
   @override
   void initState() {
@@ -409,8 +409,14 @@ class _ChannelDirectMessageTopicViewState
   void _changed() {
     if (!mounted) return;
     setState(() {});
-    if (_controller.messages.length > _lastMessageCount) {
-      _lastMessageCount = _controller.messages.length;
+    // Only a genuinely new newest message should pull the reader down. When
+    // older history is prepended the count grows but the newest id does not,
+    // so scrolling to bottom there would yank the reader away from the page
+    // they just loaded. Messages are sorted ascending by id.
+    final messages = _controller.messages;
+    final newestId = messages.isEmpty ? 0 : messages.last.id;
+    if (newestId > _lastNewestMessageId) {
+      _lastNewestMessageId = newestId;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
     }
   }
@@ -1561,6 +1567,7 @@ class _DirectMessagesTopicSettingsSheet extends StatefulWidget {
 class _DirectMessagesTopicSettingsSheetState
     extends State<_DirectMessagesTopicSettingsSheet> {
   int? _revenue;
+  bool _revenueFailed = false;
   bool _working = false;
 
   @override
@@ -1570,10 +1577,15 @@ class _DirectMessagesTopicSettingsSheetState
   }
 
   Future<void> _loadRevenue() async {
+    setState(() => _revenueFailed = false);
     try {
       final value = await widget.service.revenue(widget.topic.id);
       if (mounted) setState(() => _revenue = value);
-    } catch (_) {}
+    } catch (_) {
+      // Without a failure state the subtitle would read "Loading revenue…"
+      // forever; show the failure with a retry instead.
+      if (mounted) setState(() => _revenueFailed = true);
+    }
   }
 
   @override
@@ -1619,21 +1631,55 @@ class _DirectMessagesTopicSettingsSheetState
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        _revenue == null
-                            ? AppStrings.t(
-                                AppStringKeys
-                                    .channelDirectMessagesRevenueLoading,
-                              )
-                            : AppStrings.t(
-                                AppStringKeys.channelDirectMessagesRevenue,
-                                {'value1': _revenue},
+                      if (_revenueFailed)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementLoadFailed,
+                                ),
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontSize: 12,
+                                ),
                               ),
-                        style: TextStyle(
-                          color: colors.textSecondary,
-                          fontSize: 12,
+                            ),
+                            GestureDetector(
+                              key: const ValueKey(
+                                'direct-message-revenue-retry',
+                              ),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _loadRevenue,
+                              child: Text(
+                                AppStrings.t(
+                                  AppStringKeys.groupManagementRetry,
+                                ),
+                                style: TextStyle(
+                                  color: AppTheme.brand,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Text(
+                          _revenue == null
+                              ? AppStrings.t(
+                                  AppStringKeys
+                                      .channelDirectMessagesRevenueLoading,
+                                )
+                              : AppStrings.t(
+                                  AppStringKeys.channelDirectMessagesRevenue,
+                                  {'value1': _revenue},
+                                ),
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

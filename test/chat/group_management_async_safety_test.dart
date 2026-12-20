@@ -40,6 +40,8 @@ void main() {
   var inviteMembersFail = false;
   var discussionFail = false;
   var appearanceFail = false;
+  var pagedHistory = false;
+  var revenueFail = false;
   var statisticsFail = false;
   var boostsFail = false;
   var chatFail = false;
@@ -121,6 +123,18 @@ void main() {
               return {'@type': 'users', 'user_ids': const <int>[]};
             case 'getDirectMessagesChatTopicHistory':
               if (historyGate != null) return historyGate!.future;
+              if (pagedHistory) {
+                final from = (request['from_message_id'] as int?) ?? 0;
+                final List<Map<String, dynamic>> page;
+                if (from == 0) {
+                  page = [for (var id = 100; id < 130; id++) _topicMessage(id)];
+                } else if (from == 100) {
+                  page = [for (var id = 70; id < 100; id++) _topicMessage(id)];
+                } else {
+                  page = const [];
+                }
+                return {'@type': 'messages', 'messages': page};
+              }
               if (historyFail) {
                 return {
                   '@type': 'error',
@@ -129,6 +143,11 @@ void main() {
                 };
               }
               return {'@type': 'messages', 'messages': const <Object>[]};
+            case 'getDirectMessagesChatTopicRevenue':
+              if (revenueFail) {
+                return {'@type': 'error', 'code': 400, 'message': 'flood'};
+              }
+              return {'@type': 'starCount', 'star_count': 7};
             case 'getChatStatistics':
               if (statisticsFail) {
                 return {'@type': 'error', 'code': 400, 'message': 'flood'};
@@ -219,6 +238,8 @@ void main() {
     inviteMembersFail = false;
     discussionFail = false;
     appearanceFail = false;
+    pagedHistory = false;
+    revenueFail = false;
     statisticsFail = false;
     boostsFail = false;
     chatFail = false;
@@ -655,6 +676,75 @@ void main() {
   // --- Follow-up: newest-id scroll tracking, revenue failure state, and
   // fail-closed retry cards for statistics / boosts / advanced admin. ---
 
+  testWidgets('loading older history does not yank the reader to the bottom', (
+    tester,
+  ) async {
+    pagedHistory = true;
+    await pumpPage(
+      tester,
+      ChannelDirectMessageTopicView(
+        service: ChannelDirectMessagesService(chatId: 10),
+        topic: _testTopic,
+        channelTitle: 'Channel',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
+    // The initial newest message auto-scrolled down toward the bottom.
+    expect(scroll.position.pixels, greaterThan(0));
+
+    // Move to the top to reach the "Load older messages" row, then load a page
+    // of older history (prepended, newest id unchanged).
+    scroll.jumpTo(0);
+    await tester.pump();
+    await tester.tap(find.text('Load older messages'));
+    await tester.pumpAndSettle();
+
+    expect(
+      scroll.position.pixels,
+      lessThan(50),
+      reason: 'prepending older history must not scroll the reader to bottom',
+    );
+  });
+
+  testWidgets('a failed revenue load offers retry instead of loading forever', (
+    tester,
+  ) async {
+    revenueFail = true;
+    await pumpPage(
+      tester,
+      ChannelDirectMessageTopicView(
+        service: ChannelDirectMessagesService(chatId: 10),
+        topic: _testTopic,
+        channelTitle: 'Channel',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.icon == HeroAppIcons.ellipsis,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey('direct-message-revenue-retry')),
+      findsOneWidget,
+    );
+    expect(find.text('Loading revenue…'), findsNothing);
+
+    revenueFail = false;
+    await tester.tap(
+      find.byKey(const ValueKey('direct-message-revenue-retry')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('7 Stars received'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
   testWidgets('statistics load on first open (theme read is frame-safe)', (
     tester,
   ) async {
@@ -721,3 +811,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 }
+
+const DirectMessagesTopic _testTopic = DirectMessagesTopic(
+  chatId: 10,
+  id: 5,
+  senderId: {'@type': 'messageSenderUser', 'user_id': 42},
+  order: 1,
+  canSendUnpaidMessages: false,
+  isMarkedAsUnread: false,
+  unreadCount: 0,
+  lastReadInboxMessageId: 0,
+  lastReadOutboxMessageId: 0,
+  unreadReactionCount: 0,
+  senderTitle: 'Bob',
+);
+
+Map<String, dynamic> _topicMessage(int id) => {
+  '@type': 'message',
+  'id': id,
+  'chat_id': 10,
+  'date': 1700000000 + id,
+  'is_outgoing': false,
+  'sender_id': {'@type': 'messageSenderUser', 'user_id': 42},
+  'content': {
+    '@type': 'messageText',
+    'text': {'@type': 'formattedText', 'text': 'msg $id'},
+  },
+};
