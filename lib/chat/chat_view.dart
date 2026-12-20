@@ -80,6 +80,7 @@ import '../settings/business/business_tools_views.dart';
 import '../settings/downloads_storage/desktop_document_download.dart';
 import '../settings/privacy_security/blocked_user_service.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
+import '../settings/privacy_security/message_filter_settings.dart';
 import '../settings/privacy_security/sensitive_content_controller.dart';
 import '../settings/quick_reaction_settings_view.dart';
 import '../tdlib/forum_topic_index.dart';
@@ -5346,6 +5347,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         entry,
         _imageGroupBubble(
           entry.messages,
+          startIndex: entry.startIndex,
           targetMessageId: targetMessageId,
           targetKey: targetKey,
           showSenderName: showsSenderName,
@@ -5647,6 +5649,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   Widget _imageGroupBubble(
     List<ChatMessage> group, {
+    required int startIndex,
     int? targetMessageId,
     GlobalKey? targetKey,
     bool showSenderName = true,
@@ -5658,6 +5661,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       ]),
       builder: (context) => _buildImageGroupBubble(
         group,
+        startIndex: startIndex,
         targetMessageId: targetMessageId,
         targetKey: targetKey,
         showSenderName: showSenderName,
@@ -5667,11 +5671,31 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   Widget _buildImageGroupBubble(
     List<ChatMessage> group, {
+    required int startIndex,
     required int? targetMessageId,
     required GlobalKey? targetKey,
     bool showSenderName = true,
     bool showAvatar = true,
   }) {
+    // An album is one logical unit: while any member is text-filtered and
+    // unrevealed, the whole album stands in as that member's filtered
+    // placeholder — none of its images, caption, reply quote or headers leak.
+    // The placeholder's reveal bumps the member's revision, so this row
+    // rebuilds into the full album (still translucent, below).
+    for (var i = 0; i < group.length; i++) {
+      final member = group[i];
+      if (member.isTextFiltered && !_vm.isFilteredRevealed(member.id)) {
+        return _buildMessageBubble(
+          member,
+          startIndex + i,
+          groupedMedia: const [],
+          targetMediaMessageId: targetMessageId,
+          targetMediaKey: targetKey,
+          showSenderName: showSenderName,
+          showAvatar: showAvatar,
+        );
+      }
+    }
     ChatMessage? captionMessage;
     for (final message in group) {
       if (message.text.trim().isNotEmpty) {
@@ -5687,7 +5711,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     // An album is one row, so it swipes as one. The reply lands on the member
     // that already owns the album's interaction, the way a document album's
     // bubble does.
-    return MessageSwipeReplyRow(
+    final album = MessageSwipeReplyRow(
       swipeEnabled: !_isSelecting && mobileSelectionKey == null,
       onReply: () => _beginSwipeReply(_mediaAlbumInteractionOwner(group)),
       child: ImageMediaAlbumBubble(
@@ -5757,6 +5781,16 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         targetKey: targetKey,
       ),
     );
+    // A revealed filtered album keeps the ghost family's 0.55 translucency,
+    // gated on showFilteredMessages (NOT the §1.4 flag). A deleted kept copy
+    // keeps its own ghost styling — never double-wrap (0.55 * 0.55).
+    if (MessageFilterSettings.shared.showFilteredMessages &&
+        group.any((message) => message.isTextFiltered) &&
+        !(allowTelegramTosViolations &&
+            group.any((message) => message.mirrorEntry != null))) {
+      return Opacity(opacity: 0.55, child: album);
+    }
+    return album;
   }
 
   Widget _actionMenuOverlay() {

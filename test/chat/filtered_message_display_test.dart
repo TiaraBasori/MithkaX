@@ -1,10 +1,14 @@
 // Regression tests for the filtered-message display: with
 // MessageFilterSettings.showFilteredMessages ON a keyword-filtered message
-// renders as a translucent (0.55) placeholder carrying ONLY the hint, and a
-// long-press reveals the real content (still at 0.55) with the standard action
-// menu and every interaction intact. With the switch OFF the message stays
-// hidden exactly as before; sender-blocked messages stay hidden regardless.
+// renders as a translucent (0.55) placeholder carrying ONLY the hint — no
+// floating meta chips, and a filtered media album leaks none of its images.
+// The revealing long-press ONLY reveals (still at 0.55, no action menu); a
+// subsequent long-press opens the standard menu with every interaction
+// intact. With the switch OFF the message stays hidden exactly as before;
+// sender-blocked messages stay hidden regardless.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,6 +17,7 @@ import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
 import 'package:mithka/chat/chat_view.dart';
 import 'package:mithka/chat/chat_view_model.dart';
+import 'package:mithka/chat/messages/image_media_album_bubble.dart';
 import 'package:mithka/chat/messages/message_action_menu.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -20,6 +25,7 @@ import 'package:mithka/settings/ai_translation/translation_controller.dart';
 import 'package:mithka/settings/privacy_security/keyword_blocker.dart';
 import 'package:mithka/settings/privacy_security/message_filter_settings.dart';
 import 'package:mithka/tdlib/td_client.dart';
+import 'package:mithka/tdlib/td_image_loader.dart';
 import 'package:mithka/tdlib/td_models.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
@@ -36,6 +42,8 @@ Map<String, dynamic> _rawPost(
   int id,
   String text, {
   int senderId = _senderId,
+  bool edited = false,
+  int replyCount = 0,
 }) => {
   '@type': 'message',
   'id': id,
@@ -43,9 +51,47 @@ Map<String, dynamic> _rawPost(
   'date': 1700000000 + id,
   'is_outgoing': false,
   'sender_id': {'@type': 'messageSenderUser', 'user_id': senderId},
+  if (edited) 'edit_date': 1700000500,
+  if (replyCount > 0)
+    'interaction_info': {
+      '@type': 'messageInteractionInfo',
+      'reply_info': {'@type': 'messageReplyInfo', 'reply_count': replyCount},
+    },
   'content': {
     '@type': 'messageText',
     'text': {'@type': 'formattedText', 'text': text, 'entities': []},
+  },
+};
+
+/// One photo member of a media album; [caption] rides the first member the
+/// way TDLib delivers an album's shared caption.
+Map<String, dynamic> _rawAlbumPhoto(int id, {String caption = ''}) => {
+  '@type': 'message',
+  'id': id,
+  'chat_id': _chatId,
+  'date': 1700000000 + id,
+  'is_outgoing': false,
+  'sender_id': {'@type': 'messageSenderUser', 'user_id': _senderId},
+  'media_album_id': 55,
+  'content': {
+    '@type': 'messagePhoto',
+    'photo': {
+      '@type': 'photo',
+      'sizes': [
+        {
+          '@type': 'photoSize',
+          'type': 'x',
+          'width': 320,
+          'height': 240,
+          'photo': {
+            '@type': 'file',
+            'id': 9000 + id,
+            'unique_id': 'u${9000 + id}',
+          },
+        },
+      ],
+    },
+    'caption': {'@type': 'formattedText', 'text': caption, 'entities': []},
   },
 };
 
@@ -245,7 +291,8 @@ void main() {
   });
 
   testWidgets(
-    'long-press reveals the real content at 0.55 and opens the menu',
+    'the revealing long-press reveals at 0.55 WITHOUT the menu; a second '
+    'long-press opens it',
     (tester) async {
       MessageFilterSettings.shared.setShowFilteredMessages(true);
       await pumpChatView(tester);
@@ -255,11 +302,156 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Real content is back, still translucent, and the action menu is up.
+      // Real content is back, still translucent — but the revealing press
+      // must NOT also open the action menu.
       expect(contentFinder(), findsOneWidget);
       expect(hintFinder(), findsNothing);
-      expect(find.byType(MessageActionMenu), findsOneWidget);
+      expect(find.byType(MessageActionMenu), findsNothing);
       expect(closestOpacity(tester, contentFinder()), 0.55);
+
+      // A subsequent long-press on the revealed message opens the normal menu.
+      await tester.longPress(contentFinder());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(MessageActionMenu), findsOneWidget);
+
+      await endChatView(tester);
+    },
+  );
+
+  testWidgets(
+    'the placeholder carries no floating meta chips; the reveal restores them',
+    (tester) async {
+      MessageFilterSettings.shared.setShowFilteredMessages(true);
+      // The filtered post is edited and has replies: both chips ride the
+      // floating meta strip of a normal bubble.
+      historyHandler = (request) {
+        final fromId = request['from_message_id'] as int? ?? 0;
+        if (fromId == 0) {
+          return {
+            '@type': 'messages',
+            'total_count': 2,
+            'messages': [
+              _rawPost(101, _filteredText, edited: true, replyCount: 3),
+              _rawPost(100, _visibleText),
+            ],
+          };
+        }
+        return {
+          '@type': 'messages',
+          'total_count': 0,
+          'messages': const <Map<String, dynamic>>[],
+        };
+      };
+      await pumpChatView(tester);
+      expect(hintFinder(), findsOneWidget);
+
+      // Nothing attached to the hidden content shows on the placeholder.
+      expect(find.byKey(const ValueKey('messageDeliveryEdited')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('messageCompactReplies-101')),
+        findsNothing,
+      );
+
+      await tester.longPress(hintFinder());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(contentFinder(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('messageDeliveryEdited')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('messageCompactReplies-101')),
+        findsOneWidget,
+      );
+
+      await endChatView(tester);
+    },
+  );
+
+  testWidgets(
+    'a filtered unrevealed album leaks no images; the reveal restores the grid',
+    (tester) async {
+      MessageFilterSettings.shared.setShowFilteredMessages(true);
+      // A real 1x1 PNG per member, so the revealed tiles resolve a local path
+      // instead of arming download timers this fixture's transport cannot serve.
+      const pngBase64 =
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+      for (final id in const [101, 102]) {
+        final file = File('/tmp/mithka-filtered-album-$id.png')
+          ..writeAsBytesSync(base64Decode(pngBase64));
+        addTearDown(() {
+          if (file.existsSync()) file.deleteSync();
+        });
+        TdFileCenter.shared.rememberForTest(0, 9000 + id, file.path);
+      }
+      historyHandler = (request) {
+        final fromId = request['from_message_id'] as int? ?? 0;
+        if (fromId == 0) {
+          return {
+            '@type': 'messages',
+            'total_count': 3,
+            'messages': [
+              _rawAlbumPhoto(102),
+              _rawAlbumPhoto(101, caption: _filteredText),
+              _rawPost(100, _visibleText),
+            ],
+          };
+        }
+        return {
+          '@type': 'messages',
+          'total_count': 0,
+          'messages': const <Map<String, dynamic>>[],
+        };
+      };
+      await pumpChatView(tester);
+
+      // The whole album stands in as the hint-only placeholder: no grid, no
+      // tiles, no caption text.
+      expect(hintFinder(), findsOneWidget);
+      expect(find.byType(ImageMediaAlbumBubble), findsNothing);
+      expect(
+        find.byKey(const ValueKey('messageImageAlbumTile-101')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('messageImageAlbumTile-102')),
+        findsNothing,
+      );
+      expect(contentFinder(), findsNothing);
+      expect(closestOpacity(tester, hintFinder()), 0.55);
+
+      // The revealing press shows the full album, still translucent, and does
+      // not open the action menu.
+      await tester.longPress(hintFinder());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(hintFinder(), findsNothing);
+      expect(find.byType(MessageActionMenu), findsNothing);
+      expect(find.byType(ImageMediaAlbumBubble), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('messageImageAlbumTile-101')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('messageImageAlbumTile-102')),
+        findsOneWidget,
+      );
+      expect(contentFinder(), findsOneWidget);
+      final tileOpacities = tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byKey(const ValueKey('messageImageAlbumTile-101')),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .map((o) => o.opacity);
+      expect(
+        tileOpacities,
+        contains(0.55),
+        reason: 'the revealed album keeps the ghost-family translucency',
+      );
 
       await endChatView(tester);
     },
