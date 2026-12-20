@@ -481,6 +481,33 @@ class _ChannelDirectMessageTopicViewState
     if (messages.isEmpty && _controller.loading) {
       return const Center(child: AppActivityIndicator(size: 24));
     }
+    // A failed history load is not an empty conversation: show the failure
+    // with a reload instead of "start the conversation".
+    if (messages.isEmpty && _controller.error != null) {
+      final colors = context.colors;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _controller.error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              _TextAction(
+                key: const ValueKey('direct-message-history-retry'),
+                label: AppStringKeys.channelDirectMessagesReload,
+                icon: HeroAppIcons.arrowsRotate,
+                onTap: () => _controller.loadHistory(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (messages.isEmpty) {
       return Center(
         child: Text(
@@ -1845,6 +1872,7 @@ class _DirectMessagesTopicSettingsSheetState
 
 class _TextAction extends StatelessWidget {
   const _TextAction({
+    super.key,
     required this.label,
     required this.icon,
     required this.onTap,
