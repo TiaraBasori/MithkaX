@@ -109,6 +109,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   bool _canPromote = false;
   bool _canManageTags = false;
   bool _isCreator = false;
+  int? _selfId;
   bool _isChannel = false;
   bool _loadFailed = false;
   int? _openRowId;
@@ -447,6 +448,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
       final me = await _query({'@type': 'getMe'});
       final uid = me.int64('id');
       if (uid == null) return;
+      _selfId = uid;
       final member = await _query({
         '@type': 'getChatMember',
         'chat_id': widget.chatId,
@@ -533,10 +535,25 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   bool _isRestricted(GroupMember m) =>
       m.rawStatus?.type == 'chatMemberStatusRestricted';
 
+  /// Whether the actor may run a destructive moderation action (restrict,
+  /// remove, unban, demote) on this target. The owner is untouchable and the
+  /// actor must never moderate themselves (TDLib rejects "Can't restrict
+  /// self" / "Can't promote or demote self"). A non-creator admin may only
+  /// act on administrators TDLib marks editable for them (`can_be_edited`);
+  /// unknown editability fails closed so the row never offers a dead tap.
+  bool _canModerateTarget(GroupMember m) {
+    if (m.role == MemberRole.owner || m.id == _selfId) return false;
+    if (_isCreator) return true;
+    if (m.role == MemberRole.admin) {
+      return m.rawStatus?.boolean('can_be_edited') ?? false;
+    }
+    return true;
+  }
+
   /// Opens the restriction sheet: duration + per-permission switches,
   /// prefilled from the member's current chatMemberStatusRestricted.
   Future<void> _restrict(GroupMember m) async {
-    if (!_canRestrict || m.role == MemberRole.owner) return;
+    if (!_canRestrict || !_canModerateTarget(m)) return;
     final result = await showAppModalSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
@@ -576,7 +593,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   /// (is_member false) must not be re-added: they go to Left, still
   /// without restrictions; a present member returns to plain membership.
   Future<void> _unrestrict(GroupMember m) async {
-    if (!_canRestrict || m.role == MemberRole.owner) return;
+    if (!_canRestrict || !_canModerateTarget(m)) return;
     final stillMember =
         m.rawStatus?.boolean('is_member') ??
         // is_member is absent in old cached statuses; assume present,
@@ -602,7 +619,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   }
 
   Future<void> _confirmRemove(GroupMember m) async {
-    if (!_canRemove || m.role == MemberRole.owner) return;
+    if (!_canRemove || !_canModerateTarget(m)) return;
     final ok = await confirmDialog(
       context,
       title: AppStrings.t(AppStringKeys.chatMembersRemoveMemberTitle),
@@ -641,7 +658,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   }
 
   Future<void> _unbanMember(GroupMember m) async {
-    if (!_canRemove) return;
+    if (!_canRemove || !_canModerateTarget(m)) return;
     final ok = await confirmDialog(
       context,
       title: AppStrings.t(AppStringKeys.chatMembersUnban),
@@ -681,8 +698,11 @@ class _ChatMembersViewState extends State<ChatMembersView> {
           userId: member.id,
           name: member.name,
           status: member.rawStatus,
-          canEdit: _canPromote && member.role != MemberRole.owner,
-          canTransferOwnership: _isCreator && member.role != MemberRole.owner,
+          canEdit: _canPromote && _canModerateTarget(member),
+          canTransferOwnership:
+              _isCreator &&
+              member.role != MemberRole.owner &&
+              member.id != _selfId,
           isChannel: _isChannel,
         ),
       ),
@@ -701,7 +721,10 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   }
 
   Future<void> _editTitle(GroupMember member) async {
-    if (!_canManageTags) return;
+    // An administrator may always retitle themselves (setChatMemberTag on
+    // one's own tag needs no can_manage_tags); editing another admin's title
+    // requires can_manage_tags.
+    if (!_canManageTags && member.id != _selfId) return;
     if (member.role != MemberRole.admin) {
       showToast(context, AppStringKeys.chatMembersPromoteFirst);
       return;
@@ -775,7 +798,11 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   }
 
   Future<void> _confirmDemote(GroupMember member) async {
-    if (!_canPromote || member.role != MemberRole.admin) return;
+    if (!_canPromote ||
+        member.role != MemberRole.admin ||
+        !_canModerateTarget(member)) {
+      return;
+    }
     final ok = await confirmDialog(
       context,
       title: AppStrings.t(AppStringKeys.chatMembersDemote),
@@ -916,7 +943,8 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                               color: AppTheme.brand,
                               onTap: () => _openAdministratorEditor(m),
                             ),
-                          if (_canManageTags && m.role == MemberRole.admin)
+                          if ((_canManageTags || m.id == _selfId) &&
+                              m.role == MemberRole.admin)
                             MemberRowAction(
                               title: AppStringKeys.chatMembersSetTitle,
                               icon: HeroAppIcons.idBadge,
@@ -933,7 +961,8 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                         ];
                         final trailingActions = <MemberRowAction>[
                           if (widget.mode == ChatMembersMode.banned &&
-                              _canRemove)
+                              _canRemove &&
+                              _canModerateTarget(m))
                             MemberRowAction(
                               title: AppStringKeys.chatMembersUnban,
                               icon: HeroAppIcons.circleCheck,
@@ -943,14 +972,17 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                           else if (widget.mode ==
                                   ChatMembersMode.administrators &&
                               _canPromote &&
-                              m.role == MemberRole.admin)
+                              m.role == MemberRole.admin &&
+                              _canModerateTarget(m))
                             MemberRowAction(
                               title: AppStringKeys.chatMembersDemote,
                               icon: HeroAppIcons.circleMinus,
                               color: AppTheme.tagRed,
                               onTap: () => _confirmDemote(m),
                             )
-                          else if (_isRestricted(m) && _canRestrict)
+                          else if (_isRestricted(m) &&
+                              _canRestrict &&
+                              _canModerateTarget(m))
                             MemberRowAction(
                               title: AppStringKeys.chatMembersUnrestrict,
                               icon: HeroAppIcons.check,
@@ -958,14 +990,14 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                               onTap: () => _unrestrict(m),
                             )
                           else ...[
-                            if (_canRestrict && m.role != MemberRole.owner)
+                            if (_canRestrict && _canModerateTarget(m))
                               MemberRowAction(
                                 title: AppStringKeys.chatMembersRestrict,
                                 icon: HeroAppIcons.microphoneSlash,
                                 color: AppTheme.tagRed,
                                 onTap: () => _restrict(m),
                               ),
-                            if (_canRemove && m.role != MemberRole.owner)
+                            if (_canRemove && _canModerateTarget(m))
                               MemberRowAction(
                                 title: AppStringKeys.chatInfoRemove,
                                 icon: HeroAppIcons.trash,

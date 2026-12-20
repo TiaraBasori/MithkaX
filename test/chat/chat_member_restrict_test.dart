@@ -18,6 +18,8 @@ void main() {
   final Map<String, dynamic> selfStatus = {'@type': 'chatMemberStatusCreator'};
   Map<String, dynamic> memberStatus = {'@type': 'chatMemberStatusMember'};
   Completer<Map<String, dynamic>>? userGate;
+  int selfId = 1;
+  List<Map<String, dynamic>>? membersOverride;
 
   setUpAll(() {
     TdClient.shared.configureProxy(
@@ -33,12 +35,22 @@ void main() {
                 'type': {'@type': 'chatTypeSupergroup', 'supergroup_id': 20},
               };
             case 'getMe':
-              return {'@type': 'user', 'id': 1, 'first_name': 'Me'};
+              return {'@type': 'user', 'id': selfId, 'first_name': 'Me'};
             case 'getChatMember':
               return {'@type': 'chatMember', 'status': selfStatus};
             case 'getSupergroupFullInfo':
-              return {'@type': 'supergroupFullInfo', 'member_count': 2};
+              return {
+                '@type': 'supergroupFullInfo',
+                'member_count': membersOverride?.length ?? 2,
+              };
             case 'getSupergroupMembers':
+              if (membersOverride != null) {
+                return {
+                  '@type': 'chatMembers',
+                  'member_count': membersOverride!.length,
+                  'members': membersOverride,
+                };
+              }
               return {
                 '@type': 'chatMembers',
                 'member_count': 2,
@@ -63,10 +75,11 @@ void main() {
               if (request['user_id'] == 42 && userGate != null) {
                 return userGate!.future;
               }
+              final uid = request['user_id'];
               return {
                 '@type': 'user',
-                'id': 42,
-                'first_name': 'Bob',
+                'id': uid,
+                'first_name': uid == 42 ? 'Bob' : 'User$uid',
                 'last_name': '',
               };
             default:
@@ -85,10 +98,38 @@ void main() {
     userGate = null;
     requests.clear();
     memberStatus = {'@type': 'chatMemberStatusMember'};
+    selfStatus.clear();
     selfStatus['@type'] = 'chatMemberStatusCreator';
+    selfId = 1;
+    membersOverride = null;
   });
 
-  Future<void> pumpView(WidgetTester tester, {bool settle = true}) async {
+  Map<String, dynamic> memberEntry(int id, Map<String, dynamic> status) => {
+    '@type': 'chatMember',
+    'member_id': {'@type': 'messageSenderUser', 'user_id': id},
+    'status': status,
+  };
+
+  Map<String, dynamic> adminStatus({
+    bool canBeEdited = true,
+    Map<String, dynamic> rights = const {},
+  }) => {
+    '@type': 'chatMemberStatusAdministrator',
+    'can_be_edited': canBeEdited,
+    'rights': {'@type': 'chatAdministratorRights', ...rights},
+  };
+
+  void selfAdmin(Map<String, dynamic> rights) {
+    selfStatus.clear();
+    selfStatus['@type'] = 'chatMemberStatusAdministrator';
+    selfStatus['rights'] = {'@type': 'chatAdministratorRights', ...rights};
+  }
+
+  Future<void> pumpView(
+    WidgetTester tester, {
+    bool settle = true,
+    ChatMembersMode mode = ChatMembersMode.members,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final theme = ThemeController(await SharedPreferences.getInstance());
     addTearDown(theme.dispose);
@@ -105,7 +146,7 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const ChatMembersView(chatId: 10, title: 'Group'),
+          home: ChatMembersView(chatId: 10, title: 'Group', mode: mode),
         ),
       ),
     );
@@ -257,4 +298,147 @@ void main() {
       );
     },
   );
+
+  // --- Action -> right gating (pinned TDLib 1.8.71) -----------------------
+  // In 1.8.71 an administrator's custom title lives in `chatMember.tag` and
+  // is changed with `setChatMemberTag`, which requires `can_manage_tags`
+  // (NOT can_promote_members — that was the pre-1.8.x setChatMemberStatus
+  // custom_title API). The Set Name Tag action therefore stays gated on
+  // can_manage_tags; these tests pin that contract.
+
+  testWidgets('admin title action is absent without can_manage_tags', (
+    tester,
+  ) async {
+    membersOverride = [memberEntry(42, adminStatus())];
+    selfAdmin({'can_promote_members': true, 'can_manage_tags': false});
+    await pumpView(tester);
+    await tester.drag(find.text('Bob'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Set Name Tag'), findsNothing);
+  });
+
+  testWidgets('admin title action is present with can_manage_tags even without '
+      'can_promote_members', (tester) async {
+    membersOverride = [memberEntry(42, adminStatus())];
+    selfAdmin({'can_promote_members': false, 'can_manage_tags': true});
+    await pumpView(tester);
+    await tester.drag(find.text('Bob'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Set Name Tag'), findsOneWidget);
+  });
+
+  testWidgets('restrict and remove are absent without can_restrict_members', (
+    tester,
+  ) async {
+    membersOverride = [
+      memberEntry(42, {'@type': 'chatMemberStatusMember'}),
+    ];
+    selfAdmin({'can_restrict_members': false, 'can_promote_members': true});
+    await pumpView(tester);
+    await tester.drag(find.text('Bob'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Restrict'), findsNothing);
+    expect(find.text('Remove'), findsNothing);
+  });
+
+  testWidgets('restrict and remove are present with can_restrict_members', (
+    tester,
+  ) async {
+    membersOverride = [
+      memberEntry(42, {'@type': 'chatMemberStatusMember'}),
+    ];
+    selfAdmin({'can_restrict_members': true});
+    await pumpView(tester);
+    await tester.drag(find.text('Bob'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Restrict'), findsOneWidget);
+    expect(find.text('Remove'), findsOneWidget);
+  });
+
+  testWidgets('destructive actions are absent on self', (tester) async {
+    selfId = 1;
+    membersOverride = [memberEntry(1, adminStatus())];
+    selfAdmin({'can_restrict_members': true, 'can_promote_members': true});
+    await pumpView(tester);
+    await tester.drag(find.text('User1'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Restrict'), findsNothing);
+    expect(find.text('Remove'), findsNothing);
+  });
+
+  testWidgets('self admin can edit own title without can_manage_tags', (
+    tester,
+  ) async {
+    selfId = 1;
+    membersOverride = [memberEntry(1, adminStatus(canBeEdited: false))];
+    selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
+    await pumpView(tester);
+    await tester.drag(find.text('User1'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Set Name Tag'), findsOneWidget);
+  });
+
+  testWidgets('destructive actions are absent on a non-editable admin', (
+    tester,
+  ) async {
+    membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+    selfAdmin({'can_restrict_members': true, 'can_promote_members': true});
+    await pumpView(tester);
+    await tester.drag(find.text('User43'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Restrict'), findsNothing);
+    expect(find.text('Remove'), findsNothing);
+  });
+
+  testWidgets('destructive actions are present on an editable admin', (
+    tester,
+  ) async {
+    membersOverride = [memberEntry(43, adminStatus())];
+    selfAdmin({'can_restrict_members': true, 'can_promote_members': true});
+    await pumpView(tester);
+    await tester.drag(find.text('User43'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Restrict'), findsOneWidget);
+    expect(find.text('Remove'), findsOneWidget);
+  });
+
+  testWidgets('destructive actions are absent on the owner', (tester) async {
+    membersOverride = [
+      memberEntry(45, {'@type': 'chatMemberStatusCreator', 'is_member': true}),
+    ];
+    selfAdmin({'can_restrict_members': true});
+    await pumpView(tester);
+    await tester.drag(find.text('User45'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Restrict'), findsNothing);
+    expect(find.text('Remove'), findsNothing);
+  });
+
+  testWidgets('demote is absent on self', (tester) async {
+    selfId = 1;
+    membersOverride = [memberEntry(1, adminStatus())];
+    selfAdmin({'can_promote_members': true});
+    await pumpView(tester, mode: ChatMembersMode.administrators);
+    await tester.drag(find.text('User1'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Admin'), findsNothing);
+  });
+
+  testWidgets('demote is absent on a non-editable admin', (tester) async {
+    membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+    selfAdmin({'can_promote_members': true});
+    await pumpView(tester, mode: ChatMembersMode.administrators);
+    await tester.drag(find.text('User43'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Admin'), findsNothing);
+  });
+
+  testWidgets('demote is present on an editable admin', (tester) async {
+    membersOverride = [memberEntry(44, adminStatus())];
+    selfAdmin({'can_promote_members': true});
+    await pumpView(tester, mode: ChatMembersMode.administrators);
+    await tester.drag(find.text('User44'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Admin'), findsOneWidget);
+  });
 }
