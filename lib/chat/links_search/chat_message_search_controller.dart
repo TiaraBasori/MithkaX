@@ -69,8 +69,10 @@ List<InlineSpan> chatSearchHighlightSpans({
 ///   disposal, a newer pick, a results restart). The answer was abandoned, so
 ///   the caller must neither land nor toast.
 /// - [emptyDay] is true only when the picked day provably has no messages:
-///   TDLib answered NOT_FOUND, or its day-boundary anchor fell outside the
-///   day. It is never used for a history walk that failed or stopped early.
+///   its day-boundary anchor settled outside the day — the only empty-day
+///   proof this lookup has. NOT_FOUND and any other error are not proof, so
+///   they never set it. It is never used for a history walk that failed or
+///   stopped early.
 /// - [message], when non-null, is the first message of the picked day as
 ///   proven by a complete backward walk (see
 ///   [ChatMessageSearchController.messageAtDate]).
@@ -407,12 +409,16 @@ class ChatMessageSearchController extends ChangeNotifier {
   /// Whether [date] (local day) holds any message, for the date-jump picker's
   /// selectable-day predicate.
   ///
-  /// Only a proven-empty day answers false: TDLib's day-boundary anchor fell
-  /// before the day, or it answered NOT_FOUND. A day with messages, or one the
-  /// anchor query could not settle (transport noise, a non-message answer),
-  /// answers true so it stays tappable — the existing toast fallback handles
-  /// the race where a day looked empty but is not. This is a single anchor
-  /// query, not the full backward walk [messageAtDate] performs.
+  /// Only a proven-empty day answers false: TDLib's day-boundary anchor
+  /// settled on a message from before the day. A day with messages, or one
+  /// the anchor query could not settle — transport noise, a non-message
+  /// answer, or an error, NOT_FOUND included — answers true so it stays
+  /// tappable. TDLib resolves `getChatMessageByDate` to a null message (which
+  /// reaches the client as error 404) whenever it cannot settle a message at
+  /// or before the date, and an earlier day whose history is not loaded is
+  /// exactly such a date, so an error proves nothing about the day.
+  /// Confirming it runs the full [messageAtDate] walk and toasts the real
+  /// outcome. This is a single anchor query, not that full backward walk.
   Future<bool> hasMessagesOnDate(DateTime date) async {
     if (_disposed || !_active) return true;
     final dayStart =
@@ -435,9 +441,14 @@ class ChatMessageSearchController extends ChangeNotifier {
       // inside the day means the day has messages; before the day means the
       // day provably has none. A non-message answer proves nothing.
       answer = parsed == null || parsed.date >= dayStart;
-    } catch (error) {
-      // NOT_FOUND is a real empty answer; anything else is unresolved.
-      answer = !(error is TdError && error.code == 404);
+    } catch (_) {
+      // NOT_FOUND proves nothing: TDLib answers it both for days that
+      // provably hold nothing and for any date it cannot settle a message at
+      // or before — history not loaded, a channel difference in flight, a
+      // page of only unusable messages — because `getChatMessageByDate`
+      // resolves those to a null message the client sees as error 404. The
+      // day stays tappable and the confirm-time jump decides with its walk.
+      answer = true;
     }
     if (!_disposed && _active) _dateHasMessages[dayStart] = answer;
     return answer;
@@ -452,8 +463,10 @@ class ChatMessageSearchController extends ChangeNotifier {
   /// - If the anchor is outside `[dayStart, dayEnd)` (e.g. an older message
   ///   from a previous day, or a `dayEnd` next-midnight message), the picked
   ///   day has no messages and [DateLookupResult.emptyDay] is set. A success
-  ///   response that is not a message is unresolved, not evidence of an empty
-  ///   day.
+  ///   response that is not a message is unresolved, not evidence of an
+  ///   empty day, and so is an errored query — NOT_FOUND included: TDLib
+  ///   answers it for any date it cannot settle a message at or before,
+  ///   which an earlier day whose history is not loaded can be.
   /// - Otherwise `getChatHistory` pages backwards from the anchor while
   ///   messages remain in `[dayStart, dayEnd)`, tracking the earliest message
   ///   on [date] so a multi-message day lands on its first message rather than
@@ -539,14 +552,18 @@ class ChatMessageSearchController extends ChangeNotifier {
         return emptyDay();
       }
       anchor = parsed;
-    } catch (error) {
+    } catch (_) {
       if (!isStillCurrent()) return superseded();
-      // TDLib answers NOT_FOUND for a day without messages at or before it —
-      // a real empty answer, not a stale one. Anything else is transport or
-      // client noise: unresolved, so the caller can say the jump failed
-      // instead of claiming the day is empty.
-      final notFound = error is TdError && error.code == 404;
-      return notFound ? emptyDay() : unresolved();
+      // TDLib answers NOT_FOUND for any date it cannot settle a message at or
+      // before: a genuinely empty region, but also an earlier day whose
+      // history is not loaded, a channel difference still in flight, or a
+      // page of only unusable messages — `getChatMessageByDate` resolves
+      // those to a null message, which the client sees as error 404.
+      // NOT_FOUND therefore proves nothing about the day: the lookup is
+      // unresolved, so the caller says the jump failed instead of claiming
+      // the day is empty. Only the settled day-boundary anchor above proves
+      // an empty day.
+      return unresolved();
     }
 
     var earliest = anchor;
@@ -560,10 +577,14 @@ class ChatMessageSearchController extends ChangeNotifier {
     var cursor = anchor.id;
     // A page that does not move the cursor backwards is retried this many
     // times in total before the walk fails closed: TDLib may return fewer
-    // messages than requested while it loads the older ones in the
-    // background, so one cursor-only page does not end the chat's history.
+    // messages than requested — even only the cursor's own message — while it
+    // loads the older ones in the background, and old history can need several
+    // load rounds before a page starts moving, so a short burst of retries
+    // must not end the walk for a day the in-range anchor already proved has
+    // messages. The walk still fails closed rather than presenting a mid-day
+    // message as the day's first.
     var attempts = 0;
-    const maxAttemptsPerCursor = 3;
+    const maxAttemptsPerCursor = 8;
     // The smallest server message id: no chat can hold an older message, so
     // a page that returns it proves nothing precedes it.
     const firstServerMessageId = 1 << 20;
