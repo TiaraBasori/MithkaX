@@ -672,6 +672,8 @@ class ChatListViewModel extends ChangeNotifier {
     _sub = null;
     _resortTimer?.cancel();
     _resortTimer = null;
+    _previewRefreshTimer?.cancel();
+    _previewRefreshTimer = null;
     _badgeTimer?.cancel();
     _badgeTimer = null;
     _localPinSyncTimer?.cancel();
@@ -3565,14 +3567,70 @@ class ChatListViewModel extends ChangeNotifier {
 
   void _onTextFilterPolicyChanged() {
     if (_disposed) return;
-    for (final id in _rawPreviewTexts.keys.toList()) {
-      _refreshPreview(id);
-    }
+    _schedulePreviewRefresh(all: true);
   }
 
   void _onFilterPreviewResolved() {
     if (_disposed) return;
-    for (final id in _rawPreviewTexts.keys.toList()) {
+    final resolver = FilterPreviewResolver.shared;
+    if (resolver.lastNotifyChangedAllChats) {
+      // A rule/policy clear also notifies _onTextFilterPolicyChanged; both
+      // coalesce into the same full pass.
+      _schedulePreviewRefresh(all: true);
+      return;
+    }
+    // Only the chat(s) whose fallback actually landed need a refresh — not
+    // every chat on every resolved window.
+    final slot = accountSlot ?? -1;
+    for (final (changedSlot, id) in resolver.lastNotifyChangedChats) {
+      if (changedSlot != slot) continue;
+      _schedulePreviewRefresh(chatId: id);
+    }
+  }
+
+  // Preview re-filter coalescing: one policy toggle notifies KeywordBlocker,
+  // MessageFilterSettings and the resolver's cache clear in a burst, and each
+  // resolved window notifies again. One debounced pass refreshes the owed
+  // previews instead of a synchronous O(chats) matcher walk per notification.
+  Timer? _previewRefreshTimer;
+  bool _previewRefreshAll = false;
+  final Set<int> _previewRefreshIds = {};
+  int _previewRefreshPasses = 0;
+  int _previewRefreshChatVisits = 0;
+
+  /// Test probe: how many coalesced preview-refresh passes ran.
+  @visibleForTesting
+  int get debugPreviewRefreshPasses => _previewRefreshPasses;
+
+  /// Test probe: how many chat previews the coalesced passes visited.
+  @visibleForTesting
+  int get debugPreviewRefreshChatVisits => _previewRefreshChatVisits;
+
+  void _schedulePreviewRefresh({bool all = false, int? chatId}) {
+    if (_disposed) return;
+    if (all) _previewRefreshAll = true;
+    if (chatId != null) _previewRefreshIds.add(chatId);
+    if (_previewRefreshTimer != null) return;
+    // Same 50 ms window as the resort debounce: a burst of policy/resolver
+    // notifications lands in one pass while the list stays responsive.
+    _previewRefreshTimer = Timer(
+      const Duration(milliseconds: 50),
+      _runPreviewRefresh,
+    );
+  }
+
+  void _runPreviewRefresh() {
+    _previewRefreshTimer?.cancel();
+    _previewRefreshTimer = null;
+    if (_disposed) return;
+    final ids = _previewRefreshAll
+        ? _rawPreviewTexts.keys.toList()
+        : _previewRefreshIds.toList();
+    _previewRefreshAll = false;
+    _previewRefreshIds.clear();
+    _previewRefreshPasses++;
+    for (final id in ids) {
+      _previewRefreshChatVisits++;
       _refreshPreview(id);
     }
   }
