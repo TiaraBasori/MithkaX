@@ -194,12 +194,17 @@ class FilterRulePackStore extends ChangeNotifier {
     return true;
   }
 
+  /// The channel retry budget is [FilterRuleChannelSource.maxDownloadAttempts]
+  /// attempts per pack, plus one batch-level retry round below — see
+  /// [downloadAllPacks].
+
   /// The master button: downloads every pack's rule file (or, with
   /// [forceRefresh], re-fetches the catalog and re-downloads only the packs
   /// whose cached file is missing or no longer matches the catalog size).
-  /// The enabled set survives untouched. Returns false when the catalog
-  /// could not be loaded or any pack failed to download; packs that did
-  /// download stay cached and usable.
+  /// The enabled set survives untouched. Returns false only when the batch
+  /// could not complete: the catalog is missing, or a pack still fails after
+  /// the channel and batch retries. Packs that did download stay cached and
+  /// usable — a partial batch is NOT reported as a total failure.
   Future<bool> downloadAllPacks({
     bool forceRefresh = false,
     void Function(double progress)? onProgress,
@@ -208,7 +213,6 @@ class FilterRulePackStore extends ChangeNotifier {
     _downloadingAll = true;
     _downloadProgress = null;
     notifyListeners();
-    var ok = true;
     try {
       if (forceRefresh || !_catalogLoaded) {
         await loadCatalog(forceRefresh: forceRefresh);
@@ -217,6 +221,7 @@ class FilterRulePackStore extends ChangeNotifier {
       final dir = await _cacheDir();
       final total = _packs.length;
       var done = 0;
+      final failed = <FilterRulePack>[];
       for (final pack in _packs) {
         final entry = _ruleCache[pack.id];
         final file = File('${dir.path}/${pack.id}.txt');
@@ -239,14 +244,30 @@ class FilterRulePackStore extends ChangeNotifier {
             notifyListeners();
           },
         );
-        if (!downloaded) ok = false;
+        if (!downloaded) failed.add(pack);
         done++;
         _downloadProgress = done / total;
         onProgress?.call(done / total);
         notifyListeners();
       }
+      // One retry round for the packs that failed the first pass: a
+      // transient network blip during a 15-pack sweep should not surface the
+      // failure toast when the pack is one re-request away.
+      for (final pack in failed.toList()) {
+        if (await _downloadPackFile(pack)) {
+          failed.remove(pack);
+          debugPrint(
+            '[filter_rule_pack_store] pack recovered on retry id=${pack.id}',
+          );
+        } else {
+          debugPrint(
+            '[filter_rule_pack_store] pack download failed after retries '
+            'id=${pack.id} msgId=${pack.channelMessageId}',
+          );
+        }
+      }
       syncPackRules();
-      return ok;
+      return failed.isEmpty;
     } finally {
       _downloadingAll = false;
       _downloadProgress = null;
@@ -358,6 +379,10 @@ class FilterRulePackStore extends ChangeNotifier {
     final file = File('${dir.path}/${pack.id}.txt');
     var chatId = pack.chatId != 0 ? pack.chatId : _channelLastChatId;
     if (chatId == null || chatId == 0) {
+      debugPrint(
+        '[filter_rule_pack_store] resolving chat id for id=${pack.id} '
+        'entryChatId=${pack.chatId} lastChatId=$_channelLastChatId',
+      );
       final refreshed = await (debugChannelSource ?? _channelSource)
           .fetchCatalog();
       if (refreshed != null && refreshed.isNotEmpty) {

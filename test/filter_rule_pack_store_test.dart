@@ -362,6 +362,45 @@ void main() {
     expect(old!.single.riskCode, isNull);
     expect(old.single.risk, '低');
   });
+
+  test(
+    'a transient per-pack failure is retried and the batch still completes',
+    () async {
+      await store.loadCatalog();
+      // The gambling pack fails the first pass (a transient network blip),
+      // then lands on the retry round: the batch must report success.
+      source.failFirstAttempts.add(68);
+      final progressed = <double>[];
+      expect(await store.downloadAllPacks(onProgress: progressed.add), isTrue);
+      expect(
+        source.downloads,
+        [64, 68, 68],
+        reason: 'the failing pack is re-requested once, not just dropped',
+      );
+      expect(store.allPacksDownloaded, isTrue);
+      expect(store.isDownloaded('targeted-gambling'), isTrue);
+      expect(progressed, isNotEmpty);
+    },
+  );
+
+  test('a permanently failing pack is bounded, other packs still succeed, '
+      'and the result distinguishes partial from total failure', () async {
+    await store.loadCatalog();
+    // The gambling pack fails every attempt; vpn downloads fine.
+    source.rules.remove(68);
+    final result = await store.downloadAllPacks();
+    expect(result, isFalse);
+    // The surviving pack stays cached and toggleable — no blanket failure
+    // that strands the packs that did land.
+    expect(store.isDownloaded('targeted-vpn'), isTrue);
+    expect(store.isDownloaded('targeted-gambling'), isFalse);
+    expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
+    expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+    expect(KeywordBlocker.shared.packRules, isNot(contains('re:casino')));
+    // Bounded: the failing pack is attempted once in the sweep plus once
+    // in the batch retry round — never an unbounded loop.
+    expect(source.downloads, [64, 68, 68]);
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an
@@ -374,6 +413,11 @@ class _FakeSource implements FilterRuleChannelSource {
   final Map<int, String> rules;
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};
+
+  /// Message ids that fail exactly the first download attempt (transient
+  /// network blip): the retry round must recover them.
+  final Set<int> failFirstAttempts = {};
+  final Map<int, int> attempts = {};
   bool online = true;
 
   @override
@@ -387,8 +431,16 @@ class _FakeSource implements FilterRuleChannelSource {
     void Function(double progress)? onProgress,
   }) async {
     final body = rules[messageId];
-    if (body == null) return null;
+    // A missing body is a permanent failure (the fake answers null for
+    // every attempt), but the ATTEMPT is still recorded below — real TDLib
+    // sees the request even when it answers an error.
+    final attempt = (attempts[messageId] ?? 0) + 1;
+    attempts[messageId] = attempt;
+    // Record EVERY attempt — even the failing one — the way real TDLib sees
+    // the requests, so a bounded-retry assertion counts real round trips.
     downloads.add(messageId);
+    if (body == null) return null;
+    if (failFirstAttempts.contains(messageId) && attempt == 1) return null;
     final gate = gates[messageId];
     if (gate != null) await gate.future;
     final file = File(destPath);
