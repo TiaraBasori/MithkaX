@@ -158,13 +158,14 @@ extension _ChatViewScrollSession on _ChatViewState {
     _updateFloatingDate();
   }
 
-  /// Fades the plate out 500 ms after the scroll stops, the reference's
-  /// `hideFloatingDateView(true)` with its 500 ms start delay. A fresh scroll
-  /// in that window cancels the fade.
+  /// Fades the plate out 1200 ms after the scroll stops. The reference's
+  /// `hideFloatingDateView(true)` waits only 500 ms, which vanishes before the
+  /// eye lands on the plate; the longer window keeps it readable through a
+  /// short pause. A fresh scroll in that window cancels the fade.
   void _endFloatingDate() {
     _floatingDateScrolling = false;
     _floatingDateHideTimer?.cancel();
-    _floatingDateHideTimer = Timer(const Duration(milliseconds: 500), () {
+    _floatingDateHideTimer = Timer(_ChatViewState._floatingPillLinger, () {
       if (!mounted || _floatingDateScrolling) return;
       if (!_floatingDateVisible && !_floatingTopicVisible) return;
       _updateState(() {
@@ -232,16 +233,21 @@ extension _ChatViewScrollSession on _ChatViewState {
       final index = _vm.messages.indexWhere((m) => m.id == topMessageId);
       if (index >= 0 && _needsTopicSeparator(index)) topicVisible = false;
     }
+    // The rendered topic lags the live one: when the topmost message loses
+    // its topic the plate hides (a fade), and nulling the id in the same
+    // tick would pop the label out mid-fade. The id only moves when a new
+    // topic arrives, so the fading plate keeps naming the topic it showed.
+    final renderedTopicId = topicId ?? _floatingTopicId;
     if (_floatingDateUnix == unix &&
         _floatingDateVisible == visible &&
-        _floatingTopicId == topicId &&
+        _floatingTopicId == renderedTopicId &&
         _floatingTopicVisible == topicVisible) {
       return;
     }
     _updateState(() {
       _floatingDateUnix = unix;
       _floatingDateVisible = visible;
-      _floatingTopicId = topicId;
+      _floatingTopicId = renderedTopicId;
       _floatingTopicVisible = topicVisible;
     });
   }

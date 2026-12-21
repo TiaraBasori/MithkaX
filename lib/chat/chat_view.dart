@@ -915,7 +915,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   /// Floating date pill: the reference client pins a date plate at the top of
   /// the transcript while the list is scrolling and fades it out 500 ms after
-  /// the scroll stops. The date follows the topmost visible message.
+  /// the scroll stops — too fast to read. The plates instead linger
+  /// [_floatingPillLinger] after the scroll stops and fade both on entrance
+  /// and on exit. The date follows the topmost visible message.
   int? _floatingDateUnix;
   bool _floatingDateVisible = false;
   int? _floatingTopicId;
@@ -923,6 +925,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   bool _floatingDateScrolling = false;
   bool _floatingDateUpdateScheduled = false;
   Timer? _floatingDateHideTimer;
+
+  /// How long the floating date/topic plates stay readable after the scroll
+  /// stops. The reference client's 500 ms blink hides them before the eye
+  /// lands; 1200 ms keeps them up through a short pause while a fresh scroll
+  /// can still cancel the hide.
+  static const _floatingPillLinger = Duration(milliseconds: 1200);
 
   /// Whether the row's own date separator sits directly above its message, so
   /// the floating plate can leave the real separator on screen instead of
@@ -3253,20 +3261,24 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                             ),
                           ),
                   ),
-                  if (_floatingTopicId != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: IgnorePointer(
-                        ignoring: !_floatingTopicVisible,
-                        child: _floatingPillTransition(
-                          animationKey: const ValueKey(
-                            'chat-floating-topic-animation',
-                          ),
-                          visible: _floatingTopicVisible,
-                          child: _floatingTopicPill(_floatingTopicId!),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: IgnorePointer(
+                      ignoring: !_floatingTopicVisible,
+                      child: _floatingPillTransition(
+                        animationKey: const ValueKey(
+                          'chat-floating-topic-animation',
                         ),
+                        visible: _floatingTopicVisible,
+                        // The last topic stays rendered while the plate
+                        // fades out; mounting only while a topic exists
+                        // popped the pill off the screen instead of fading.
+                        child: _floatingTopicId == null
+                            ? const SizedBox.shrink()
+                            : _floatingTopicPill(_floatingTopicId!),
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
