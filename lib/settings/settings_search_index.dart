@@ -20,6 +20,7 @@ import '../platform/adaptive_platform.dart';
 import '../platform/ohos_support.dart';
 import 'appearance/app_icon_controller.dart';
 import 'appearance/appearance_view.dart';
+import 'chat_folder_management_view.dart';
 import 'privacy_security/auto_delete_view.dart';
 
 /// Platform gates shared with the pages that render the rows: a search hit
@@ -64,6 +65,7 @@ class SettingsSearchEntry {
 Widget _chatViewAppearance() => const ChatViewAppearanceSettingsView();
 Widget _chatListAppearance() => const ChatListAppearanceSettingsView();
 Widget _autoDelete() => const AutoDeleteView();
+Widget _chatFolderManagement() => const ChatFolderManagementView();
 
 const List<SettingsSearchEntry> kSettingsSearchEntries = [
   // ── 聊天行为 ──────────────────────────────────────────────────────────
@@ -199,6 +201,24 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     titleKey: AppStringKeys.generalPanguOnEdit,
     destinationId: 'mithka-chat-behavior',
     searchTerms: ['pangu', 'spacing', 'edit'],
+  ),
+
+  // ── 聊天 › 文件夹 ─────────────────────────────────────────────────────
+  // The toggle lives inside a folder's editor, a row deeper than the page
+  // this hit opens: it lands on the folder list, where the user taps the
+  // folder to edit.
+  SettingsSearchEntry(
+    titleKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadge,
+    destinationId: 'telegram-chat-folders',
+    searchTerms: [
+      'hide muted',
+      'muted unread',
+      'muted badge',
+      'folder badge',
+      'unread badge',
+      'mute',
+    ],
+    open: _chatFolderManagement,
   ),
 
   // ── 外观（hub 内联）──────────────────────────────────────────────────
