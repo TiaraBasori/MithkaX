@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mithka/chat/admin/chat_administrator_edit_view.dart';
 import 'package:mithka/chat/admin/chat_members_view.dart';
+import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
+import 'package:mithka/profile/profile_detail_view.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
@@ -441,4 +444,100 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remove Admin'), findsOneWidget);
   });
+
+  // --- Row-tap routing in the administrators list (reports 3 + 4) ---------
+  // The editor opens only for a member the actor can actually edit: their
+  // own row (self retitle needs no right), a tag the actor can manage, or
+  // rights on an editable admin. A non-editable other admin opens the same
+  // read-only profile the members list uses, never a dead editor.
+
+  testWidgets(
+    'an admin without tag or promote rights opens their own editor row',
+    (tester) async {
+      selfId = 1;
+      membersOverride = [memberEntry(1, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      await tester.tap(find.text('User1'));
+      await tester.pumpAndSettle();
+
+      // Self always opens the editor; the title row is enabled via _isSelf.
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 1);
+      expect(editor.canManageTags, isFalse);
+      expect(editor.canEdit, isFalse);
+      final titleRow = tester
+          .widgetList<SettingsRow>(find.byType(SettingsRow))
+          .first;
+      expect(titleRow.enabled, isTrue);
+    },
+  );
+
+  testWidgets('a non-editable other admin opens the profile, not the editor', (
+    tester,
+  ) async {
+    // Report (4) surface: no can_manage_tags, no can_promote_members, and
+    // TDLib marks the target non-editable — the row must not open a dead
+    // editor whose only affordances would be unusable.
+    membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+    selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
+    await pumpView(tester, mode: ChatMembersMode.administrators);
+
+    await tester.tap(find.text('User43'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ChatAdministratorEditView), findsNothing);
+    final profile = tester.widget<ProfileDetailView>(
+      find.byType(ProfileDetailView),
+    );
+    expect(profile.userId, 43);
+  });
+
+  testWidgets('an editable-admin tap with promote rights opens the editor', (
+    tester,
+  ) async {
+    // can_promote_members on an editable admin: the editor opens for the
+    // rights switches even though the nameplate stays locked (report 4's
+    // exact actor rights).
+    membersOverride = [memberEntry(44, adminStatus())];
+    selfAdmin({'can_manage_tags': false, 'can_promote_members': true});
+    await pumpView(tester, mode: ChatMembersMode.administrators);
+
+    await tester.tap(find.text('User44'));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<ChatAdministratorEditView>(
+      find.byType(ChatAdministratorEditView),
+    );
+    expect(editor.userId, 44);
+    expect(editor.canEdit, isTrue);
+    expect(editor.canManageTags, isFalse);
+    // The nameplate row stays locked for another admin.
+    final titleRow = tester
+        .widgetList<SettingsRow>(find.byType(SettingsRow))
+        .first;
+    expect(titleRow.enabled, isFalse);
+  });
+
+  testWidgets(
+    'a can_manage_tags admin opens the editor for any administrator',
+    (tester) async {
+      membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': true, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      await tester.tap(find.text('User43'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 43);
+      expect(editor.canManageTags, isTrue);
+      expect(find.byType(ProfileDetailView), findsNothing);
+    },
+  );
 }

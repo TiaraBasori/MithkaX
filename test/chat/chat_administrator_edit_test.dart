@@ -351,6 +351,42 @@ void main() {
     },
   );
 
+  testWidgets(
+    'an actor with canEdit but no canManageTags cannot retitle another admin',
+    (tester) async {
+      // Report (4): an admin with can_promote_members (canEdit) but without
+      // can_manage_tags opens another admin from the administrators list and
+      // the nameplate must stay locked — can_promote_members gates the rights
+      // switches only, never the tag. Helper defaults: canEdit=true,
+      // canManageTags=false, meId=33 (not self).
+      meId = 33; // not the member being edited
+      await pumpEditor(
+        tester,
+        status: {
+          '@type': 'chatMemberStatusAdministrator',
+          'can_be_edited': true,
+          'rights': {'@type': 'chatAdministratorRights'},
+        },
+      );
+
+      final titleRow = tester
+          .widgetList<SettingsRow>(find.byType(SettingsRow))
+          .first;
+      expect(titleRow.enabled, isFalse);
+      expect(titleRow.onTap, isNull);
+      await tester.tap(find.text('Set Name Tag'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditFieldView), findsNothing);
+
+      // Saving persists the rights only; no setChatMemberTag is ever sent for
+      // the other user's nameplate.
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(savedStatuses, hasLength(1));
+      expect(savedTags, isEmpty);
+    },
+  );
+
   testWidgets('saving rights and a changed title sends both mutations', (
     tester,
   ) async {

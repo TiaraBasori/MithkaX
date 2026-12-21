@@ -690,6 +690,28 @@ class _ChatMembersViewState extends State<ChatMembersView> {
     }
   }
 
+  /// Whether tapping a row in the administrators list may open the
+  /// administrator editor: the actor must be able to persist something for
+  /// this member — their tag (can_manage_tags; retitling oneself needs no
+  /// right) or their admin rights (can_promote_members on a target TDLib
+  /// marks editable). Unknown rights fail closed, so a row offering nothing
+  /// editable never opens a dead editor.
+  bool _canOpenAdministratorEditor(GroupMember m) =>
+      _canManageTags ||
+      m.id == _selfId ||
+      (_canPromote && _canModerateTarget(m));
+
+  /// Routes an administrators-list row tap: the editor when the actor can
+  /// edit something for that member, otherwise the read-only member profile
+  /// — the same surface the members list uses.
+  void _openAdministratorRow(GroupMember m) {
+    if (_canOpenAdministratorEditor(m)) {
+      _openAdministratorEditor(m);
+    } else {
+      _openMemberProfile(m);
+    }
+  }
+
   Future<void> _openAdministratorEditor(GroupMember member) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -1019,7 +1041,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                               trailingActions: trailingActions,
                               onTap:
                                   widget.mode == ChatMembersMode.administrators
-                                  ? () => _openAdministratorEditor(m)
+                                  ? () => _openAdministratorRow(m)
                                   : () => _openMemberProfile(m),
                               child: _memberRow(m),
                             ),
