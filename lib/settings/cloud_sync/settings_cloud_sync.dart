@@ -1,19 +1,21 @@
 //
 //  settings_cloud_sync.dart
 //
-//  Backs the fork's appearance/behavior settings up to Telegram's own
+//  Backs the fork's user-facing settings up to Telegram's own
 //  Mini-App CloudStorage (reference: exteraless CloudSettingsHelper) and
 //  restores them on another device. The payload is a versioned, chunked,
 //  commit-marker-last document: every chunk lands before the metadata keys,
 //  and readers treat the chunk-count key as the only commit signal, so an
 //  interrupted upload can never restore a truncated payload.
 //
-//  Security: the synced scope is an explicit WHITELIST of ThemeController
-//  appearance/behavior preferences. API keys, tokens, passcode hashes, proxy
-//  credentials and account secrets live in other controllers and are
-//  structurally absent — nothing outside the whitelist is ever read. The
-//  gzip+base64 layer is ENCODING, not encryption: Telegram's servers see the
-//  bytes, which is why the whitelist carries no secret material.
+//  Security: the synced scope is an explicit WHITELIST of user-facing
+//  preferences. Account backup / session / login secrets and device-local
+//  file references are structurally absent — nothing outside the whitelist
+//  is ever read. Two sensitive categories (the AI API key and the user-added
+//  message-filter rules) sync only when their user-controlled opt-in toggle
+//  is on; both default OFF. The gzip+base64 layer is ENCODING, not
+//  encryption: Telegram's servers see the bytes, which is why the whitelist
+//  carries no secret material by default and the opt-in warning says so.
 //
 
 import 'dart:async';
@@ -22,10 +24,27 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../chat/favorite_sticker_store.dart';
+import '../../chat/group_scheduled_deletion.dart';
+import '../../chat/links_search/link_preview_fixer.dart';
 import '../../chat/messages/message_double_tap_action.dart';
 import '../../chat/messages/quick_reaction_choice.dart';
+import '../../chats/local_pin_store.dart';
+import '../../chats/playlist_folder_visibility.dart';
+import '../../history/message_history_settings.dart';
+import '../../notifications/notification_preferences.dart';
+import '../../notifications/push_service_settings.dart';
+import '../../platform/app_haptics.dart';
+import '../../settings/ai_translation/ai_settings_controller.dart';
+import '../../settings/ai_translation/translation_controller.dart';
+import '../../settings/privacy_security/country_message_filter.dart';
+import '../../settings/privacy_security/ghost_mode_controller.dart';
+import '../../settings/privacy_security/hidden_sender_store.dart';
+import '../../settings/privacy_security/keyword_blocker.dart';
+import '../../settings/privacy_security/message_filter_settings.dart';
 import '../../tdlib/td_client.dart';
 import '../../theme/message_bubble_background.dart';
 import '../../theme/theme_controller.dart';
@@ -36,10 +55,23 @@ import 'cloud_storage_client.dart';
 /// never come back as a string.
 enum SettingsSyncValueType { boolean, integer, real, text, textList }
 
-/// One whitelisted preference: its stable storage key, its value type, and
-/// the ThemeController getter/setter pair that reads and applies it. Going
-/// through the controller's own accessors keeps per-account scoping and
-/// persistence in one place instead of duplicating its parsing logic.
+/// Sensitive material that syncs only when its user-controlled opt-in
+/// toggle is on. Entries outside a group are always synced; an entry inside
+/// a group is collected only when the matching toggle preference is on, so
+/// the payload never carries it behind the user's back. Restore applies
+/// whatever a committed backup carries (a backup made with the toggle off
+/// simply lacks the keys), so turning a toggle off here removes the material
+/// from the next upload without rewriting old cloud data.
+enum SettingsSyncSensitiveGroup { aiApiKey, filterRules }
+
+/// One whitelisted preference: its stable storage key, its value type, the
+/// reader that collects the current value, and the writer that applies a
+/// validated restore value. ThemeController entries bind the theme's own
+/// getter/setter pair (through the attached controller at operation time) so
+/// its parsing, persistence and listener notification stay in one place;
+/// every other entry reads and writes the shared preference store directly —
+/// the same store its controller persists through — and then notifies the
+/// owning singleton so its UI updates live.
 class SettingsSyncEntry {
   const SettingsSyncEntry({
     required this.key,
@@ -47,57 +79,767 @@ class SettingsSyncEntry {
     required this.collect,
     required this.apply,
     this.validValues,
+    this.sensitiveGroup,
   });
 
   final String key;
   final SettingsSyncValueType type;
 
-  /// Reads the current value through the controller's getter.
-  final Object? Function(ThemeController theme) collect;
+  /// Reads the current value, or null when nothing is chosen (or, for a
+  /// sensitive group entry, its toggle is off): a missing key never rides.
+  final FutureOr<Object?> Function(SharedPreferences prefs) collect;
 
-  /// Applies a validated value through the controller's setter, which
-  /// persists it and notifies listeners so the UI updates live.
-  final FutureOr<void> Function(ThemeController theme, Object value) apply;
+  /// Applies a validated value. Must persist it and notify the owning
+  /// controller's listeners so the UI updates live.
+  final FutureOr<void> Function(SharedPreferences prefs, Object value) apply;
 
   /// For enum-name text values: the only spellings restore accepts.
   final Set<String>? validValues;
+
+  /// The opt-in group this entry belongs to, or null for the base set.
+  final SettingsSyncSensitiveGroup? sensitiveGroup;
 }
 
-SettingsSyncEntry _boolEntry(
+/// How a theme-bound entry is built: it receives the controller resolver
+/// (the attachment at operation time, or null before one attaches) and
+/// returns a real entry whose collect/apply route through it. Binding at
+/// operation time is what lets the desktop settings reload swap
+/// ThemeController instances without rebuilding the list.
+typedef SettingsSyncThemeBinding =
+    SettingsSyncEntry Function(ThemeController? Function() resolve);
+
+/// The controller attachment the theme-bound entries resolve through.
+/// Rebound by [SettingsCloudSync.attachTheme]/[detachTheme]; a null
+/// resolution fails the operation with `cloudSyncErrorNoAccount` before any
+/// theme entry collects or applies.
+ThemeController? Function() _themeResolver = () => null;
+
+/// The whole synced scope in payload order: the ThemeController block plus
+/// every other controller's user-facing preferences. Nothing outside this
+/// list is ever read, so planted secrets in the same preference store can
+/// never ride along.
+///
+/// Device-local state is deliberately left out: installed cloud themes and
+/// custom bubble images reference account-scoped caches / local files, font
+/// selections reference fonts downloaded on this device, and the
+/// per-account-theming switch is a local scoping policy. Account backup,
+/// session and login material is structurally excluded. Per-account and
+/// TDLib-sourced state (folder order, pins, remarks, per-chat wallpaper,
+/// archive settings, sensitive-content and blocked-user TDLib options)
+/// cannot round-trip through a per-account store and stays out.
+List<SettingsSyncEntry> kSettingsSyncEntriesFor(
+  ThemeController? Function() resolve,
+) => [
+  for (final binding in _kSettingsSyncThemeBindings) binding(resolve),
+  ...kSettingsSyncExtraEntries,
+];
+
+/// The non-theme block: every other controller's user-facing preferences,
+/// declared once so [kSettingsSyncEntriesFor] composes the full whitelist.
+/// Order follows the settings pages.
+final List<SettingsSyncEntry> kSettingsSyncExtraEntries = [
+  ..._aiTranslationEntries,
+  ..._messageFilteringEntries,
+  ..._notificationsEntries,
+  ..._downloadsStorageEntries,
+  ..._miscEntries,
+  ..._sensitiveOptInEntries,
+];
+
+SettingsSyncEntry _boolPref(
+  String key, {
+  FutureOr<void> Function(SharedPreferences, bool)? onApply,
+}) => SettingsSyncEntry(
+  key: key,
+  type: SettingsSyncValueType.boolean,
+  collect: (prefs) => prefs.getBool(key),
+  apply: (prefs, value) =>
+      (onApply ?? (p, v) => p.setBool(key, v))(prefs, value as bool),
+);
+
+SettingsSyncEntry _intPref(
+  String key, {
+  FutureOr<void> Function(SharedPreferences, int)? onApply,
+}) => SettingsSyncEntry(
+  key: key,
+  type: SettingsSyncValueType.integer,
+  collect: (prefs) => prefs.getInt(key),
+  apply: (prefs, value) =>
+      (onApply ?? (p, v) => p.setInt(key, v))(prefs, value as int),
+);
+
+/// A text pref whose valid spellings restore accepts; a stray stored value
+/// outside them is collected as-is but rejected on restore by
+/// [SettingsSyncEntry.validValues].
+SettingsSyncEntry _enumPref(
+  String key,
+  Set<String> valid, {
+  FutureOr<void> Function(SharedPreferences, String)? onApply,
+}) => SettingsSyncEntry(
+  key: key,
+  type: SettingsSyncValueType.text,
+  validValues: valid,
+  collect: (prefs) => prefs.getString(key),
+  apply: (prefs, value) =>
+      (onApply ?? (p, v) => p.setString(key, v))(prefs, value as String),
+);
+
+SettingsSyncEntry _textPref(
+  String key, {
+  FutureOr<void> Function(SharedPreferences, String)? onApply,
+  SettingsSyncSensitiveGroup? sensitiveGroup,
+}) => SettingsSyncEntry(
+  key: key,
+  type: SettingsSyncValueType.text,
+  sensitiveGroup: sensitiveGroup,
+  collect: (prefs) => prefs.getString(key),
+  apply: (prefs, value) =>
+      (onApply ?? (p, v) => p.setString(key, v))(prefs, value as String),
+);
+
+SettingsSyncEntry _textListPref(
+  String key, {
+  FutureOr<void> Function(SharedPreferences, List<String>)? onApply,
+  SettingsSyncSensitiveGroup? sensitiveGroup,
+}) => SettingsSyncEntry(
+  key: key,
+  type: SettingsSyncValueType.textList,
+  sensitiveGroup: sensitiveGroup,
+  collect: (prefs) => prefs.getStringList(key),
+  apply: (prefs, value) => (onApply ?? (p, v) => p.setStringList(key, v))(
+    prefs,
+    (value as List).cast<String>(),
+  ),
+);
+
+SettingsSyncEntry _realPref(
+  String key, {
+  FutureOr<void> Function(SharedPreferences, double)? onApply,
+}) => SettingsSyncEntry(
+  key: key,
+  type: SettingsSyncValueType.real,
+  collect: (prefs) => prefs.getDouble(key),
+  apply: (prefs, value) =>
+      (onApply ?? (p, v) => p.setDouble(key, v))(prefs, value as double),
+);
+
+// ---- AI & translation (non-secret config; the API key is opt-in only) ----
+const _aiProviderModeValues = {
+  'apple_pcc',
+  'apple_on_device',
+  'open_ai_compatible',
+};
+const _translationProviderValues = {
+  'tdlib',
+  'ios_system',
+  'android_mlkit',
+  'google_translate',
+  'my_memory',
+  'lingva',
+  'libre_translate',
+};
+const _translationDisplayStyleValues = {'translated_only', 'both', 'quote'};
+const _notificationAccountModeValues = {'all', 'current', 'selected'};
+
+final List<SettingsSyncEntry> _aiTranslationEntries = [
+  _boolPref(
+    AiSettingsController.enabledPreferenceKey,
+    onApply: (p, v) => p.setBool(AiSettingsController.enabledPreferenceKey, v),
+  ),
+  _enumPref(
+    AiSettingsController.providerPreferenceKey,
+    _aiProviderModeValues,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.providerPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.endpointPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.endpointPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.modelPreferenceKey,
+    onApply: (p, v) => p.setString(AiSettingsController.modelPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.serverProfilesPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.serverProfilesPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.serverProvidersPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.serverProvidersPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.modelProfilesPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.modelProfilesPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.activeServerProviderIdPreferenceKey,
+    onApply: (p, v) => p.setString(
+      AiSettingsController.activeServerProviderIdPreferenceKey,
+      v,
+    ),
+  ),
+  _textPref(
+    AiSettingsController.activeServerProfileIdPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.activeServerProfileIdPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.activeModelProfileIdPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.activeModelProfileIdPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.translationModelCandidatePreferenceKey,
+    onApply: (p, v) => p.setString(
+      AiSettingsController.translationModelCandidatePreferenceKey,
+      v,
+    ),
+  ),
+  _textPref(
+    AiSettingsController.summaryModelCandidatePreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.summaryModelCandidatePreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.replyModelCandidatePreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.replyModelCandidatePreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.replyPromptPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.replyPromptPreferenceKey, v),
+  ),
+  _textPref(
+    AiSettingsController.summaryPromptPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(AiSettingsController.summaryPromptPreferenceKey, v),
+  ),
+  _boolPref(
+    AiSettingsController.showComposerAiButtonPreferenceKey,
+    onApply: (p, v) =>
+        p.setBool(AiSettingsController.showComposerAiButtonPreferenceKey, v),
+  ),
+  _boolPref(
+    AiSettingsController.bypassProxyForLocalNetworksPreferenceKey,
+    onApply: (p, v) => p.setBool(
+      AiSettingsController.bypassProxyForLocalNetworksPreferenceKey,
+      v,
+    ),
+  ),
+  // Translation (the per-window controller reads the same store).
+  _boolPref(
+    'translation.enabled',
+    onApply: (p, v) => p.setBool('translation.enabled', v),
+  ),
+  _boolPref(
+    'translation.translateChats',
+    onApply: (p, v) => p.setBool('translation.translateChats', v),
+  ),
+  _boolPref(
+    'translation.ai.enabled',
+    onApply: (p, v) => p.setBool('translation.ai.enabled', v),
+  ),
+  _textPref(
+    TranslationController.aiTranslationPromptPreferenceKey,
+    onApply: (p, v) =>
+        p.setString(TranslationController.aiTranslationPromptPreferenceKey, v),
+  ),
+  _enumPref(
+    'translation.provider',
+    _translationProviderValues,
+    onApply: (p, v) => p.setString('translation.provider', v),
+  ),
+  _textPref(
+    'translation.targetLanguage',
+    onApply: (p, v) => p.setString('translation.targetLanguage', v),
+  ),
+  _enumPref(
+    'translation.displayStyle',
+    _translationDisplayStyleValues,
+    onApply: (p, v) => p.setString('translation.displayStyle', v),
+  ),
+  _textPref(
+    'translation.lingvaEndpoint',
+    onApply: (p, v) => p.setString('translation.lingvaEndpoint', v),
+  ),
+  _textPref(
+    'translation.libreTranslateEndpoint',
+    onApply: (p, v) => p.setString('translation.libreTranslateEndpoint', v),
+  ),
+  _textListPref(
+    'translation.ignoredLanguages',
+    onApply: (p, v) => p.setStringList('translation.ignoredLanguages', v),
+  ),
+  _textListPref(
+    'translation.autoChats',
+    onApply: (p, v) => p.setStringList('translation.autoChats', v),
+  ),
+  _textListPref(
+    'translation.options.order.v1',
+    onApply: (p, v) => p.setStringList('translation.options.order.v1', v),
+  ),
+  _textPref(
+    'translation.options.priorities.v1',
+    onApply: (p, v) => p.setString('translation.options.priorities.v1', v),
+  ),
+  _textListPref(
+    'translation.options.enabled.v1',
+    onApply: (p, v) => p.setStringList('translation.options.enabled.v1', v),
+  ),
+  _textPref(
+    'translation.googleCloud.providers.v1',
+    onApply: (p, v) => p.setString('translation.googleCloud.providers.v1', v),
+  ),
+];
+
+// ---- Message filtering (policy syncs; the user-added rules are opt-in) ----
+final List<SettingsSyncEntry> _messageFilteringEntries = [
+  _boolPref(
+    'messageFilter.showFiltered',
+    onApply: (p, v) => p.setBool('messageFilter.showFiltered', v),
+  ),
+  _boolPref(
+    'messageFilter.exemptPrivate',
+    onApply: (p, v) => p.setBool('messageFilter.exemptPrivate', v),
+  ),
+  _boolPref(
+    'messageFilter.exemptManaged',
+    onApply: (p, v) => p.setBool('messageFilter.exemptManaged', v),
+  ),
+  _textListPref(
+    'filterRulePacks.enabled',
+    onApply: (p, v) => p.setStringList('filterRulePacks.enabled', v),
+  ),
+  _textListPref(
+    'countryMessageFilter.selectedCountries',
+    onApply: (p, v) =>
+        p.setStringList('countryMessageFilter.selectedCountries', v),
+  ),
+  _boolPref(
+    'countryMessageFilter.exemptCommonPrivateGroup',
+    onApply: (p, v) =>
+        p.setBool('countryMessageFilter.exemptCommonPrivateGroup', v),
+  ),
+  _boolPref(
+    'countryMessageFilter.exemptThreeCommonGroups',
+    onApply: (p, v) =>
+        p.setBool('countryMessageFilter.exemptThreeCommonGroups', v),
+  ),
+  _boolPref(
+    'countryMessageFilter.exemptPlainText',
+    onApply: (p, v) => p.setBool('countryMessageFilter.exemptPlainText', v),
+  ),
+  _boolPref(
+    'countryMessageFilter.exemptNonDefaultAvatar',
+    onApply: (p, v) =>
+        p.setBool('countryMessageFilter.exemptNonDefaultAvatar', v),
+  ),
+  _textPref(
+    'hiddenSenders.v1',
+    onApply: (p, v) => p.setString('hiddenSenders.v1', v),
+  ),
+  // Ghost mode and message history are gated by the compile-time
+  // `allowTelegramTosViolations` flag; restoring only writes the preference
+  // and a gated build's next initialize reads it, so the values stay inert
+  // when the feature is compiled out.
+  _boolPref(
+    'ghost_mode.enabled',
+    onApply: (p, v) => p.setBool('ghost_mode.enabled', v),
+  ),
+  _boolPref(
+    'ghost_mode.blockReadReceipts',
+    onApply: (p, v) => p.setBool('ghost_mode.blockReadReceipts', v),
+  ),
+  _boolPref(
+    'ghost_mode.blockStoryReads',
+    onApply: (p, v) => p.setBool('ghost_mode.blockStoryReads', v),
+  ),
+  _boolPref(
+    'ghost_mode.blockTyping',
+    onApply: (p, v) => p.setBool('ghost_mode.blockTyping', v),
+  ),
+  _boolPref(
+    'ghost_mode.hideOnline',
+    onApply: (p, v) => p.setBool('ghost_mode.hideOnline', v),
+  ),
+  _boolPref(
+    'ghost_mode.showSidebarEntry',
+    onApply: (p, v) => p.setBool('ghost_mode.showSidebarEntry', v),
+  ),
+  _boolPref(
+    'message_history.enable_all',
+    onApply: (p, v) => p.setBool('message_history.enable_all', v),
+  ),
+  _boolPref(
+    'message_history.record_deleted',
+    onApply: (p, v) => p.setBool('message_history.record_deleted', v),
+  ),
+  _boolPref(
+    'message_history.record_edits',
+    onApply: (p, v) => p.setBool('message_history.record_edits', v),
+  ),
+  _boolPref(
+    'message_history.record_private',
+    onApply: (p, v) => p.setBool('message_history.record_private', v),
+  ),
+  _boolPref(
+    'message_history.record_groups',
+    onApply: (p, v) => p.setBool('message_history.record_groups', v),
+  ),
+  _boolPref(
+    'message_history.record_channels',
+    onApply: (p, v) => p.setBool('message_history.record_channels', v),
+  ),
+  _boolPref(
+    'message_history.record_bots',
+    onApply: (p, v) => p.setBool('message_history.record_bots', v),
+  ),
+  _boolPref(
+    'message_history.snapshot_private',
+    onApply: (p, v) => p.setBool('message_history.snapshot_private', v),
+  ),
+  _boolPref(
+    'message_history.snapshot_groups',
+    onApply: (p, v) => p.setBool('message_history.snapshot_groups', v),
+  ),
+  _boolPref(
+    'message_history.snapshot_channels',
+    onApply: (p, v) => p.setBool('message_history.snapshot_channels', v),
+  ),
+  _boolPref(
+    'message_history.render_ghosts',
+    onApply: (p, v) => p.setBool('message_history.render_ghosts', v),
+  ),
+  _boolPref(
+    'message_history.forward_protected_as_copy',
+    onApply: (p, v) =>
+        p.setBool('message_history.forward_protected_as_copy', v),
+  ),
+  _enumPref(
+    'message_history.badge_style',
+    {'icon', 'text', 'both'},
+    onApply: (p, v) => p.setString('message_history.badge_style', v),
+  ),
+];
+
+// ---- Notifications ----
+final List<SettingsSyncEntry> _notificationsEntries = [
+  _enumPref(
+    'mithka.notifications.accountMode.v2',
+    _notificationAccountModeValues,
+    onApply: (p, v) => p.setString('mithka.notifications.accountMode.v2', v),
+  ),
+  _textListPref(
+    'mithka.notifications.selectedAccountIds.v2',
+    onApply: (p, v) =>
+        p.setStringList('mithka.notifications.selectedAccountIds.v2', v),
+  ),
+  _boolPref(
+    'mithka.notifications.inAppSounds.v1',
+    onApply: (p, v) => p.setBool('mithka.notifications.inAppSounds.v1', v),
+  ),
+  _boolPref(
+    'mithka.notifications.inAppVibrate.v1',
+    onApply: (p, v) => p.setBool('mithka.notifications.inAppVibrate.v1', v),
+  ),
+  _boolPref(
+    'mithka.notifications.inAppPreview.v1',
+    onApply: (p, v) => p.setBool('mithka.notifications.inAppPreview.v1', v),
+  ),
+  _boolPref(
+    'mithka.notifications.namesOnLockScreen.v1',
+    onApply: (p, v) =>
+        p.setBool('mithka.notifications.namesOnLockScreen.v1', v),
+  ),
+  _boolPref(
+    'mithka.notifications.inAppBanners.v1',
+    onApply: (p, v) => p.setBool('mithka.notifications.inAppBanners.v1', v),
+  ),
+  _enumPref('mithka.push.kind.v1', {
+    'inApp',
+    'fcm',
+    'unifiedPush',
+    'microG',
+  }, onApply: (p, v) => p.setString('mithka.push.kind.v1', v)),
+  _textPref(
+    'mithka.push.unifiedGateway.v1',
+    onApply: (p, v) => p.setString('mithka.push.unifiedGateway.v1', v),
+  ),
+];
+
+// ---- Downloads / storage ----
+final List<SettingsSyncEntry> _downloadsStorageEntries = [
+  _textPref(
+    'autoDownload.profiles.v2',
+    onApply: (p, v) => p.setString('autoDownload.profiles.v2', v),
+  ),
+  _textPref(
+    'autoDownload.chatTypes',
+    onApply: (p, v) => p.setString('autoDownload.chatTypes', v),
+  ),
+  _intPref(
+    'storage.retentionSeconds',
+    onApply: (p, v) => p.setInt('storage.retentionSeconds', v),
+  ),
+  _intPref(
+    'storage.maxCacheBytes',
+    onApply: (p, v) => p.setInt('storage.maxCacheBytes', v),
+  ),
+];
+
+// ---- Everything else with a single user-facing preference ----
+final List<SettingsSyncEntry> _miscEntries = [
+  _boolPref(
+    'mithka.haptics.enabled.v1',
+    onApply: (p, v) => p.setBool('mithka.haptics.enabled.v1', v),
+  ),
+  _boolPref(
+    'update.includePrereleases.v1',
+    onApply: (p, v) => p.setBool('update.includePrereleases.v1', v),
+  ),
+  _textPref(
+    'mithka.chatFolderTags.v1',
+    onApply: (p, v) => p.setString('mithka.chatFolderTags.v1', v),
+  ),
+  _boolPref(
+    'mithka.localPins.unlimited.v1',
+    onApply: (p, v) => p.setBool('mithka.localPins.unlimited.v1', v),
+  ),
+  _boolPref(
+    'mithka.faveStickers.unlimited.v1',
+    onApply: (p, v) => p.setBool('mithka.faveStickers.unlimited.v1', v),
+  ),
+  _textPref(
+    'selected_app_icon',
+    onApply: (p, v) => p.setString('selected_app_icon', v),
+  ),
+  _boolPref(
+    'developer_mode.unlocked',
+    onApply: (p, v) => p.setBool('developer_mode.unlocked', v),
+  ),
+  _textPref(
+    'mithka.desktopHotkeys.v1',
+    onApply: (p, v) => p.setString('mithka.desktopHotkeys.v1', v),
+  ),
+  _boolPref(
+    'safety_notice.disabled',
+    onApply: (p, v) => p.setBool('safety_notice.disabled', v),
+  ),
+  _boolPref(
+    'groupScheduledDeletion.enabled',
+    onApply: (p, v) => p.setBool('groupScheduledDeletion.enabled', v),
+  ),
+  _intPref(
+    'groupScheduledDeletion.durationSeconds',
+    onApply: (p, v) => p.setInt('groupScheduledDeletion.durationSeconds', v),
+  ),
+  _boolPref(
+    'fixLinkPreviews',
+    onApply: (p, v) => p.setBool('fixLinkPreviews', v),
+  ),
+  _boolPref(
+    'hidePlaylistFolder',
+    onApply: (p, v) => p.setBool('hidePlaylistFolder', v),
+  ),
+  _enumPref(
+    'mithka.musicPlaybackMode.v1',
+    {'sequence', 'reverseSequence', 'repeatOne', 'shuffle'},
+    onApply: (p, v) => p.setString('mithka.musicPlaybackMode.v1', v),
+  ),
+  _enumPref(
+    'videoPlayback.horizontalSwipeAction',
+    {'disabled', 'adjustProgress', 'changeVideo', 'skipTenSeconds'},
+    onApply: (p, v) => p.setString('videoPlayback.horizontalSwipeAction', v),
+  ),
+  _enumPref(
+    'videoPlayback.leftVerticalSwipeAction',
+    {'disabled', 'brightness', 'volume'},
+    onApply: (p, v) => p.setString('videoPlayback.leftVerticalSwipeAction', v),
+  ),
+  _enumPref(
+    'videoPlayback.rightVerticalSwipeAction',
+    {'disabled', 'brightness', 'volume'},
+    onApply: (p, v) => p.setString('videoPlayback.rightVerticalSwipeAction', v),
+  ),
+  _enumPref(
+    'videoPlayback.completionAction',
+    {'prompt', 'autoplayNext', 'replay', 'returnToChat'},
+    onApply: (p, v) => p.setString('videoPlayback.completionAction', v),
+  ),
+  _boolPref(
+    'videoPlayback.androidVideoCompatibility',
+    onApply: (p, v) => p.setBool('videoPlayback.androidVideoCompatibility', v),
+  ),
+  _realPref(
+    'videoPlayback.defaultPlaybackSpeed',
+    onApply: (p, v) => p.setDouble('videoPlayback.defaultPlaybackSpeed', v),
+  ),
+  _textPref('app.locale', onApply: (p, v) => p.setString('app.locale', v)),
+  _boolPref(
+    'developer_mode.performance_profiler_enabled',
+    onApply: (p, v) =>
+        p.setBool('developer_mode.performance_profiler_enabled', v),
+  ),
+];
+
+// ---- The two opt-in sensitive groups ----
+//
+// The AI API key lives in platform secure storage, so its entry reads and
+// writes that store directly. When the toggle is off the collect returns
+// null and the key never rides; restore applies it only when the payload
+// carries it, re-writing secure storage on this device.
+final List<SettingsSyncEntry> _sensitiveOptInEntries = [
+  SettingsSyncEntry(
+    key: AiSettingsController.apiKeyStorageKey,
+    type: SettingsSyncValueType.text,
+    sensitiveGroup: SettingsSyncSensitiveGroup.aiApiKey,
+    collect: (prefs) {
+      if (prefs.getBool(SettingsCloudSync.includeAiApiKeyPreferenceKey) !=
+          true) {
+        return null;
+      }
+      return _readAiApiKey();
+    },
+    apply: (prefs, value) => _writeAiApiKey(value as String),
+  ),
+  SettingsSyncEntry(
+    key: 'spamBlockKeywords',
+    type: SettingsSyncValueType.textList,
+    sensitiveGroup: SettingsSyncSensitiveGroup.filterRules,
+    collect: (prefs) {
+      if (prefs.getBool(SettingsCloudSync.includeFilterRulesPreferenceKey) !=
+          true) {
+        return null;
+      }
+      return prefs.getStringList('spamBlockKeywords');
+    },
+    apply: (prefs, value) async {
+      final values = (value as List).cast<String>();
+      await prefs.setStringList('spamBlockKeywords', values);
+      KeywordBlocker.shared.initialize(prefs);
+    },
+  ),
+  SettingsSyncEntry(
+    key: 'spamBlockSenderIds',
+    type: SettingsSyncValueType.textList,
+    sensitiveGroup: SettingsSyncSensitiveGroup.filterRules,
+    collect: (prefs) {
+      if (prefs.getBool(SettingsCloudSync.includeFilterRulesPreferenceKey) !=
+          true) {
+        return null;
+      }
+      return prefs.getStringList('spamBlockSenderIds');
+    },
+    apply: (prefs, value) async {
+      final stored =
+          (value as List)
+              .map((id) => int.tryParse(id as String))
+              .whereType<int>()
+              .where((id) => id > 0)
+              .toSet()
+              .map((id) => id.toString())
+              .toList()
+            ..sort();
+      await prefs.setStringList('spamBlockSenderIds', stored);
+      KeywordBlocker.shared.initialize(prefs);
+    },
+  ),
+  SettingsSyncEntry(
+    key: 'spamBlockKeywordListUrl',
+    type: SettingsSyncValueType.text,
+    sensitiveGroup: SettingsSyncSensitiveGroup.filterRules,
+    collect: (prefs) {
+      if (prefs.getBool(SettingsCloudSync.includeFilterRulesPreferenceKey) !=
+          true) {
+        return null;
+      }
+      return prefs.getString('spamBlockKeywordListUrl');
+    },
+    apply: (prefs, value) async {
+      await prefs.setString('spamBlockKeywordListUrl', value as String);
+      KeywordBlocker.shared.initialize(prefs);
+    },
+  ),
+];
+
+Future<String?> _readAiApiKey() async {
+  try {
+    return await _aiApiKeySecureStorage.read(
+      key: AiSettingsController.apiKeyStorageKey,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _writeAiApiKey(String value) async {
+  final normalized = value.trim();
+  if (normalized.isEmpty) {
+    await _aiApiKeySecureStorage.delete(
+      key: AiSettingsController.apiKeyStorageKey,
+    );
+  } else {
+    await _aiApiKeySecureStorage.write(
+      key: AiSettingsController.apiKeyStorageKey,
+      value: normalized,
+    );
+  }
+}
+
+const _aiApiKeySecureStorage = FlutterSecureStorage();
+
+// ---- ThemeController block (the original ~70 prefs, now resolver-bound) ----
+
+SettingsSyncThemeBinding _boolEntry(
   String key,
   bool Function(ThemeController) read,
   void Function(ThemeController, bool) write,
-) => SettingsSyncEntry(
-  key: key,
-  type: SettingsSyncValueType.boolean,
-  collect: read,
-  apply: (theme, value) => write(theme, value as bool),
-);
+) =>
+    (resolve) => SettingsSyncEntry(
+      key: key,
+      type: SettingsSyncValueType.boolean,
+      collect: (prefs) {
+        final theme = resolve();
+        return theme == null ? null : read(theme);
+      },
+      apply: (prefs, value) {
+        final theme = resolve();
+        if (theme != null) write(theme, value as bool);
+      },
+    );
 
-SettingsSyncEntry _enumEntry<T extends Enum>(
+SettingsSyncThemeBinding _enumEntry<T extends Enum>(
   String key,
   List<T> values,
   T Function(ThemeController) read,
   void Function(ThemeController, T) write,
-) => SettingsSyncEntry(
-  key: key,
-  type: SettingsSyncValueType.text,
-  validValues: {for (final value in values) value.name},
-  collect: (theme) => read(theme).name,
-  apply: (theme, value) {
-    final match = values.where((v) => v.name == value).firstOrNull;
-    if (match != null) write(theme, match);
-  },
-);
+) =>
+    (resolve) => SettingsSyncEntry(
+      key: key,
+      type: SettingsSyncValueType.text,
+      validValues: {for (final value in values) value.name},
+      collect: (prefs) {
+        final theme = resolve();
+        return theme == null ? null : read(theme).name;
+      },
+      apply: (prefs, value) {
+        final theme = resolve();
+        if (theme == null) return;
+        final match = values.where((v) => v.name == value).firstOrNull;
+        if (match != null) write(theme, match);
+      },
+    );
 
-/// The synced scope. Every entry is a UI preference of ThemeController; the
-/// sensitive material (AI API keys, proxy credentials, passcode hashes,
-/// session tokens) lives in other controllers and is never read here.
-/// Device-local state is deliberately left out too: installed cloud themes
-/// and custom bubble images reference account-scoped caches / local files,
-/// font selections reference fonts downloaded on this device, and the
-/// per-account-theming switch is a local scoping policy.
-final List<SettingsSyncEntry> kSettingsSyncWhitelist = [
+/// The ThemeController bindings of the synced scope: appearance, chat view,
+/// chat list and behavior preferences, resolved through the attached
+/// controller at operation time.
+final List<SettingsSyncThemeBinding> _kSettingsSyncThemeBindings = [
   // Appearance.
   _enumEntry(
     'appearanceMode',
@@ -105,11 +847,17 @@ final List<SettingsSyncEntry> kSettingsSyncWhitelist = [
     (t) => t.mode,
     (t, v) => t.mode = v,
   ),
-  SettingsSyncEntry(
+  (resolve) => SettingsSyncEntry(
     key: 'brandColor',
     type: SettingsSyncValueType.integer,
-    collect: (t) => t.brandColor.toARGB32(),
-    apply: (t, v) => t.brandColor = Color(v as int),
+    collect: (prefs) {
+      final theme = resolve();
+      return theme?.brandColor.toARGB32();
+    },
+    apply: (prefs, value) {
+      final theme = resolve();
+      if (theme != null) theme.brandColor = Color(value as int);
+    },
   ),
   _boolEntry(
     'appearanceThemingEnabled',
@@ -133,21 +881,33 @@ final List<SettingsSyncEntry> kSettingsSyncWhitelist = [
     (t) => t.messageBubbleApplicationScope,
     (t, v) => t.messageBubbleApplicationScope = v,
   ),
-  SettingsSyncEntry(
+  (resolve) => SettingsSyncEntry(
     key: 'fontScale',
     type: SettingsSyncValueType.real,
-    collect: (t) => t.fontScale,
+    collect: (prefs) {
+      final theme = resolve();
+      return theme?.fontScale;
+    },
     // The async setter persists immediately instead of riding the drag
     // debounce, so a restore is durable before it reports success.
-    apply: (t, v) => t.setFontScale(v as double),
+    apply: (prefs, value) {
+      final theme = resolve();
+      if (theme != null) theme.setFontScale(value as double);
+    },
   ),
-  SettingsSyncEntry(
+  (resolve) => SettingsSyncEntry(
     key: 'interfaceScale',
     type: SettingsSyncValueType.real,
     // The getter reports the squared presentation value and the setter
     // accepts it back, so the round trip stays consistent.
-    collect: (t) => t.interfaceScale,
-    apply: (t, v) => t.interfaceScale = v as double,
+    collect: (prefs) {
+      final theme = resolve();
+      return theme?.interfaceScale;
+    },
+    apply: (prefs, value) {
+      final theme = resolve();
+      if (theme != null) theme.interfaceScale = value as double;
+    },
   ),
   _boolEntry(
     'circularGroupAvatars',
@@ -225,11 +985,17 @@ final List<SettingsSyncEntry> kSettingsSyncWhitelist = [
     (t) => t.replyQuoteSenderStyle,
     (t, v) => t.replyQuoteSenderStyle = v,
   ),
-  SettingsSyncEntry(
+  (resolve) => SettingsSyncEntry(
     key: 'stickerMediaSize',
     type: SettingsSyncValueType.real,
-    collect: (t) => t.stickerMediaSize,
-    apply: (t, v) => t.stickerMediaSize = v as double,
+    collect: (prefs) {
+      final theme = resolve();
+      return theme?.stickerMediaSize;
+    },
+    apply: (prefs, value) {
+      final theme = resolve();
+      if (theme != null) theme.stickerMediaSize = value as double;
+    },
   ),
   _boolEntry(
     'groupImageMessages',
@@ -387,16 +1153,23 @@ final List<SettingsSyncEntry> kSettingsSyncWhitelist = [
     (t) => t.quickRepliesEnabled,
     (t, v) => t.quickRepliesEnabled = v,
   ),
-  SettingsSyncEntry(
+  (resolve) => SettingsSyncEntry(
     key: 'quickReactions',
     type: SettingsSyncValueType.textList,
-    collect: (t) => [for (final r in t.quickReactions) r.storageValue],
-    apply: (t, v) {
-      final choices = (v as List)
+    collect: (prefs) {
+      final theme = resolve();
+      return theme == null
+          ? null
+          : [for (final r in theme.quickReactions) r.storageValue];
+    },
+    apply: (prefs, value) {
+      final theme = resolve();
+      if (theme == null) return;
+      final choices = (value as List)
           .whereType<String>()
           .map(QuickReactionChoice.fromStorage)
           .whereType<QuickReactionChoice>();
-      t.setQuickReactions(choices);
+      theme.setQuickReactions(choices);
     },
   ),
   _boolEntry(
@@ -520,6 +1293,14 @@ class SettingsCloudSync extends ChangeNotifier {
   static const String localSyncedAtPreferenceKey =
       'mithkax.cloudSync.localSyncedAt.v1';
 
+  /// The two sensitive opt-in toggles. Both default OFF: a missing key is
+  /// false, so the AI API key and the user-added filter rules never ride
+  /// unless the user explicitly turned the switch on.
+  static const String includeAiApiKeyPreferenceKey =
+      'mithkax.cloudSync.includeAiApiKey.v1';
+  static const String includeFilterRulesPreferenceKey =
+      'mithkax.cloudSync.includeFilterRules.v1';
+
   final TdClient _tdClient;
   final CloudStorageClient _storage;
 
@@ -530,6 +1311,8 @@ class SettingsCloudSync extends ChangeNotifier {
   SharedPreferences? _prefs;
   ThemeController? _theme;
   bool _autoSync = false;
+  bool _includeAiApiKey = false;
+  bool _includeFilterRules = false;
   int? _localSyncedAt;
   int? _cloudSyncedAt;
 
@@ -542,6 +1325,8 @@ class SettingsCloudSync extends ChangeNotifier {
   bool _disposed = false;
 
   bool get autoSync => _autoSync;
+  bool get includeAiApiKey => _includeAiApiKey;
+  bool get includeFilterRules => _includeFilterRules;
   bool get busy => _operation != null;
   SettingsCloudSyncOperation? get operation => _operation;
   Object? get lastError => _lastError;
@@ -554,21 +1339,29 @@ class SettingsCloudSync extends ChangeNotifier {
       ? null
       : DateTime.fromMillisecondsSinceEpoch(_cloudSyncedAt!);
 
-  /// Reads the persisted toggle and local sync stamp. Idempotent.
+  /// Reads the persisted toggles and local sync stamp. Idempotent.
   void initialize(SharedPreferences prefs) {
     _prefs = prefs;
     _autoSync = prefs.getBool(autoSyncPreferenceKey) ?? false;
+    _includeAiApiKey = prefs.getBool(includeAiApiKeyPreferenceKey) ?? false;
+    _includeFilterRules =
+        prefs.getBool(includeFilterRulesPreferenceKey) ?? false;
     final stored = prefs.getInt(localSyncedAtPreferenceKey);
     _localSyncedAt = stored != null && stored > 0 ? stored : null;
   }
 
   /// Follows the primary engine's appearance controller. Re-attaching on a
   /// desktop settings reload drops the retired instance's subscription.
-  /// This is the OWNING attachment: auto-sync uploads follow this theme.
+  /// This is the OWNING attachment: auto-sync uploads follow this theme, and
+  /// the theme-bound whitelist entries resolve through it.
   void attachTheme(ThemeController theme) {
-    if (_theme == theme) return;
+    if (_theme == theme) {
+      _themeResolver = () => _theme;
+      return;
+    }
     _theme?.removeListener(_onThemeChanged);
     _theme = theme;
+    _themeResolver = () => _theme;
     theme.addListener(_onThemeChanged);
   }
 
@@ -578,11 +1371,13 @@ class SettingsCloudSync extends ChangeNotifier {
   /// same change twice.
   void ensureThemeAttached(ThemeController theme) {
     _theme ??= theme;
+    _themeResolver = () => _theme;
   }
 
   void detachTheme() {
     _theme?.removeListener(_onThemeChanged);
     _theme = null;
+    _themeResolver = () => null;
   }
 
   void _onThemeChanged() {
@@ -609,10 +1404,51 @@ class SettingsCloudSync extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Collects the whitelisted values through the controller's getters.
-  /// Nothing outside the whitelist is read, so planted secrets in the same
-  /// preference store can never ride along.
-  Map<String, Object?> collectSettings() {
+  /// Turns the AI API key opt-in on or off. Turning it off only stops the
+  /// key from riding FUTURE payloads; the next sync (manual or the debounced
+  /// auto upload after this change) rewrites the cloud backup without it.
+  Future<void> setIncludeAiApiKey(bool value) async {
+    if (_includeAiApiKey == value) return;
+    _includeAiApiKey = value;
+    await _prefs?.setBool(includeAiApiKeyPreferenceKey, value);
+    _scheduleResyncAfterToggleChange();
+    notifyListeners();
+  }
+
+  /// Turns the user-added filter-rule opt-in on or off; see
+  /// [setIncludeAiApiKey] for the off semantics.
+  Future<void> setIncludeFilterRules(bool value) async {
+    if (_includeFilterRules == value) return;
+    _includeFilterRules = value;
+    await _prefs?.setBool(includeFilterRulesPreferenceKey, value);
+    _scheduleResyncAfterToggleChange();
+    notifyListeners();
+  }
+
+  /// A toggle change rewrites the cloud backup soon after (when a backup
+  /// exists and auto-sync is on), so turning a toggle off actually removes
+  /// the sensitive keys from the cloud payload rather than waiting for the
+  /// next unrelated setting change.
+  void _scheduleResyncAfterToggleChange() {
+    if (_disposed || !_autoSync || busy || _applyingRestore) return;
+    if (_hasCloudBackup != true) return;
+    _debounce?.cancel();
+    _debounce = Timer(autoSyncDebounce, () {
+      if (_disposed || !_autoSync || busy || _applyingRestore) return;
+      unawaited(
+        syncToCloud().catchError((Object error) {
+          _lastError = error;
+          notifyListeners();
+        }),
+      );
+    });
+  }
+
+  /// Collects the whitelisted values through each entry's reader. Nothing
+  /// outside the whitelist is read, so planted secrets in the same
+  /// preference store can never ride along. Sensitive group entries return
+  /// null while their toggle is off, and a null value is skipped entirely.
+  Future<Map<String, Object?>> collectSettings() async {
     final theme = _theme;
     if (theme == null) {
       throw const CloudStorageException(
@@ -620,10 +1456,19 @@ class SettingsCloudSync extends ChangeNotifier {
         detail: 'no ThemeController attached',
       );
     }
-    return {
-      for (final entry in kSettingsSyncWhitelist)
-        entry.key: ?entry.collect(theme),
-    };
+    final prefs = _prefs;
+    if (prefs == null) {
+      throw const CloudStorageException(
+        'cloudSyncErrorNoAccount',
+        detail: 'cloud sync controller not initialized',
+      );
+    }
+    final settings = <String, Object?>{};
+    for (final entry in kSettingsSyncEntriesFor(_themeResolver)) {
+      final value = await entry.collect(prefs);
+      if (value != null) settings[entry.key] = value;
+    }
+    return settings;
   }
 
   bool _begin(SettingsCloudSyncOperation operation) {
@@ -645,7 +1490,7 @@ class SettingsCloudSync extends ChangeNotifier {
     if (!_begin(SettingsCloudSyncOperation.sync)) return;
     try {
       final slot = _tdClient.activeSlot;
-      final settings = collectSettings();
+      final settings = await collectSettings();
       final encoded = await compute(encodeSettingsPayload, settings);
       final chunks = chunkSettingsPayload(encoded);
       // The 1024-key cap is per (bot, account): foreign keys plus this
@@ -752,14 +1597,21 @@ class SettingsCloudSync extends ChangeNotifier {
       // auto-sync echo so a restore does not immediately re-upload itself.
       _applyingRestore = true;
       try {
-        for (final entry in kSettingsSyncWhitelist) {
+        final prefs = _prefs;
+        for (final entry in kSettingsSyncEntriesFor(_themeResolver)) {
           final value = settings[entry.key];
           if (!_matchesType(entry, value)) continue;
-          await entry.apply(theme, value!);
+          if (prefs != null) await entry.apply(prefs, value!);
         }
       } finally {
         _applyingRestore = false;
       }
+      // The theme-bound entries applied through the live controller; the
+      // preference-backed entries wrote the store directly, so re-seed the
+      // shared singletons from it — the same seeding the bootstrap and the
+      // desktop settings reload do — to notify their listeners and update
+      // their UI live.
+      await _notifySharedControllers();
       final updatedAt = int.tryParse(meta[kSettingsSyncUpdatedAtKey] ?? '');
       _cloudSyncedAt = updatedAt != null && updatedAt > 0 ? updatedAt : null;
       _hasCloudBackup = true;
@@ -768,6 +1620,49 @@ class SettingsCloudSync extends ChangeNotifier {
       rethrow;
     } finally {
       _end();
+    }
+  }
+
+  /// Re-seeds the shared singletons whose preferences a restore just wrote,
+  /// notifying their listeners so the UI updates live. Each re-seed is
+  /// guarded: one unavailable store must never fail a whole restore, and
+  /// stores whose initialize defers disk/network work are left to their next
+  /// cold start instead. A controller whose feature is compiled out (ghost
+  /// mode, message history) no-ops inside its own initialize, so calling it
+  /// in any build is safe.
+  Future<void> _notifySharedControllers() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await _guard(() => MessageFilterSettings.shared.initialize(prefs));
+    await _guard(() => GhostModeController.shared.initialize(prefs));
+    await _guard(() => MessageHistorySettings.shared.initialize(prefs));
+    await _guard(() => KeywordBlocker.shared.initialize(prefs));
+    await _guard(() => HiddenSenderStore.shared.initialize(prefs));
+    await _guard(() => CountryMessageFilter.shared.initialize(prefs));
+    await _guard(() => NotificationPreferences.shared.initialize(prefs));
+    await _guard(() => AppHaptics.shared.initialize(prefs));
+    await _guard(
+      () => PlaylistFolderVisibility.shared.hidden =
+          prefs.getBool(PlaylistFolderVisibility.key) ?? true,
+    );
+    await _guard(() => LinkPreviewFixer.shared.initialize(prefs));
+    await _guard(() => FavoriteStickerStore.shared.initialize(prefs));
+    await _guard(() => LocalPinStore.shared.initialize(prefs));
+    await _guard(
+      () => GroupScheduledDeletionController.shared.initialize(
+        prefs,
+        startScheduler: false,
+      ),
+    );
+    await _guard(() => PushServiceSettings.shared.initialize(prefs));
+  }
+
+  Future<void> _guard(FutureOr<void> Function() action) async {
+    try {
+      await action();
+    } catch (_) {
+      // A re-seed failure leaves the store reading stale values until its
+      // own next initialize; the restore itself already persisted them.
     }
   }
 

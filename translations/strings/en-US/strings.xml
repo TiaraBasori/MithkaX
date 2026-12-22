@@ -1413,6 +1413,12 @@
     <string name="cloudSyncErrorNoBackup">No cloud backup found</string>
     <string name="cloudSyncErrorTooLarge">The backup is too large for cloud storage</string>
     <string name="cloudSyncFailed">Sync failed</string>
+    <string name="cloudSyncIncludeAiApiKey">Include AI API Key</string>
+    <string name="cloudSyncIncludeAiApiKeyHint">Off by default; turns on only with your explicit opt-in</string>
+    <string name="cloudSyncIncludeFilterRules">Include Message Filter Rules</string>
+    <string name="cloudSyncIncludeFilterRulesHint">Keywords, blocked senders and the list URL you added yourself</string>
+    <string name="cloudSyncSectionContent">Sync Content</string>
+    <string name="cloudSyncSensitiveWarning">Sensitive items are opt-in. The backup is encoded, not encrypted — Telegram’s servers can read it, so only include these if you accept that risk.</string>
     <string name="cloudSyncLocalDate">This Device</string>
     <string name="cloudSyncNever">Never synced</string>
     <string name="cloudSyncNow">Sync Now</string>

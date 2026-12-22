@@ -1413,6 +1413,12 @@
     <string name="cloudSyncErrorNoBackup">No se encontró ninguna copia en la nube</string>
     <string name="cloudSyncErrorTooLarge">La copia supera el límite del almacenamiento en la nube</string>
     <string name="cloudSyncFailed">Error de sincronización</string>
+    <string name="cloudSyncIncludeAiApiKey">Incluir clave de API de IA</string>
+    <string name="cloudSyncIncludeAiApiKeyHint">Desactivado de forma predeterminada; se activa solo con tu consentimiento explícito</string>
+    <string name="cloudSyncIncludeFilterRules">Incluir reglas de filtrado de mensajes</string>
+    <string name="cloudSyncIncludeFilterRulesHint">Palabras clave, remitentes bloqueados y la URL de lista que añadiste</string>
+    <string name="cloudSyncSectionContent">Contenido de sincronización</string>
+    <string name="cloudSyncSensitiveWarning">El contenido sensible requiere tu consentimiento. La copia está codificada, no cifrada: los servidores de Telegram pueden leerla. Actívalo solo si aceptas ese riesgo.</string>
     <string name="cloudSyncLocalDate">Este dispositivo</string>
     <string name="cloudSyncNever">Nunca sincronizado</string>
     <string name="cloudSyncNow">Sincronizar ahora</string>

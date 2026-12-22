@@ -182,6 +182,13 @@ extension AppLocalizationsContext on BuildContext {
 abstract final class AppStringKeys {
   static const cloudSyncTitle = 'cloudSyncTitle';
   static const cloudSyncSectionBackup = 'cloudSyncSectionBackup';
+  static const cloudSyncSectionContent = 'cloudSyncSectionContent';
+  static const cloudSyncIncludeAiApiKey = 'cloudSyncIncludeAiApiKey';
+  static const cloudSyncIncludeAiApiKeyHint = 'cloudSyncIncludeAiApiKeyHint';
+  static const cloudSyncIncludeFilterRules = 'cloudSyncIncludeFilterRules';
+  static const cloudSyncIncludeFilterRulesHint =
+      'cloudSyncIncludeFilterRulesHint';
+  static const cloudSyncSensitiveWarning = 'cloudSyncSensitiveWarning';
   static const cloudSyncNow = 'cloudSyncNow';
   static const cloudSyncNowHint = 'cloudSyncNowHint';
   static const cloudSyncRestore = 'cloudSyncRestore';

@@ -1407,6 +1407,12 @@
     <string name="cloudSyncErrorNoBackup">雲端沒有備份</string>
     <string name="cloudSyncErrorTooLarge">備份超出雲端儲存容量限制</string>
     <string name="cloudSyncFailed">同步失敗</string>
+    <string name="cloudSyncIncludeAiApiKey">包含 AI API 金鑰</string>
+    <string name="cloudSyncIncludeAiApiKeyHint">預設關閉；僅在你明確選擇開啟後才會同步</string>
+    <string name="cloudSyncIncludeFilterRules">包含訊息過濾規則</string>
+    <string name="cloudSyncIncludeFilterRulesHint">你手動新增的關鍵字、封鎖的傳送者和封鎖清單連結</string>
+    <string name="cloudSyncSectionContent">同步內容</string>
+    <string name="cloudSyncSensitiveWarning">敏感內容預設不同步，需自行開啟。雲端備份僅做了編碼而非加密，Telegram 伺服器可以讀取其中的內容，請在了解此風險後自行決定是否開啟。</string>
     <string name="cloudSyncLocalDate">本機</string>
     <string name="cloudSyncNever">從未同步</string>
     <string name="cloudSyncNow">立即同步</string>

@@ -1407,6 +1407,12 @@
     <string name="cloudSyncErrorNoBackup">クラウドにバックアップがありません</string>
     <string name="cloudSyncErrorTooLarge">バックアップがクラウドストレージの上限を超えています</string>
     <string name="cloudSyncFailed">同期に失敗しました</string>
+    <string name="cloudSyncIncludeAiApiKey">AI APIキーを含める</string>
+    <string name="cloudSyncIncludeAiApiKeyHint">デフォルトはオフ。明示的に許可した場合のみ含まれます</string>
+    <string name="cloudSyncIncludeFilterRules">メッセージフィルターのルールを含める</string>
+    <string name="cloudSyncIncludeFilterRulesHint">自分で追加したキーワード、ブロックした送信者、リストURL</string>
+    <string name="cloudSyncSectionContent">同期する内容</string>
+    <string name="cloudSyncSensitiveWarning">機密情報の同期はオプトインです。バックアップは符号化されており、暗号化はされていません。Telegramのサーバーは内容を読み取れます。このリスクを許容する場合のみ有効にしてください。</string>
     <string name="cloudSyncLocalDate">この端末</string>
     <string name="cloudSyncNever">未同期</string>
     <string name="cloudSyncNow">今すぐ同期</string>

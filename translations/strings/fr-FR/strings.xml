@@ -1413,6 +1413,12 @@
     <string name="cloudSyncErrorNoBackup">Aucune sauvegarde cloud trouvée</string>
     <string name="cloudSyncErrorTooLarge">La sauvegarde dépasse la limite du stockage cloud</string>
     <string name="cloudSyncFailed">Échec de la synchronisation</string>
+    <string name="cloudSyncIncludeAiApiKey">Inclure la clé d’API IA</string>
+    <string name="cloudSyncIncludeAiApiKeyHint">Désactivé par défaut ; activé uniquement avec votre consentement explicite</string>
+    <string name="cloudSyncIncludeFilterRules">Inclure les règles de filtrage des messages</string>
+    <string name="cloudSyncIncludeFilterRulesHint">Mots-clés, expéditeurs bloqués et URL de liste que vous avez ajoutés</string>
+    <string name="cloudSyncSectionContent">Contenu de la synchronisation</string>
+    <string name="cloudSyncSensitiveWarning">Le contenu sensible nécessite votre consentement. La sauvegarde est encodée, pas chiffrée : les serveurs de Telegram peuvent la lire. N’activez cette option que si vous acceptez ce risque.</string>
     <string name="cloudSyncLocalDate">Cet appareil</string>
     <string name="cloudSyncNever">Jamais synchronisé</string>
     <string name="cloudSyncNow">Synchroniser maintenant</string>

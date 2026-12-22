@@ -8,17 +8,27 @@
 //  reserved sendWebAppCustomRequest methods from an in-memory KV per client.
 //
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/messages/quick_reaction_choice.dart';
+import 'package:mithka/components/ui_components.dart';
+import 'package:mithka/l10n/app_localizations.dart';
+import 'package:mithka/settings/ai_translation/ai_settings_controller.dart';
 import 'package:mithka/settings/cloud_sync/cloud_storage_client.dart';
+import 'package:mithka/settings/cloud_sync/cloud_sync_settings_view.dart';
 import 'package:mithka/settings/cloud_sync/settings_cloud_sync.dart';
 import 'package:mithka/tdlib/td_bindings.dart';
 import 'package:mithka/tdlib/td_client.dart';
+import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -191,7 +201,7 @@ void main() {
       final env = await openAccount();
       final theme = openTheme(env.prefs);
       final controller = openController(env.client, env.prefs, theme);
-      final settings = controller.collectSettings();
+      final settings = await controller.collectSettings();
       settings['enterToSend'] = true;
       settings['openChatsAtLatest'] = true;
       settings['fontScale'] = 1.3;
@@ -252,7 +262,7 @@ void main() {
       seedBackup(
         env.fake,
         env.clientId,
-        controller.collectSettings(),
+        await controller.collectSettings(),
         omitCount: true,
       );
 
@@ -279,7 +289,7 @@ void main() {
       final env = await openAccount();
       final theme = openTheme(env.prefs);
       final controller = openController(env.client, env.prefs, theme);
-      final settings = controller.collectSettings();
+      final settings = await controller.collectSettings();
       final random = Random(11);
       settings['unknown_padding'] = List.generate(
         6000,
@@ -306,7 +316,7 @@ void main() {
       seedBackup(
         env.fake,
         env.clientId,
-        controller.collectSettings(),
+        await controller.collectSettings(),
         encoding: 'rot13_v9',
       );
 
@@ -331,7 +341,7 @@ void main() {
         seedBackup(
           env.fake,
           env.clientId,
-          controller.collectSettings(),
+          await controller.collectSettings(),
           omitCount: true,
         );
 
@@ -359,7 +369,7 @@ void main() {
         final env = await openAccount();
         final theme = openTheme(env.prefs);
         final controller = openController(env.client, env.prefs, theme);
-        final settings = controller.collectSettings();
+        final settings = await controller.collectSettings();
         // Plant wrong types: a bool as a string, a double as a string, an int
         // as a bool, a stringList as a string, an invalid enum spelling, and
         // an unknown key. Only the correctly-typed sibling may apply.
@@ -403,7 +413,7 @@ void main() {
       final theme = openTheme(env.prefs);
       final controller = openController(env.client, env.prefs, theme);
 
-      final collected = controller.collectSettings();
+      final collected = await controller.collectSettings();
       for (final secret in const [
         'aiApiKey',
         'passcodeHash',
@@ -539,6 +549,53 @@ void main() {
         isEmpty,
       );
     });
+
+    test('a toggle change re-uploads and drops the sensitive keys', () async {
+      final env = await openAccount(
+        initialPrefs: {
+          'spamBlockKeywords': <String>['crypto'],
+        },
+      );
+      final theme = openTheme(env.prefs);
+      final controller = openController(env.client, env.prefs, theme);
+      await controller.setAutoSync(true);
+      await controller.setIncludeFilterRules(true);
+      // The controller has not fetched yet, so no backup is known: the
+      // toggle change itself does not schedule an upload...
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(
+        env.fake.calls.where((c) => c.method == 'saveStorageValue'),
+        isEmpty,
+      );
+
+      // ...but once a backup exists, turning the toggle off re-syncs and the
+      // debounced upload no longer carries the sensitive keys.
+      await controller.syncToCloud();
+      expect(
+        readStoredPayload(
+          env.fake,
+          env.clientId,
+        ).containsKey('spamBlockKeywords'),
+        isTrue,
+      );
+      await controller.setIncludeFilterRules(false);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final commits = env.fake.calls
+          .where(
+            (c) =>
+                c.method == 'saveStorageValue' &&
+                c.params['key'] == kSettingsSyncCountKey,
+          )
+          .length;
+      expect(commits, 2, reason: 'the toggle change re-synced the backup');
+      expect(
+        readStoredPayload(
+          env.fake,
+          env.clientId,
+        ).containsKey('spamBlockKeywords'),
+        isFalse,
+      );
+    });
   });
 
   group('slot-aware routing', () {
@@ -628,6 +685,328 @@ void main() {
         expect(env.fake.storeFor(env.clientId)['key_c'], 'v');
       },
     );
+  });
+
+  group('sensitive opt-in toggles', () {
+    test('both toggles default off; sensitive keys never ride', () async {
+      final env = await openAccount(
+        initialPrefs: {
+          'spamBlockKeywords': <String>['crypto', 'casino'],
+          'spamBlockSenderIds': <String>['123', '456'],
+          'spamBlockKeywordListUrl': 'https://example.invalid/list.txt',
+          'enterToSend': true,
+          'ai.provider_mode': 'open_ai_compatible',
+          'messageFilter.showFiltered': true,
+          'mithka.notifications.inAppSounds.v1': false,
+          'translation.enabled': true,
+          'mithka.haptics.enabled.v1': false,
+        },
+      );
+      FlutterSecureStorage.setMockInitialValues({
+        AiSettingsController.apiKeyStorageKey: 'sk-test-secret-key',
+      });
+      final theme = openTheme(env.prefs);
+      final controller = openController(env.client, env.prefs, theme);
+      expect(controller.includeAiApiKey, isFalse);
+      expect(controller.includeFilterRules, isFalse);
+      // Never written = null, which reads as off.
+      expect(
+        env.prefs.getBool(SettingsCloudSync.includeAiApiKeyPreferenceKey) ??
+            false,
+        isFalse,
+      );
+      expect(
+        env.prefs.getBool(SettingsCloudSync.includeFilterRulesPreferenceKey) ??
+            false,
+        isFalse,
+      );
+
+      final collected = await controller.collectSettings();
+      expect(collected.containsKey('mithka.ai.api_key.v1'), isFalse);
+      expect(collected.containsKey('spamBlockKeywords'), isFalse);
+      expect(collected.containsKey('spamBlockSenderIds'), isFalse);
+      expect(collected.containsKey('spamBlockKeywordListUrl'), isFalse);
+      // The base (non-sensitive) settings did ride.
+      expect(collected['enterToSend'], isTrue);
+      expect(
+        collected.keys,
+        containsAll(<String>[
+          'appearanceMode',
+          'ai.provider_mode',
+          'messageFilter.showFiltered',
+          'mithka.notifications.inAppSounds.v1',
+          'translation.enabled',
+          'mithka.haptics.enabled.v1',
+        ]),
+      );
+
+      await controller.syncToCloud();
+      final uploaded = readStoredPayload(env.fake, env.clientId);
+      expect(uploaded.containsKey('mithka.ai.api_key.v1'), isFalse);
+      expect(uploaded.containsKey('spamBlockKeywords'), isFalse);
+      // The raw store bytes never carry the planted key either.
+      final raw = env.fake.storeFor(env.clientId).values.join();
+      expect(raw.contains('sk-test-secret-key'), isFalse);
+      expect(raw.contains('crypto'), isFalse);
+      expect(uploaded['enterToSend'], isTrue);
+    });
+
+    test('toggle on collects the sensitive keys and round-trips', () async {
+      final env = await openAccount(
+        initialPrefs: {
+          'spamBlockKeywords': <String>['crypto', 'casino'],
+          'spamBlockSenderIds': <String>['123', '456'],
+          'spamBlockKeywordListUrl': 'https://example.invalid/list.txt',
+        },
+      );
+      FlutterSecureStorage.setMockInitialValues({
+        AiSettingsController.apiKeyStorageKey: 'sk-test-secret-key',
+      });
+      final theme = openTheme(env.prefs);
+      final controller = openController(env.client, env.prefs, theme);
+      await controller.setIncludeAiApiKey(true);
+      await controller.setIncludeFilterRules(true);
+      expect(
+        env.prefs.getBool(SettingsCloudSync.includeAiApiKeyPreferenceKey),
+        isTrue,
+      );
+      expect(
+        env.prefs.getBool(SettingsCloudSync.includeFilterRulesPreferenceKey),
+        isTrue,
+      );
+
+      final collected = await controller.collectSettings();
+      expect(collected['mithka.ai.api_key.v1'], 'sk-test-secret-key');
+      expect(collected['spamBlockKeywords'], ['crypto', 'casino']);
+      expect(collected['spamBlockSenderIds'], ['123', '456']);
+      expect(
+        collected['spamBlockKeywordListUrl'],
+        'https://example.invalid/list.txt',
+      );
+
+      await controller.syncToCloud();
+
+      // A fresh device: nothing in its stores yet.
+      SharedPreferences.setMockInitialValues({});
+      final freshPrefs = await SharedPreferences.getInstance();
+      final freshTheme = ThemeController(freshPrefs);
+      addTearDown(freshTheme.dispose);
+      final restoreController = SettingsCloudSync(client: env.client);
+      restoreController.initialize(freshPrefs);
+      restoreController.attachTheme(freshTheme);
+      addTearDown(restoreController.dispose);
+      // Fresh device left the toggles off: restore applies what the payload
+      // carries regardless (it was written by a device opted in).
+      await restoreController.restoreFromCloud();
+
+      expect(freshPrefs.getStringList('spamBlockKeywords'), [
+        'crypto',
+        'casino',
+      ]);
+      expect(freshPrefs.getStringList('spamBlockSenderIds'), ['123', '456']);
+      expect(
+        freshPrefs.getString('spamBlockKeywordListUrl'),
+        'https://example.invalid/list.txt',
+      );
+      expect(
+        await const FlutterSecureStorage().read(
+          key: AiSettingsController.apiKeyStorageKey,
+        ),
+        'sk-test-secret-key',
+      );
+    });
+
+    test(
+      'restore type validation rejects a wrong-shape sensitive value',
+      () async {
+        FlutterSecureStorage.setMockInitialValues(const {});
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        final settings = await controller.collectSettings();
+        // A backup written by a tampered client: the keywords list came back
+        // as a string and the API key as a list. Restore must skip both.
+        settings['spamBlockKeywords'] = 'crypto';
+        settings['mithka.ai.api_key.v1'] = ['sk-not-a-string'];
+        settings['spamBlockKeywordListUrl'] = 42;
+        seedBackup(env.fake, env.clientId, settings);
+
+        await controller.restoreFromCloud();
+
+        expect(env.prefs.getStringList('spamBlockKeywords'), isNull);
+        expect(
+          await const FlutterSecureStorage().read(
+            key: AiSettingsController.apiKeyStorageKey,
+          ),
+          isNull,
+        );
+        expect(env.prefs.getString('spamBlockKeywordListUrl'), isNull);
+      },
+    );
+
+    test('turning a toggle off and re-syncing removes the keys', () async {
+      final env = await openAccount(
+        initialPrefs: {
+          'spamBlockKeywords': <String>['crypto'],
+          'spamBlockSenderIds': <String>['123'],
+        },
+      );
+      FlutterSecureStorage.setMockInitialValues({
+        AiSettingsController.apiKeyStorageKey: 'sk-test-secret-key',
+      });
+      final theme = openTheme(env.prefs);
+      final controller = openController(env.client, env.prefs, theme);
+      await controller.setIncludeAiApiKey(true);
+      await controller.setIncludeFilterRules(true);
+      await controller.syncToCloud();
+      var uploaded = readStoredPayload(env.fake, env.clientId);
+      expect(uploaded.containsKey('mithka.ai.api_key.v1'), isTrue);
+      expect(uploaded.containsKey('spamBlockKeywords'), isTrue);
+
+      await controller.setIncludeAiApiKey(false);
+      await controller.setIncludeFilterRules(false);
+      await controller.syncToCloud();
+      uploaded = readStoredPayload(env.fake, env.clientId);
+      expect(uploaded.containsKey('mithka.ai.api_key.v1'), isFalse);
+      expect(uploaded.containsKey('spamBlockKeywords'), isFalse);
+      expect(uploaded.containsKey('spamBlockSenderIds'), isFalse);
+      expect(uploaded.containsKey('spamBlockKeywordListUrl'), isFalse);
+      // The base settings are still there after the re-sync.
+      expect(uploaded.containsKey('enterToSend'), isTrue);
+      final raw = env.fake.storeFor(env.clientId).values.join();
+      expect(raw.contains('sk-test-secret-key'), isFalse);
+      expect(raw.contains('crypto'), isFalse);
+    });
+
+    test('account backup and session secrets never ride along', () async {
+      final env = await openAccount(
+        initialPrefs: {
+          'mithka.accountBackup.enabled': true,
+          'drachma.session.secret': 'session-secret-payload',
+          'botApiToken': '123456:bot-token',
+          'passcodeHash': 'deadbeef',
+          'spamBlockKeywords': <String>['crypto'],
+        },
+      );
+      final theme = openTheme(env.prefs);
+      final controller = openController(env.client, env.prefs, theme);
+      // Even with every opt-in turned on, the structural exclusions hold.
+      await controller.setIncludeAiApiKey(true);
+      await controller.setIncludeFilterRules(true);
+
+      final collected = await controller.collectSettings();
+      expect(collected.containsKey('mithka.accountBackup.enabled'), isFalse);
+      expect(collected.containsKey('drachma.session.secret'), isFalse);
+      expect(collected.containsKey('botApiToken'), isFalse);
+      expect(collected.containsKey('passcodeHash'), isFalse);
+
+      await controller.syncToCloud();
+      final raw = env.fake.storeFor(env.clientId).values.join();
+      expect(raw.contains('session-secret-payload'), isFalse);
+      expect(raw.contains('bot-token'), isFalse);
+      expect(raw.contains('deadbeef'), isFalse);
+    });
+  });
+
+  group('sync content page', () {
+    testWidgets('renders both opt-in toggles off with the warning', (
+      tester,
+    ) async {
+      // A TDLib proxy that answers nothing useful: the page's initial fetch
+      // fails, which only toasts (no overlay here), and the rows still paint.
+      final updates = StreamController<Map<String, dynamic>>.broadcast();
+      addTearDown(updates.close);
+      TdClient.shared.configureProxy(
+        TdClientProxyTransport(
+          accountSlot: 0,
+          accountUserId: 1,
+          query: (_) async => const {'@type': 'ok'},
+          send: (_) async {},
+          updates: updates.stream,
+        ),
+      );
+      addTearDown(TdClient.shared.closeProxy);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final theme = ThemeController(prefs);
+      addTearDown(theme.dispose);
+      // Reset the process-wide singleton this page reads.
+      SettingsCloudSync.shared.initialize(prefs);
+      SettingsCloudSync.shared.ensureThemeAttached(theme);
+      addTearDown(SettingsCloudSync.shared.detachTheme);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ThemeController>.value(
+          value: theme,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: ThemeData(extensions: [AppColors.light]),
+            home: const CloudSyncSettingsView(showBackButton: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Both toggles render, default off, with the warning note visible.
+      final aiKeyRow = find.byKey(const ValueKey('cloud-sync-include-ai-key'));
+      final filterRow = find.byKey(
+        const ValueKey('cloud-sync-include-filter-rules'),
+      );
+      await tester.scrollUntilVisible(aiKeyRow, 200);
+      await tester.scrollUntilVisible(filterRow, 200);
+      expect(aiKeyRow, findsOneWidget);
+      expect(filterRow, findsOneWidget);
+      expect(
+        tester
+            .widget<AppSwitch>(
+              find.descendant(of: aiKeyRow, matching: find.byType(AppSwitch)),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<AppSwitch>(
+              find.descendant(of: filterRow, matching: find.byType(AppSwitch)),
+            )
+            .value,
+        isFalse,
+      );
+      await tester.scrollUntilVisible(
+        find.text(AppStrings.t(AppStringKeys.cloudSyncSensitiveWarning)),
+        200,
+      );
+      expect(
+        find.text(AppStrings.t(AppStringKeys.cloudSyncSensitiveWarning)),
+        findsWidgets,
+      );
+
+      // Flipping a switch persists the toggle and turns the knob on.
+      await tester.tap(filterRow);
+      await tester.pumpAndSettle();
+      expect(
+        prefs.getBool(SettingsCloudSync.includeFilterRulesPreferenceKey),
+        isTrue,
+      );
+      expect(SettingsCloudSync.shared.includeFilterRules, isTrue);
+      expect(
+        tester
+            .widget<AppSwitch>(
+              find.descendant(of: filterRow, matching: find.byType(AppSwitch)),
+            )
+            .value,
+        isTrue,
+      );
+      // Let the failure toast's close timer expire before teardown.
+      await tester.pump(const Duration(milliseconds: 1500));
+    });
   });
 
   group('transport limits', () {

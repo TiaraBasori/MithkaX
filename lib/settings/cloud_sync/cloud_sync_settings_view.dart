@@ -1,11 +1,13 @@
 //
 //  cloud_sync_settings_view.dart
 //
-//  Settings › cloud sync: upload the whitelisted appearance/behavior
-//  preferences to Telegram's own Mini-App CloudStorage, restore them on this
-//  device, or delete the cloud backup. Auto-sync follows appearance changes
-//  with a debounce; every action reports through the fork's toast and the
-//  card-style confirm dialog guards the destructive delete.
+//  Settings › cloud sync: upload the whitelisted user-facing settings to
+//  Telegram's own Mini-App CloudStorage, restore them on this device, or
+//  delete the cloud backup. The sync-content section carries the two
+//  sensitive opt-in toggles (AI API key, user-added filter rules), both
+//  default off, with the encoded-not-encrypted warning. Auto-sync follows
+//  setting changes with a debounce; every action reports through the fork's
+//  toast and the card-style confirm dialog guards the destructive delete.
 //
 
 import 'dart:async';
@@ -181,6 +183,31 @@ class _CloudSyncSettingsViewState extends State<CloudSyncSettingsView> {
                 ],
               ),
               SettingsSection(
+                titleKey: AppStringKeys.cloudSyncSectionContent,
+                rows: [
+                  SettingsSwitchRow(
+                    key: const ValueKey('cloud-sync-include-ai-key'),
+                    title: AppStringKeys.cloudSyncIncludeAiApiKey,
+                    subtitle: AppStringKeys.cloudSyncIncludeAiApiKeyHint,
+                    value: _controller.includeAiApiKey,
+                    leading: const SettingsLeadingIcon(icon: HeroAppIcons.key),
+                    onChanged: (value) =>
+                        unawaited(_controller.setIncludeAiApiKey(value)),
+                  ),
+                  SettingsSwitchRow(
+                    key: const ValueKey('cloud-sync-include-filter-rules'),
+                    title: AppStringKeys.cloudSyncIncludeFilterRules,
+                    subtitle: AppStringKeys.cloudSyncIncludeFilterRulesHint,
+                    value: _controller.includeFilterRules,
+                    leading: const SettingsLeadingIcon(
+                      icon: HeroAppIcons.filter,
+                    ),
+                    onChanged: (value) =>
+                        unawaited(_controller.setIncludeFilterRules(value)),
+                  ),
+                ],
+              ),
+              SettingsSection(
                 titleKey: AppStringKeys.cloudSyncSectionAuto,
                 rows: [
                   SettingsSwitchRow(
@@ -219,6 +246,7 @@ class _CloudSyncSettingsViewState extends State<CloudSyncSettingsView> {
                   ),
                 ],
               ),
+              const SettingsNote(text: AppStringKeys.cloudSyncSensitiveWarning),
               const SettingsNote(text: AppStringKeys.cloudSyncAbout),
             ],
           ),

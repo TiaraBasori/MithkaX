@@ -1407,6 +1407,12 @@
     <string name="cloudSyncErrorNoBackup">클라우드에 백업이 없습니다</string>
     <string name="cloudSyncErrorTooLarge">백업이 클라우드 저장소 용량 제한을 초과했습니다</string>
     <string name="cloudSyncFailed">동기화 실패</string>
+    <string name="cloudSyncIncludeAiApiKey">AI API 키 포함</string>
+    <string name="cloudSyncIncludeAiApiKeyHint">기본값은 꺼짐. 명시적으로 동의한 경우에만 포함됩니다</string>
+    <string name="cloudSyncIncludeFilterRules">메시지 필터 규칙 포함</string>
+    <string name="cloudSyncIncludeFilterRulesHint">직접 추가한 키워드, 차단한 발신자, 목록 URL</string>
+    <string name="cloudSyncSectionContent">동기화 내용</string>
+    <string name="cloudSyncSensitiveWarning">민감 정보 동기화는 선택 사항입니다. 백업은 인코딩될 뿐 암호화되지 않으므로 Telegram 서버가 내용을 읽을 수 있습니다. 이 위험을 감수할 때만 켜세요.</string>
     <string name="cloudSyncLocalDate">이 기기</string>
     <string name="cloudSyncNever">동기화한 적 없음</string>
     <string name="cloudSyncNow">지금 동기화</string>
