@@ -24,6 +24,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'filter_rule_channel_source.dart';
@@ -52,9 +53,13 @@ class FilterRulePackStore extends ChangeNotifier {
 
   /// Startup deferral: the cached-file reads, rule parsing and the first
   /// union push (which re-filters every chat preview through the listeners)
-  /// must not run on the pre-first-frame path. A short timer keeps this
-  /// testable without pumping frames; the work itself is async I/O plus
-  /// cache-backed compilation, so it never blocks a frame once it starts.
+  /// must not run on the pre-first-frame path, and the union's notify must
+  /// not land while the first chat-list frame is still painting: the reads
+  /// and the union hold until the process's first frame has completed. A
+  /// short timer keeps this testable without pumping frames; the work itself
+  /// is async I/O plus cache-backed compilation, so it never blocks a frame
+  /// once it starts. In a headless test loop no frame ever comes — the timer
+  /// alone decides there, preserving the old shape for tests.
   static const _startupDelay = Duration(milliseconds: 200);
 
   /// Pluggable channel source; production shares one instance so the channel
@@ -74,6 +79,9 @@ class FilterRulePackStore extends ChangeNotifier {
   bool _downloadingAll = false;
   double? _downloadProgress;
   Timer? _startupTimer;
+  bool _firstFramePassed = false;
+  Completer<void>? _firstFrameGate;
+  bool _isDisposed = false;
 
   Set<String> get enabledPackIds => Set.unmodifiable(_enabled);
   int get enabledCount => _enabled.length;
@@ -106,12 +114,36 @@ class FilterRulePackStore extends ChangeNotifier {
     _prefs = prefs;
     _enabled = (prefs.getStringList(_enabledKey) ?? const []).toSet();
     notifyListeners();
+    _observeFirstFrame();
     _startupTimer?.cancel();
     _startupTimer = Timer(_startupDelay, () => unawaited(_loadFromDisk()));
   }
 
+  /// The union's notify must not ride into the first chat-list paint: it
+  /// fans out to every preview refresh listener at once. Hold the first
+  /// union until the process's first frame has completed. A notify landing
+  /// after that point is a coalesced 50 ms-debounced pass, not a synchronous
+  /// walk in the middle of the startup frame burst. Headless tests never see
+  /// a frame: the timer alone decides there, so the deferral stays testable.
+  void _observeFirstFrame() {
+    if (_firstFramePassed || _firstFrameGate != null) return;
+    final gate = Completer<void>();
+    _firstFrameGate = gate;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _firstFramePassed = true;
+      _firstFrameGate = null;
+      gate.complete();
+    });
+  }
+
+  /// Completes once the process's first frame is behind us (or immediately
+  /// in a frameless test loop).
+  Future<void> get _firstFramePassedOrNever =>
+      _firstFrameGate?.future ?? Future<void>.value();
+
   @override
   void dispose() {
+    _isDisposed = true;
     _startupTimer?.cancel();
     super.dispose();
   }
@@ -296,6 +328,8 @@ class FilterRulePackStore extends ChangeNotifier {
   /// without touching the network, read every cached rule file into the
   /// per-pack cache, then push the enabled union once.
   Future<void> _loadFromDisk() async {
+    await _firstFramePassedOrNever;
+    if (_isDisposed) return;
     if (!_catalogLoaded) {
       final cacheFile = await _catalogCacheFile();
       if (await cacheFile.exists()) {

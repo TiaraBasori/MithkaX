@@ -8,6 +8,7 @@
 //
 
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -470,6 +471,32 @@ class ChatListViewModel extends ChangeNotifier {
   static const _initialPageSize = 36;
   static const _backgroundHydrateLimit = 60;
   static const _backgroundPrefetchPasses = 1;
+
+  /// When the very first full-page hydration burst is about to ingest its
+  /// chat snapshots, the preview memo (KeywordBlocker's match cache) is still
+  /// cold for the current rule revision: every preview derivation during the
+  /// ingest would run the full matcher on the UI isolate. Prewarm the memo
+  /// off the isolate so the ingest that follows hits it; the later policy
+  /// refresh pass keeps its warm no-op shape through the same revision. Fires
+  /// only when text rules exist, the page is large, and no prewarm is already
+  /// in flight.
+  Future<void> _maybePrewarmPreviewCacheForHydration(int expectedCount) async {
+    if (_disposed || expectedCount < _offIsolatePreviewThreshold) return;
+    final blocker = KeywordBlocker.shared;
+    if (!blocker.hasTextRules) return;
+    final revision = blocker.rulesRevision;
+    if (revision == _previewCacheWarmRevision) return;
+    if (revision == _previewPrewarmInFlightRevision) return;
+    // The incoming page's preview texts only become known as each getChat
+    // lands, so there is nothing to snapshot before the burst. Prewarm
+    // against every raw preview already stored instead — the bulk the page
+    // is about to re-ingest — and let this page's own ingest pay at most a
+    // bounded number of cold sync evaluations while the memo seeds behind
+    // the page's getChat round trips.
+    final ids = _rawPreviewTexts.keys.toList();
+    if (ids.isEmpty) return;
+    _prewarmPreviewCache(ids, revision);
+  }
 
   /// A folder read action has no pagination cursor, so it asks for one large
   /// page rather than the list's scroll-sized one.
@@ -1210,6 +1237,7 @@ class ChatListViewModel extends ChangeNotifier {
       });
       if (_disposed) return;
       final ids = res.int64Array('chat_ids') ?? const <int>[];
+      await _maybePrewarmPreviewCacheForHydration(ids.length);
       await Future.wait<void>([
         for (final id in ids)
           _ensureChatLoaded(id, refresh: shouldRefreshExisting),
@@ -3598,6 +3626,27 @@ class ChatListViewModel extends ChangeNotifier {
   int _previewRefreshPasses = 0;
   int _previewRefreshChatVisits = 0;
 
+  /// Below this many raw preview texts the synchronous refresh stays as it
+  /// was: the isolate round trip would cost more than the scan itself.
+  static const _offIsolatePreviewThreshold = 50;
+
+  /// The rule revision the preview memo was last warmed for. A pass whose
+  /// revision matches ran (or was seeded from) a warm memo: map lookups.
+  int _previewCacheWarmRevision = -1;
+
+  /// The rule revision an off-isolate preview prewarm is computing right now.
+  int _previewPrewarmInFlightRevision = -1;
+
+  /// Bumped by every preview prewarm. A newer prewarm supersedes an older
+  /// one's landing.
+  int _previewPrewarmGeneration = 0;
+
+  /// The refresh scope notifications keep accumulating in while an off-isolate
+  /// prewarm flight is running. A landing pass drains exactly this — the scope
+  /// that is still owed — instead of the snapshot scope captured at dispatch.
+  final Set<int> _previewRefreshPendingIds = {};
+  bool _previewRefreshPrewarmPendingAll = false;
+
   /// Test probe: how many coalesced preview-refresh passes ran.
   @visibleForTesting
   int get debugPreviewRefreshPasses => _previewRefreshPasses;
@@ -3608,6 +3657,14 @@ class ChatListViewModel extends ChangeNotifier {
 
   void _schedulePreviewRefresh({bool all = false, int? chatId}) {
     if (_disposed) return;
+    if (_previewPrewarmInFlightRevision != -1) {
+      // A prewarm flight is running: what lands while it runs joins the
+      // scope its landing drains, instead of scheduling a competing pass
+      // that would run while the memo is still cold.
+      if (all) _previewRefreshPrewarmPendingAll = true;
+      if (chatId != null) _previewRefreshPendingIds.add(chatId);
+      return;
+    }
     if (all) _previewRefreshAll = true;
     if (chatId != null) _previewRefreshIds.add(chatId);
     if (_previewRefreshTimer != null) return;
@@ -3629,11 +3686,81 @@ class ChatListViewModel extends ChangeNotifier {
     _previewRefreshAll = false;
     _previewRefreshIds.clear();
     _previewRefreshPasses++;
+    final blocker = KeywordBlocker.shared;
+    final revision = blocker.rulesRevision;
+    if (ids.length >= _offIsolatePreviewThreshold &&
+        blocker.hasTextRules &&
+        revision != _previewCacheWarmRevision &&
+        revision != _previewPrewarmInFlightRevision) {
+      _prewarmPreviewCache(ids, revision);
+      return;
+    }
+    _runPreviewRefreshNow(ids);
+  }
+
+  /// A large refresh pass against a cold memo would run the full matcher for
+  /// every preview text on the UI isolate (several engine scans per text over
+  /// the combined pack unions — hundreds of ms on a slow phone, landing in
+  /// the same burst as the first chat-list paint). Snapshot the raw texts —
+  /// plus the fallback texts the resolver is about to re-test — and compute
+  /// their matches() results off the isolate first, exactly the transcript
+  /// prewarm pattern; the pass that follows only does map lookups. Guarded by
+  /// revision + generation: a newer rule change during the computation
+  /// supersedes it, and the pass simply retries then.
+  void _prewarmPreviewCache(List<int> ids, int revision) {
+    _previewPrewarmInFlightRevision = revision;
+    final generation = ++_previewPrewarmGeneration;
+    _previewRefreshPrewarmPendingAll = true;
+    final blocker = KeywordBlocker.shared;
+    final texts = [for (final id in ids) _rawPreviewTexts[id] ?? ''];
+    for (final fallback in _previewFallbacks.values) {
+      texts.add(fallback.text);
+    }
+    final payload = (blocker.keywords, blocker.packRules, texts);
+    final syncEvaluationsBefore = blocker.debugMatchEvaluations;
+    unawaited(
+      _runPreviewSnapshot(payload).then((results) {
+        if (_previewPrewarmInFlightRevision == revision) {
+          _previewPrewarmInFlightRevision = -1;
+        }
+        if (_disposed || generation != _previewPrewarmGeneration) return;
+        if (blocker.rulesRevision != revision) return;
+        blocker.seedMatchCache(results, revision: revision);
+        _previewCacheWarmRevision = revision;
+        AppPerformanceMetrics.chatListPreviewPrewarm(
+          prewarmedTexts: results.length,
+          syncEvaluations:
+              blocker.debugMatchEvaluations - syncEvaluationsBefore,
+        );
+        // Re-read the scope owed by now: notifications that landed while the
+        // isolate ran keep adding to it, and superseded ones stay stale.
+        final pendingAll = _previewRefreshPrewarmPendingAll;
+        _previewRefreshPrewarmPendingAll = false;
+        final pendingIds = _previewRefreshPendingIds.toList();
+        _previewRefreshPendingIds.clear();
+        _previewRefreshPasses++;
+        _runPreviewRefreshNow(
+          pendingAll ? _rawPreviewTexts.keys.toList() : pendingIds,
+        );
+      }),
+    );
+  }
+
+  /// The pass body `_prewarmPreviewCache` resumes with, and the direct path
+  /// `_runPreviewRefresh` takes when no prewarm is needed.
+  void _runPreviewRefreshNow(List<int> ids) {
     for (final id in ids) {
       _previewRefreshChatVisits++;
       _refreshPreview(id);
     }
   }
+
+  /// The isolate spawn lives in its own static scope: a closure created next
+  /// to the landing callback would share that callback's context (which
+  /// captures the view model) and become unsendable.
+  static Future<Map<String, bool>> _runPreviewSnapshot(
+    (List<String>, List<String>, List<String>) payload,
+  ) => Isolate.run(() => KeywordBlocker.computeMatchesSnapshot(payload));
 
   // MARK: - Sorting
 

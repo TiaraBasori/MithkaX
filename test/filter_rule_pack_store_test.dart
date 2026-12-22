@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_channel_source.dart';
@@ -76,10 +77,25 @@ void main() {
     } catch (_) {}
   });
 
-  /// The startup sync is deferred past the first frame (a short timer);
-  /// plain tests drive it by waiting the deferral out on the real loop.
+  /// The startup sync is deferred past the first frame (a short timer plus
+  /// a frame gate). Plain tests never pump a frame, so the gate stays closed
+  /// forever and the timer alone decides — exactly the old shape. Tests that
+  /// want the device shape drive one frame with [pumpOneFrame].
   Future<void> settleStartup() =>
       Future<void>.delayed(const Duration(milliseconds: 300));
+
+  /// Drives one real scheduler frame (schedule/begin/draw) so the frame gate
+  /// in `initialize` opens the way it does on a device.
+  Future<void> pumpOneFrame() async {
+    final binding = SchedulerBinding.instance;
+    binding.scheduleFrame();
+    binding.handleBeginFrame(const Duration(milliseconds: 16));
+    binding.handleDrawFrame();
+    // endOfFrame hangs in a plain test after the first manual frame was
+    // consumed (it re-arms scheduleFrame); waiting it out is not needed —
+    // the postFrameCallbacks have already run synchronously in
+    // handleDrawFrame.
+  }
 
   test('defaults to no enabled packs and no pack rules', () async {
     await settleStartup();
@@ -205,11 +221,60 @@ void main() {
       isEmpty,
       reason: 'initialize must not read/compile on the startup path',
     );
+    await pumpOneFrame();
     await settleStartup();
     expect(restarted.isEnabled('targeted-vpn'), isTrue);
     expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
     restarted.dispose();
   });
+
+  test(
+    'the startup union does not notify before the first frame has passed',
+    () async {
+      await store.loadCatalog();
+      await store.downloadAllPacks();
+      await store.setPackEnabled('targeted-vpn', true);
+
+      // A fresh process: the union's notify fans out to every preview
+      // listener at once. It must not land while the first chat-list frame
+      // is still pending — only after the frame has completed.
+      KeywordBlocker.shared.setPackRules(const []);
+      var notified = false;
+      void onNotify() => notified = true;
+      KeywordBlocker.shared.addListener(onNotify);
+      addTearDown(() => KeywordBlocker.shared.removeListener(onNotify));
+
+      final restarted = FilterRulePackStore()..debugChannelSource = source;
+      restarted.initialize(prefs);
+
+      // The deferred timer fires (the 200 ms startup delay elapses) while
+      // the FIRST FRAME is still pending — the exact overlap a cold start
+      // has when the chat list is still painting its first rows. The union
+      // must hold until the frame has completed.
+      final binding = SchedulerBinding.instance;
+      var frameDone = false;
+      binding.addPostFrameCallback((_) => frameDone = true);
+      binding.scheduleFrame();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(
+        KeywordBlocker.shared.packRules,
+        isEmpty,
+        reason:
+            'the startup timer elapsed but the first frame is still '
+            'pending; the union must hold until the frame completes',
+      );
+      expect(frameDone, isFalse);
+
+      // Completing the frame opens the gate; the owed sync then lands.
+      binding.handleBeginFrame(const Duration(milliseconds: 16));
+      binding.handleDrawFrame();
+      expect(frameDone, isTrue);
+      await settleStartup();
+      expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+      expect(notified, isTrue);
+      restarted.dispose();
+    },
+  );
 
   test('initialize re-derives pack rules from cached files', () async {
     await store.loadCatalog();
@@ -221,6 +286,7 @@ void main() {
     KeywordBlocker.shared.setPackRules(const []);
     final restarted = FilterRulePackStore()..debugChannelSource = source;
     restarted.initialize(prefs);
+    await pumpOneFrame();
     await settleStartup();
 
     expect(restarted.isEnabled('targeted-vpn'), isTrue);
