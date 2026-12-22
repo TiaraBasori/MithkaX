@@ -153,7 +153,18 @@ class _ChatSearchDateJump extends StatelessWidget {
       initialDate: now,
       firstDate: DateTime(2009, 8),
       lastDate: now,
-      selectableDatePredicate: controller.hasMessagesOnDate,
+      selectableDayPredicate: (day) async {
+        // The picker is pessimistic: only a probe that settled `hasMessages`
+        // enables a day. Unsettled answers (error, 404, history not loaded)
+        // stay pending, and the sheet's re-probe rounds enable old days as
+        // their history loads.
+        final probe = await controller.probeDayMessages(day);
+        return probe == DateDayProbe.hasMessages
+            ? AppDateDayProbe.proven
+            : probe == DateDayProbe.empty
+            ? AppDateDayProbe.rejected
+            : AppDateDayProbe.pending;
+      },
     );
     if (date == null || !context.mounted) return;
     if (!controller.isCurrentSession(session)) return;
