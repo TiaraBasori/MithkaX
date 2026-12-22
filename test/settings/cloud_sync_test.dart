@@ -14,6 +14,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,13 @@ void main() {
 
   tearDownAll(() {
     if (supportDir.existsSync()) supportDir.deleteSync(recursive: true);
+  });
+
+  // The AI-key secure-storage seams are static, so they never leak between
+  // tests even when one sets them to inject a platform error.
+  tearDown(() {
+    SettingsCloudSync.aiApiKeyReadOverrideForTest = null;
+    SettingsCloudSync.aiApiKeyWriteOverrideForTest = null;
   });
 
   /// A private TDLib client with one signed-in account and a fake
@@ -1009,6 +1017,186 @@ void main() {
     });
   });
 
+  group('failure mapping and warm-up retry', () {
+    test(
+      'a throwing AI-key reader fails sync with the localized network error, never a raw error',
+      () async {
+        final env = await openAccount(
+          initialPrefs: {SettingsCloudSync.includeAiApiKeyPreferenceKey: true},
+        );
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        // A Keychain/Lockbox-shaped platform error thrown from a reader:
+        // whatever escapes collectSettings must arrive localized.
+        SettingsCloudSync.aiApiKeyReadOverrideForTest = (key) async {
+          throw PlatformException(
+            code: 'secure-storage',
+            message: 'lockbox unavailable',
+          );
+        };
+
+        await expectLater(
+          controller.syncToCloud(),
+          throwsA(
+            isA<CloudStorageException>().having(
+              (e) => e.messageKey,
+              'messageKey',
+              'cloudSyncErrorNetwork',
+            ),
+          ),
+        );
+        expect(
+          controller.busy,
+          isFalse,
+          reason: 'the failed sync released the busy state',
+        );
+        expect(controller.lastError, isA<CloudStorageException>());
+      },
+    );
+
+    test(
+      'a failing encoder fails sync with the localized network error, never a raw error',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        controller.encodeOverrideForTest = (settings) async {
+          throw StateError('isolate spawn failed');
+        };
+
+        await expectLater(
+          controller.syncToCloud(),
+          throwsA(
+            isA<CloudStorageException>().having(
+              (e) => e.messageKey,
+              'messageKey',
+              'cloudSyncErrorNetwork',
+            ),
+          ),
+        );
+        // The encode failed before any transport write: no chunk, no commit.
+        expect(
+          env.fake.calls.where((c) => c.method == 'saveStorageValue'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'a first-request user-not-found retries the resolve once and syncs',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        // The slot's FIRST custom request loses the warm-up race even though
+        // searchPublicChat already answered: the bot user is not resolvable
+        // yet on that client.
+        env.fake.rejectNextCustomRequest(env.clientId);
+
+        await controller.syncToCloud();
+
+        // One re-resolve for the slot, then the resend succeeds.
+        final resolves = env.fake.requests
+            .where((r) => r['@type'] == 'searchPublicChat')
+            .length;
+        expect(resolves, 2);
+        final commits = env.fake.calls
+            .where(
+              (c) =>
+                  c.method == 'saveStorageValue' &&
+                  c.params['key'] == kSettingsSyncCountKey,
+            )
+            .length;
+        expect(commits, 1);
+        expect(controller.localSyncedDate, isNotNull);
+        expect(readStoredPayload(env.fake, env.clientId), isNotNull);
+      },
+    );
+
+    test(
+      'a permanently unreachable bot surfaces the localized network error',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        env.fake.failCustomRequestsFor(env.clientId);
+
+        await expectLater(
+          controller.syncToCloud(),
+          throwsA(
+            isA<CloudStorageException>().having(
+              (e) => e.messageKey,
+              'messageKey',
+              'cloudSyncErrorNetwork',
+            ),
+          ),
+        );
+        // The single retry fired and gave up — two attempts, not a loop.
+        final customs = env.fake.requests
+            .where((r) => r['@type'] == 'sendWebAppCustomRequest')
+            .length;
+        expect(customs, 2);
+        expect(
+          env.fake.calls.where((c) => c.method == 'saveStorageValue'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'a failing decoder fails restore with the localized network error, never a raw error',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        seedBackup(env.fake, env.clientId, await controller.collectSettings());
+        controller.decodeOverrideForTest = (encoded) async {
+          throw StateError('isolate spawn failed');
+        };
+
+        await expectLater(
+          controller.restoreFromCloud(),
+          throwsA(
+            isA<CloudStorageException>().having(
+              (e) => e.messageKey,
+              'messageKey',
+              'cloudSyncErrorNetwork',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a throwing restore writer fails restore with the localized network error, never a raw error',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        final settings = await controller.collectSettings();
+        settings['mithka.ai.api_key.v1'] = 'sk-throw-on-write';
+        seedBackup(env.fake, env.clientId, settings);
+        SettingsCloudSync.aiApiKeyWriteOverrideForTest = (key, value) async {
+          throw PlatformException(
+            code: 'secure-storage',
+            message: 'keychain locked',
+          );
+        };
+
+        await expectLater(
+          controller.restoreFromCloud(),
+          throwsA(
+            isA<CloudStorageException>().having(
+              (e) => e.messageKey,
+              'messageKey',
+              'cloudSyncErrorNetwork',
+            ),
+          ),
+        );
+      },
+    );
+  });
+
   group('transport limits', () {
     test('getValues splits reads into batches of 50', () async {
       final env = await openAccount();
@@ -1067,6 +1255,20 @@ class _CloudStorageFake {
   /// answers "User not found", exactly like the real transport.
   final Set<int> _botResolvedClients = {};
 
+  /// Clients whose NEXT sendWebAppCustomRequest answers the warm-up race
+  /// error once, even though searchPublicChat already answered: the bot
+  /// user has not reached that client's cache yet.
+  final Set<int> _rejectOnceClients = {};
+
+  /// Clients whose EVERY sendWebAppCustomRequest fails: a bot the account
+  /// cannot reach at all.
+  final Set<int> _failingClients = {};
+
+  void rejectNextCustomRequest(int clientId) =>
+      _rejectOnceClients.add(clientId);
+
+  void failCustomRequestsFor(int clientId) => _failingClients.add(clientId);
+
   Map<String, String> storeFor(int clientId) =>
       stores.putIfAbsent(clientId, () => {});
 
@@ -1090,7 +1292,9 @@ class _CloudStorageFake {
     }
     if (type == 'sendWebAppCustomRequest') {
       expect(request['bot_user_id'], CloudStorageClient.botUserId);
-      if (!_botResolvedClients.contains(clientId)) {
+      if (_rejectOnceClients.remove(clientId) ||
+          _failingClients.contains(clientId) ||
+          !_botResolvedClients.contains(clientId)) {
         return {'@type': 'error', 'code': 400, 'message': 'User not found'};
       }
       final method = request['method'] as String;

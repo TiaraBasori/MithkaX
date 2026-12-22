@@ -768,18 +768,29 @@ final List<SettingsSyncEntry> _sensitiveOptInEntries = [
   ),
 ];
 
-Future<String?> _readAiApiKey() async {
+Future<String?> _readAiApiKey() {
+  final override = SettingsCloudSync.aiApiKeyReadOverrideForTest;
+  if (override != null) {
+    return override(AiSettingsController.apiKeyStorageKey);
+  }
   try {
-    return await _aiApiKeySecureStorage.read(
+    return _aiApiKeySecureStorage.read(
       key: AiSettingsController.apiKeyStorageKey,
     );
   } catch (_) {
-    return null;
+    // A Keychain/Lockbox error reads as "no key stored": the sync rides
+    // without it instead of failing the whole upload.
+    return Future<String?>.value();
   }
 }
 
 Future<void> _writeAiApiKey(String value) async {
   final normalized = value.trim();
+  final write = SettingsCloudSync.aiApiKeyWriteOverrideForTest;
+  if (write != null) {
+    await write(AiSettingsController.apiKeyStorageKey, normalized);
+    return;
+  }
   if (normalized.isEmpty) {
     await _aiApiKeySecureStorage.delete(
       key: AiSettingsController.apiKeyStorageKey,
@@ -1304,6 +1315,33 @@ class SettingsCloudSync extends ChangeNotifier {
   final TdClient _tdClient;
   final CloudStorageClient _storage;
 
+  /// Test seam replacing the off-thread encode inside [syncToCloud].
+  /// Production leaves it null and runs the top-level [encodeSettingsPayload]
+  /// in a compute isolate; tests set it to inject a failing encoder without
+  /// shipping a poisoned payload to the isolate. The same pattern as
+  /// `VoicePlayer.audioSessionActivationOverride`.
+  @visibleForTesting
+  Future<String> Function(Map<String, Object?> settings)? encodeOverrideForTest;
+
+  /// Test seam replacing the off-thread decode inside [restoreFromCloud]:
+  /// a test can inject a failing decoder the same way as
+  /// [encodeOverrideForTest].
+  @visibleForTesting
+  Future<Map<String, Object?>?> Function(String encoded)? decodeOverrideForTest;
+
+  /// Test seam replacing the secure-storage read that backs the opt-in AI
+  /// API key entry. Production leaves it null and reads through
+  /// [FlutterSecureStorage]; tests set it to inject a platform (Keychain /
+  /// Lockbox) error without touching real secure storage.
+  @visibleForTesting
+  static Future<String?> Function(String key)? aiApiKeyReadOverrideForTest;
+
+  /// Test seam replacing the secure-storage write of a restored AI API key;
+  /// see [aiApiKeyReadOverrideForTest].
+  @visibleForTesting
+  static Future<void> Function(String key, String value)?
+  aiApiKeyWriteOverrideForTest;
+
   /// Burst window before an auto-sync upload. Injectable so tests do not
   /// wait the production 1200 ms.
   final Duration autoSyncDebounce;
@@ -1484,15 +1522,57 @@ class SettingsCloudSync extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Runs one pipeline stage and wraps a NON-[CloudStorageException]
+  /// failure into the localized Network family, preserving the original
+  /// error for logs through the detail and a `[cloud_sync]` breadcrumb.
+  /// [CloudStorageException]s (the transport's own mapping, the cap check,
+  /// the restore validation errors) pass through untouched so the page keeps
+  /// toasting the specific reason.
+  Future<T> _stage<T>(String name, Future<T> Function() run) async {
+    try {
+      return await run();
+    } on CloudStorageException {
+      rethrow;
+    } catch (error, stackTrace) {
+      debugPrint('[cloud_sync] $name failed: $error');
+      Error.throwWithStackTrace(
+        CloudStorageException('cloudSyncErrorNetwork', detail: '$name: $error'),
+        stackTrace,
+      );
+    }
+  }
+
+  /// Logs the operation's final failure with its operation name and the
+  /// underlying error, so a device log names the exact failing step.
+  void _reportError(String operation, Object error) {
+    if (error is CloudStorageException) {
+      debugPrint(
+        '[cloud_sync] $operation failed: ${error.messageKey}'
+        '${error.detail == null ? '' : ' (${error.detail})'}',
+      );
+    } else {
+      debugPrint('[cloud_sync] $operation failed: $error');
+    }
+  }
+
   /// Uploads the current settings. All chunks land before the metadata keys;
   /// the chunk-count key is written last as the commit marker.
   Future<void> syncToCloud() async {
     if (!_begin(SettingsCloudSyncOperation.sync)) return;
     try {
       final slot = _tdClient.activeSlot;
-      final settings = await collectSettings();
-      final encoded = await compute(encodeSettingsPayload, settings);
+      final settings = await _stage('collect', collectSettings);
+      final encoded = await _stage('encode', () async {
+        final encode = encodeOverrideForTest;
+        return encode != null
+            ? await encode(settings)
+            : await compute(encodeSettingsPayload, settings);
+      });
       final chunks = chunkSettingsPayload(encoded);
+      debugPrint(
+        '[cloud_sync] sync: collected ${settings.length} keys '
+        '→ ${chunks.length} chunk(s), slot $slot',
+      );
       // The 1024-key cap is per (bot, account): foreign keys plus this
       // backup's chunks and three metadata keys must fit.
       final existing = await _storage.getKeys(accountSlot: slot);
@@ -1532,9 +1612,12 @@ class SettingsCloudSync extends ChangeNotifier {
       _localSyncedAt = now;
       _cloudSyncedAt = now;
       _hasCloudBackup = true;
-      await _prefs?.setInt(localSyncedAtPreferenceKey, now);
+      await _stage('persist-stamp', () async {
+        await _prefs?.setInt(localSyncedAtPreferenceKey, now);
+      });
     } catch (error) {
       _lastError = error;
+      _reportError('sync', error);
       rethrow;
     } finally {
       _end();
@@ -1568,6 +1651,10 @@ class SettingsCloudSync extends ChangeNotifier {
         for (var index = 0; index < count; index++) settingsSyncChunkKey(index),
       ];
       final values = await _storage.getValues(chunkKeys, accountSlot: slot);
+      debugPrint(
+        '[cloud_sync] restore: count=$count, ${chunkKeys.length} chunk(s), '
+        'slot $slot',
+      );
       final buffer = StringBuffer();
       for (final key in chunkKeys) {
         final chunk = values[key];
@@ -1579,7 +1666,12 @@ class SettingsCloudSync extends ChangeNotifier {
         }
         buffer.write(chunk);
       }
-      final settings = await compute(decodeSettingsPayload, buffer.toString());
+      final settings = await _stage('decode', () async {
+        final decode = decodeOverrideForTest;
+        return decode != null
+            ? await decode(buffer.toString())
+            : await compute(decodeSettingsPayload, buffer.toString());
+      });
       if (settings == null) {
         throw const CloudStorageException(
           'cloudSyncErrorCorrupt',
@@ -1598,11 +1690,18 @@ class SettingsCloudSync extends ChangeNotifier {
       _applyingRestore = true;
       try {
         final prefs = _prefs;
-        for (final entry in kSettingsSyncEntriesFor(_themeResolver)) {
-          final value = settings[entry.key];
-          if (!_matchesType(entry, value)) continue;
-          if (prefs != null) await entry.apply(prefs, value!);
-        }
+        var applied = 0;
+        await _stage('apply', () async {
+          for (final entry in kSettingsSyncEntriesFor(_themeResolver)) {
+            final value = settings[entry.key];
+            if (!_matchesType(entry, value)) continue;
+            if (prefs != null) await entry.apply(prefs, value!);
+            applied++;
+          }
+        });
+        debugPrint(
+          '[cloud_sync] restore: applied $applied of ${settings.length} keys',
+        );
       } finally {
         _applyingRestore = false;
       }
@@ -1617,6 +1716,7 @@ class SettingsCloudSync extends ChangeNotifier {
       _hasCloudBackup = true;
     } catch (error) {
       _lastError = error;
+      _reportError('restore', error);
       rethrow;
     } finally {
       _end();
@@ -1696,11 +1796,13 @@ class SettingsCloudSync extends ChangeNotifier {
       final ours = keys
           .where((key) => key.startsWith(kSettingsSyncKeyPrefix))
           .toList();
+      debugPrint('[cloud_sync] delete: ${ours.length} key(s) on slot $slot');
       await _storage.deleteValues(ours, accountSlot: slot);
       _cloudSyncedAt = null;
       _hasCloudBackup = false;
     } catch (error) {
       _lastError = error;
+      _reportError('delete', error);
       rethrow;
     } finally {
       _end();
@@ -1726,9 +1828,11 @@ class SettingsCloudSync extends ChangeNotifier {
         _hasCloudBackup = true;
         final updatedAt = int.tryParse(meta[kSettingsSyncUpdatedAtKey] ?? '');
         _cloudSyncedAt = updatedAt != null && updatedAt > 0 ? updatedAt : null;
+        debugPrint('[cloud_sync] fetch: count=$count, slot $slot');
       }
     } catch (error) {
       _lastError = error;
+      _reportError('fetch', error);
       rethrow;
     } finally {
       _end();
