@@ -356,7 +356,7 @@ bool isNativeMomentsFeedUnavailable(Object error) {
   // so it answers those calls with an unknown-method error. Treat that as
   // "native feed unavailable" so real devices fall back to channel history.
   final unknownMethod =
-      error.code == 400 && message.contains('METHOD') ||
+      (error.code == 400 && message.contains('METHOD')) ||
       message.contains('METHOD_NOT_FOUND') ||
       message.contains('METHOD NOT FOUND');
   return error.code == 403 ||
