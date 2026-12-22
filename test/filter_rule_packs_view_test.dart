@@ -1,11 +1,12 @@
 //
 //  filter_rule_packs_view_test.dart
 //
-//  The built-in ad-filter page: per-category pack rows in two edition groups
-//  (规则包1 targeted first, 规则包2 broad), and download concurrency —
-//  toggling one pack while another downloads must work, refresh must stay
-//  usable mid-download, and a cached enable must keep its switch row mounted
-//  (no progress-row swap, no spinner flash).
+//  The built-in ad-filter page: one master button downloads every pack
+//  (下载 / Download) and later updates them (更新 / Update); per-category
+//  switch rows in two edition groups (规则包1 targeted first, 规则包2 broad)
+//  are fail-closed until their rule file is cached, then toggle instantly
+//  with no network and no spinner. No pack name carries a recommended
+//  suffix, and the switch row stays mounted through every state change.
 //
 
 import 'dart:async';
@@ -63,8 +64,8 @@ void main() {
     const gamblingBody = '# targeted-gambling\nre:casino\nre:vpn\n';
     const adsBody = '# broad-ads\nre:shop\nre:deal\n';
     source = _FakeSource(
-      const [
-        FilterRulePack(
+      [
+        const FilterRulePack(
           id: 'targeted-vpn',
           name: '机场类',
           edition: 'targeted',
@@ -76,7 +77,7 @@ void main() {
           sizeBytes: vpnBody.length,
           chatId: -100,
         ),
-        FilterRulePack(
+        const FilterRulePack(
           id: 'targeted-gambling',
           name: '黑产赌博类',
           edition: 'targeted',
@@ -88,7 +89,7 @@ void main() {
           sizeBytes: gamblingBody.length,
           chatId: -100,
         ),
-        FilterRulePack(
+        const FilterRulePack(
           id: 'broad-ads',
           name: '广告推广类',
           edition: 'broad',
@@ -110,8 +111,10 @@ void main() {
 
   tearDown(() async {
     // The store's rule-file reads are real I/O; let them drain outside the
-    // fake-async zone so no continuation lands in the next test.
+    // fake-async zone so no continuation lands in the next test. Disposing
+    // also cancels the deferred startup sync of this test's store.
     await Future<void>.delayed(const Duration(milliseconds: 20));
+    store.dispose();
   });
 
   Future<void> pumpView(WidgetTester tester) async {
@@ -134,12 +137,19 @@ void main() {
         ),
       ),
     );
+    // The localization catalogue loads from a real asset read; give it a
+    // real-loop slice so the first test of a cold run never asserts on keys.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump(const Duration(milliseconds: 400));
   }
 
   /// Real file I/O (rule-file verify/read) only completes on the real event
   /// loop: alternate runAsync slices with pumps, the emoji-picker pattern.
-  Future<void> settleIo(WidgetTester tester, {int rounds = 30}) async {
+  /// A full download pass chains three sequential file downloads, so the
+  /// default budget covers every I/O hop of the whole pass.
+  Future<void> settleIo(WidgetTester tester, {int rounds = 60}) async {
     for (var i = 0; i < rounds; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -150,16 +160,23 @@ void main() {
 
   Finder packRow(String id) => find.byKey(ValueKey('filter-pack-$id'));
 
-  testWidgets('two edition groups with per-category rows, targeted first', (
+  AppSwitch packSwitch(WidgetTester tester, String id) => tester.widget(
+    find.descendant(of: packRow(id), matching: find.byType(AppSwitch)),
+  );
+
+  testWidgets('two edition groups, verbatim names, no recommended suffix', (
     tester,
   ) async {
     await pumpView(tester);
-    // Group headers are localized; pack names stay the channel's verbatim.
+    // Group headers are localized; pack names stay the channel's verbatim —
+    // and never carry a recommended marker.
     expect(find.text('Rule Pack 1'), findsOneWidget);
     expect(find.text('Rule Pack 2'), findsOneWidget);
-    expect(find.text('机场类 · Recommended'), findsOneWidget);
-    expect(find.text('黑产赌博类 · Recommended'), findsOneWidget);
+    expect(find.text('机场类'), findsOneWidget);
+    expect(find.text('黑产赌博类'), findsOneWidget);
     expect(find.text('广告推广类'), findsOneWidget);
+    expect(find.textContaining('Recommended'), findsNothing);
+    expect(find.textContaining('推荐'), findsNothing);
     expect(find.textContaining('risk Low'), findsNWidgets(2));
     expect(find.textContaining('risk Medium'), findsOneWidget);
     expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
@@ -168,107 +185,57 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Rule Pack 2')).dy),
     );
     expect(
-      tester.getTopLeft(find.text('机场类 · Recommended')).dy,
+      tester.getTopLeft(find.text('机场类')).dy,
       lessThan(tester.getTopLeft(find.text('广告推广类')).dy),
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('toggling one pack while another downloads is not blocked', (
+  testWidgets('switches are fail-closed before the packs are downloaded', (
     tester,
   ) async {
-    final gate1 = Completer<void>();
-    final gate2 = Completer<void>();
-    source.gates[64] = gate1;
-    source.gates[68] = gate2;
     await pumpView(tester);
+    expect(find.text('Download'), findsOneWidget);
+    expect(find.text('Update'), findsNothing);
+    for (final id in ['targeted-vpn', 'targeted-gambling', 'broad-ads']) {
+      expect(packSwitch(tester, id).enabled, isFalse, reason: 'pack $id');
+    }
 
+    // Tapping a disabled row must not enable the pack nor start a download.
     await tester.tap(packRow('targeted-vpn'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
-    expect(source.downloads, [64], reason: 'the vpn download is in flight');
+    expect(store.isEnabled('targeted-vpn'), isFalse);
+    expect(source.downloads, isEmpty);
+    expect(packSwitch(tester, 'targeted-vpn').value, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
-    // targeted-vpn is still gated; targeted-gambling's switch must respond.
-    await tester.tap(packRow('targeted-gambling'));
+  testWidgets('master button downloads every pack, then toggles are instant', (
+    tester,
+  ) async {
+    await pumpView(tester);
+    expect(find.text('Download'), findsOneWidget);
+
+    await tester.tap(find.text('Download'));
     await tester.pump();
-    await settleIo(tester, rounds: 4);
+    await settleIo(tester);
     expect(
       source.downloads,
-      containsAll([64, 68]),
-      reason: 'the gambling pack downloads concurrently with the vpn pack',
+      containsAll([64, 68, 72]),
+      reason: 'one button downloads every pack',
     );
+    expect(store.allPacksDownloaded, isTrue);
+    expect(find.text('Update'), findsOneWidget);
+    expect(find.text('Download'), findsNothing);
+    for (final id in ['targeted-vpn', 'targeted-gambling', 'broad-ads']) {
+      expect(packSwitch(tester, id).enabled, isTrue, reason: 'pack $id');
+    }
 
-    gate1.complete();
-    gate2.complete();
-    await settleIo(tester);
-    expect(store.isEnabled('targeted-vpn'), isTrue);
-    expect(store.isEnabled('targeted-gambling'), isTrue);
-    expect(
-      tester
-          .widget<AppSwitch>(
-            find.descendant(
-              of: packRow('targeted-vpn'),
-              matching: find.byType(AppSwitch),
-            ),
-          )
-          .value,
-      isTrue,
-    );
-    expect(
-      tester
-          .widget<AppSwitch>(
-            find.descendant(
-              of: packRow('targeted-gambling'),
-              matching: find.byType(AppSwitch),
-            ),
-          )
-          .value,
-      isTrue,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('refresh works while a pack downloads', (tester) async {
-    final gate = Completer<void>();
-    source.gates[64] = gate;
-    await pumpView(tester);
-    expect(source.fetchCalls, 1);
-
-    await tester.tap(packRow('targeted-vpn'));
-    await tester.pump();
-    await settleIo(tester, rounds: 4);
-    expect(source.downloads, [64]);
-
-    await tester.tap(find.text('Refresh'));
-    await tester.pump();
-    await settleIo(tester, rounds: 4);
-    expect(
-      source.fetchCalls,
-      2,
-      reason: 'refresh is not blocked by the vpn pack',
-    );
-
-    gate.complete();
-    await settleIo(tester);
-    expect(store.isEnabled('targeted-vpn'), isTrue);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('cached enable keeps the switch mounted, no spinner flash', (
-    tester,
-  ) async {
-    // Seed the cache, then switch the pack off again: enabling it now is a
-    // pure cache hit. Real file I/O needs the real event loop.
-    await tester.runAsync(() async {
-      await store.setPackEnabled('targeted-vpn', true);
-      await store.setPackEnabled('targeted-vpn', false);
-    });
-    await pumpView(tester);
-
+    // Enabling a downloaded pack: no network, no spinner, row stays mounted.
+    final downloadsBefore = source.downloads.length;
     final rowElement = tester.element(packRow('targeted-vpn'));
     await tester.tap(packRow('targeted-vpn'));
-    // Pump past the 200ms progress debounce in small steps: a cached enable
-    // must never show a spinner nor swap the row type.
     for (var i = 0; i < 30; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
@@ -277,88 +244,147 @@ void main() {
       expect(
         find.byType(CircularProgressIndicator),
         findsNothing,
-        reason: 'a cached enable must not flash a spinner (step $i)',
+        reason: 'a cached toggle must never show a spinner (step $i)',
       );
       expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
     }
     expect(store.isEnabled('targeted-vpn'), isTrue);
+    expect(source.downloads.length, downloadsBefore);
     expect(
       identical(tester.element(packRow('targeted-vpn')), rowElement),
       isTrue,
       reason: 'the switch row element must stay mounted (smooth animation)',
     );
-    expect(
-      find.widgetWithText(SettingsRow, '机场类 · Recommended'),
-      findsNothing,
-      reason: 'the pack row must never swap to a progress SettingsRow',
-    );
+    expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+
+    // Disabling stays instant too.
+    await tester.tap(packRow('targeted-vpn'));
+    await tester.pump();
+    expect(store.isEnabled('targeted-vpn'), isFalse);
+    expect(source.downloads.length, downloadsBefore);
+    expect(KeywordBlocker.shared.packRules, isNot(contains('re:airport')));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('real download shows progress only after the debounce', (
+  testWidgets('update re-downloads only stale packs, enabled set survives', (
+    tester,
+  ) async {
+    await pumpView(tester);
+    await tester.tap(find.text('Download'));
+    await tester.pump();
+    await settleIo(tester);
+    expect(store.allPacksDownloaded, isTrue);
+    await tester.tap(packRow('targeted-vpn'));
+    await tester.pump();
+    await settleIo(tester, rounds: 4);
+    expect(store.isEnabled('targeted-vpn'), isTrue);
+    final downloadsBefore = source.downloads.length;
+
+    // The channel republishes the gambling pack with a new body/size; the
+    // other two packs stay byte-identical.
+    const newGamblingBody = '# targeted-gambling\nre:casino\nre:vpn\nre:bet\n';
+    source.rules[68] = newGamblingBody;
+    source.packs[1] = const FilterRulePack(
+      id: 'targeted-gambling',
+      name: '黑产赌博类',
+      edition: 'targeted',
+      risk: '低',
+      riskCode: 'low',
+      count: 157,
+      recommended: true,
+      channelMessageId: 68,
+      sizeBytes: newGamblingBody.length,
+      chatId: -100,
+    );
+
+    await tester.tap(find.text('Update'));
+    await tester.pump();
+    await settleIo(tester);
+    expect(
+      source.downloads.sublist(downloadsBefore),
+      [68],
+      reason: 'only the size-mismatched pack is re-downloaded',
+    );
+    expect(store.isEnabled('targeted-vpn'), isTrue);
+    expect(store.enabledPackIds, {'targeted-vpn'});
+    expect(store.allPacksDownloaded, isTrue);
+    expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+
+    // The refreshed pack's new rules are available once it is enabled.
+    await tester.tap(packRow('targeted-gambling'));
+    await tester.pump();
+    await settleIo(tester, rounds: 4);
+    expect(KeywordBlocker.shared.packRules, contains('re:bet'));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('master button is disabled with progress while in flight', (
     tester,
   ) async {
     final gate = Completer<void>();
     source.gates[64] = gate;
     await pumpView(tester);
+    expect(source.fetchCalls, 1);
 
-    await tester.tap(packRow('targeted-vpn'));
+    await tester.tap(find.text('Download'));
     await tester.pump();
     await settleIo(tester, rounds: 4);
     expect(source.downloads, [64]);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.byType(CircularProgressIndicator),
+      findsOneWidget,
+      reason: 'the master button shows progress while downloading',
+    );
+    final row = tester.widget<SettingsRow>(find.byType(SettingsRow));
+    expect(row.onTap, isNull, reason: 'the button is disabled in flight');
 
-    // Past the 200ms debounce the spinner appears — beside the switch, with
-    // the switch row still mounted.
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(SettingsSwitchRow), findsNWidgets(3));
+    // A second tap must not start a second download pass.
+    await tester.tap(find.text('Download'), warnIfMissed: false);
+    await tester.pump();
+    await settleIo(tester, rounds: 4);
+    expect(source.downloads, [64]);
 
     gate.complete();
     await settleIo(tester);
-    expect(store.isEnabled('targeted-vpn'), isTrue);
+    expect(store.allPacksDownloaded, isTrue);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Update'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('disabling is instant while another pack downloads', (
+  testWidgets('a failed download keeps the not-downloaded state and toasts', (
     tester,
   ) async {
-    await tester.runAsync(() => store.setPackEnabled('targeted-vpn', true));
-    final gate = Completer<void>();
-    source.gates[68] = gate;
+    // Every rule document fails to download.
+    source.rules.clear();
     await pumpView(tester);
 
-    await tester.tap(packRow('targeted-gambling'));
+    await tester.tap(find.text('Download'));
     await tester.pump();
-    await settleIo(tester, rounds: 6);
-    expect(
-      source.downloads,
-      contains(68),
-      reason: 'the gambling download is in flight (64 was the cache seed)',
-    );
-
-    await tester.tap(packRow('targeted-vpn'));
-    await tester.pump();
-    expect(
-      store.isEnabled('targeted-vpn'),
-      isFalse,
-      reason: 'disabling never waits for an in-flight download',
-    );
-
-    gate.complete();
     await settleIo(tester);
-    expect(store.isEnabled('targeted-gambling'), isTrue);
+    expect(store.allPacksDownloaded, isFalse);
+    expect(find.text('Download'), findsOneWidget);
+    expect(find.text('Update'), findsNothing);
+    for (final id in ['targeted-vpn', 'targeted-gambling', 'broad-ads']) {
+      expect(packSwitch(tester, id).enabled, isFalse, reason: 'pack $id');
+    }
+    expect(find.textContaining('download this rule pack'), findsOneWidget);
+    // Drain the toast's show/hide animation and its 1.4s visibility timer so
+    // no fake timer is left pending at teardown.
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
 
 /// Scripted channel source with per-message download gates so a test can
-/// hold one pack in flight while exercising the other switch.
+/// hold one pack in flight while exercising the button. The catalog and rule
+/// bodies are mutable so a test can republish a pack with a new size.
 class _FakeSource implements FilterRuleChannelSource {
   _FakeSource(this.packs, this.rules);
 
-  final List<FilterRulePack> packs;
+  List<FilterRulePack> packs;
   final Map<int, String> rules;
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};

@@ -180,6 +180,44 @@ extension AppLocalizationsContext on BuildContext {
 }
 
 abstract final class AppStringKeys {
+  static const cloudSyncTitle = 'cloudSyncTitle';
+  static const cloudSyncSectionBackup = 'cloudSyncSectionBackup';
+  static const cloudSyncSectionContent = 'cloudSyncSectionContent';
+  static const cloudSyncIncludeAiApiKey = 'cloudSyncIncludeAiApiKey';
+  static const cloudSyncIncludeAiApiKeyHint = 'cloudSyncIncludeAiApiKeyHint';
+  static const cloudSyncIncludeFilterRules = 'cloudSyncIncludeFilterRules';
+  static const cloudSyncIncludeFilterRulesHint =
+      'cloudSyncIncludeFilterRulesHint';
+  static const cloudSyncSensitiveWarning = 'cloudSyncSensitiveWarning';
+  static const cloudSyncNow = 'cloudSyncNow';
+  static const cloudSyncNowHint = 'cloudSyncNowHint';
+  static const cloudSyncRestore = 'cloudSyncRestore';
+  static const cloudSyncRestoreHint = 'cloudSyncRestoreHint';
+  static const cloudSyncDelete = 'cloudSyncDelete';
+  static const cloudSyncSectionAuto = 'cloudSyncSectionAuto';
+  static const cloudSyncAuto = 'cloudSyncAuto';
+  static const cloudSyncAutoHint = 'cloudSyncAutoHint';
+  static const cloudSyncSectionDates = 'cloudSyncSectionDates';
+  static const cloudSyncLocalDate = 'cloudSyncLocalDate';
+  static const cloudSyncCloudDate = 'cloudSyncCloudDate';
+  static const cloudSyncNever = 'cloudSyncNever';
+  static const cloudSyncAbout = 'cloudSyncAbout';
+  static const cloudSyncSuccess = 'cloudSyncSuccess';
+  static const cloudSyncRestoreSuccess = 'cloudSyncRestoreSuccess';
+  static const cloudSyncDeleteSuccess = 'cloudSyncDeleteSuccess';
+  static const cloudSyncFailed = 'cloudSyncFailed';
+  static const cloudSyncRestoreFailed = 'cloudSyncRestoreFailed';
+  static const cloudSyncDeleteFailed = 'cloudSyncDeleteFailed';
+  static const cloudSyncRestoreConfirmTitle = 'cloudSyncRestoreConfirmTitle';
+  static const cloudSyncRestoreConfirmMessage =
+      'cloudSyncRestoreConfirmMessage';
+  static const cloudSyncDeleteConfirmTitle = 'cloudSyncDeleteConfirmTitle';
+  static const cloudSyncDeleteConfirmMessage = 'cloudSyncDeleteConfirmMessage';
+  static const cloudSyncErrorNoAccount = 'cloudSyncErrorNoAccount';
+  static const cloudSyncErrorNetwork = 'cloudSyncErrorNetwork';
+  static const cloudSyncErrorTooLarge = 'cloudSyncErrorTooLarge';
+  static const cloudSyncErrorNoBackup = 'cloudSyncErrorNoBackup';
+  static const cloudSyncErrorCorrupt = 'cloudSyncErrorCorrupt';
   static const savedTags = 'savedTags';
   static const savedTagsHint = 'savedTagsHint';
   static const imageShareFailed = 'imageShareFailed';
@@ -2483,15 +2521,15 @@ abstract final class AppStringKeys {
   static const instantViewRetry = 'instantViewRetry';
   static const filterRulePackDownloadFailed = 'filterRulePackDownloadFailed';
   static const filterRulePackMeta = 'filterRulePackMeta';
-  static const filterRulePackRecommended = 'filterRulePackRecommended';
   static const filterRulePacksBroad = 'filterRulePacksBroad';
   static const filterRulePacksDescription = 'filterRulePacksDescription';
+  static const filterRulePacksDownload = 'filterRulePacksDownload';
   static const filterRulePacksEmpty = 'filterRulePacksEmpty';
   static const filterRulePacksEnabledCount = 'filterRulePacksEnabledCount';
   static const filterRulePacksLoadFailed = 'filterRulePacksLoadFailed';
-  static const filterRulePacksRefresh = 'filterRulePacksRefresh';
   static const filterRulePacksTargeted = 'filterRulePacksTargeted';
   static const filterRulePacksTitle = 'filterRulePacksTitle';
+  static const filterRulePacksUpdate = 'filterRulePacksUpdate';
   static const filterRuleRiskHigh = 'filterRuleRiskHigh';
   static const filterRuleRiskLow = 'filterRuleRiskLow';
   static const filterRuleRiskMedium = 'filterRuleRiskMedium';
@@ -5281,6 +5319,12 @@ abstract final class AppStringKeys {
       'chatFolderManagementSectionExclude';
   static const chatFolderManagementSectionSharing =
       'chatFolderManagementSectionSharing';
+  static const chatFolderManagementSectionUnreadBadge =
+      'chatFolderManagementSectionUnreadBadge';
+  static const chatFolderManagementHideMutedUnreadBadge =
+      'chatFolderManagementHideMutedUnreadBadge';
+  static const chatFolderManagementHideMutedUnreadBadgeHint =
+      'chatFolderManagementHideMutedUnreadBadgeHint';
   static const chatFolderManagementIncludeContacts =
       'chatFolderManagementIncludeContacts';
   static const chatFolderManagementIncludeNonContacts =

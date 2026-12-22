@@ -53,6 +53,7 @@ import 'call/call_overlay_host.dart';
 import 'chat/admin/group_remark_controller.dart';
 import 'chat/chat_view.dart';
 import 'chat/chat_view_model.dart';
+import 'chat/composer/composer_panel_metrics.dart';
 import 'chat/favorite_sticker_store.dart';
 import 'chat/group_scheduled_deletion.dart';
 import 'chat/links_search/link_preview_fixer.dart';
@@ -60,6 +61,7 @@ import 'chat/media/music_player_controller.dart';
 import 'chat/messages/gift_tint.dart';
 import 'chat/stickers/animated_sticker_view.dart';
 import 'chats/chat_folder_tag_controller.dart';
+import 'chats/folder_muted_badge_store.dart';
 import 'chats/local_folder_order_store.dart';
 import 'chats/local_pin_store.dart';
 import 'chats/playlist_folder_visibility.dart';
@@ -92,6 +94,7 @@ import 'settings/ai_translation/ai_settings_controller.dart';
 import 'settings/ai_translation/translation_controller.dart';
 import 'settings/appearance/app_icon_controller.dart';
 import 'settings/business/business_service.dart';
+import 'settings/cloud_sync/settings_cloud_sync.dart';
 import 'settings/desktop_hotkey_controller.dart';
 import 'settings/developer_mode_controller.dart';
 import 'settings/downloads_storage/auto_download_media_controller.dart';
@@ -326,6 +329,7 @@ Future<void> _bootstrapAndRunApp() async {
     ThemeController.preloadCachedEmojiFont(prefs),
     videoViewTypeReady,
   ]);
+  ComposerPanelKeyboardMetrics.instance.initialize(prefs);
   DesktopHotkeyController.initializeShared(prefs, replace: true);
   KeywordBlocker.shared.initialize(prefs);
   FilterRulePackStore.shared.initialize(prefs);
@@ -351,6 +355,7 @@ Future<void> _bootstrapAndRunApp() async {
   ForumTopicIndex.shared.initialize(prefs);
   LocalFolderOrderStore.shared.initialize(prefs);
   PlaylistFolderVisibility.shared.initialize(prefs);
+  FolderMutedBadgeStore.shared.initialize(prefs);
   // Telegram §1.4 exception: the deleted/edited message mirror exists only in
   // opted-in self-builds — with the flag off nothing is subscribed, read or
   // written, and old saved state stays inert.
@@ -367,6 +372,9 @@ Future<void> _bootstrapAndRunApp() async {
   LocalPinStore.shared.initialize(prefs);
   // Same shape for sticker favorites beyond the server cap.
   FavoriteStickerStore.shared.initialize(prefs);
+  // Settings cloud sync: reads the auto-sync toggle (default off) and the
+  // local sync stamp; the primary ThemeController is attached by MithkaApp.
+  SettingsCloudSync.shared.initialize(prefs);
   // Client-side auto-delete for groups without a server-side timer; reloads
   // whatever became due while the app was not running.
   GroupScheduledDeletionController.shared.initialize(prefs);
@@ -563,6 +571,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
     _performance.start();
     _accounts.addListener(_handleActiveAccountChange);
     _theme.addListener(_handleThemePreferencesChange);
+    SettingsCloudSync.shared.attachTheme(_theme);
     WindowsAppearance.shared.addListener(_syncWindowBrightness);
     _lastShowComposerAiButton = _ai.showComposerAiButton;
     _ai.addListener(_handleAiPreferencesChange);
@@ -630,6 +639,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
     _performance.dispose();
     _accounts.removeListener(_handleActiveAccountChange);
     _theme.removeListener(_handleThemePreferencesChange);
+    SettingsCloudSync.shared.detachTheme();
     WindowsAppearance.shared.removeListener(_syncWindowBrightness);
     _ai.removeListener(_handleAiPreferencesChange);
     HiddenSenderStore.shared.removeListener(_handleHiddenSendersChange);
@@ -742,6 +752,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
         nextAi.addListener(_handleAiPreferencesChange);
         previousTheme.removeListener(_handleThemePreferencesChange);
         nextTheme.addListener(_handleThemePreferencesChange);
+        SettingsCloudSync.shared.attachTheme(nextTheme);
         BusinessQuickReplyService.shared.setPreloadingEnabled(
           nextTheme.quickRepliesEnabled,
         );

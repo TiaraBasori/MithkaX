@@ -74,4 +74,66 @@ void main() {
     expect(blocker.matches('a packpattern here'), isFalse);
     expect(blocker.matches('a manualword here'), isTrue);
   });
+
+  test('compile cache reuses RegExp instances for unchanged rules', () {
+    blocker.setPackRules(['re:cacheprobe1', 're:cacheprobe2']);
+    final first = blocker.debugCompiledRuleFor('re:cacheprobe1');
+    expect(first, isNotNull);
+    final compilesAfterFirst = blocker.debugRegexCompiles;
+
+    // Re-deriving the union (a pack toggle) must not recompile unchanged
+    // rules: dropping and re-adding the same rule reuses the instance.
+    blocker.setPackRules(['re:cacheprobe1']);
+    expect(blocker.debugRegexCompiles, compilesAfterFirst);
+    expect(
+      identical(blocker.debugCompiledRuleFor('re:cacheprobe1'), first),
+      isTrue,
+    );
+    blocker.setPackRules(['re:cacheprobe1', 're:cacheprobe2']);
+    expect(
+      blocker.debugRegexCompiles,
+      compilesAfterFirst,
+      reason:
+          'both rules were compiled before; the union re-derivation is free',
+    );
+    expect(
+      identical(blocker.debugCompiledRuleFor('re:cacheprobe1'), first),
+      isTrue,
+    );
+
+    // Only a genuinely new rule compiles.
+    blocker.setPackRules(['re:cacheprobe1', 're:cacheprobe3']);
+    expect(blocker.debugRegexCompiles, compilesAfterFirst + 1);
+    expect(blocker.matches('a cacheprobe3 here'), isTrue);
+  });
+
+  test('an unchanged union does not notify listeners', () {
+    var notifications = 0;
+    void listener() => notifications++;
+    blocker.addListener(listener);
+    addTearDown(() => blocker.removeListener(listener));
+
+    blocker.setPackRules(['re:noopp probe']);
+    expect(notifications, 1);
+    blocker.setPackRules(['re:noopp probe']);
+    expect(
+      notifications,
+      1,
+      reason: 'a no-op sync must not re-filter every chat preview',
+    );
+    blocker.setPackRules(['re:noopp probe', 're:another']);
+    expect(notifications, 2);
+  });
+
+  test('invalid rules are memoized and never recompiled', () {
+    blocker.setPackRules(['re:[invalidmemo']);
+    final compiles = blocker.debugRegexCompiles;
+    blocker.setPackRules(['re:[invalidmemo', 're:validmemo']);
+    blocker.setPackRules(['re:[invalidmemo']);
+    expect(
+      blocker.debugRegexCompiles,
+      compiles + 1,
+      reason: 'only the new valid rule compiles; the invalid one is memoized',
+    );
+  });
 }

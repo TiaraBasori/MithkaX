@@ -36,6 +36,7 @@ import '../../chat/media/shared_media_view.dart';
 import '../../chat/media/video_playback_preferences.dart';
 import '../../chat/stickers/chat_sticker_packs_view.dart';
 import '../../chats/chat_folder_tag_controller.dart';
+import '../../chats/folder_muted_badge_store.dart';
 import '../../chats/local_folder_order_store.dart';
 import '../../chats/search_view.dart';
 import '../../components/confirm_dialog.dart';
@@ -263,6 +264,7 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
     // empty just because the build flag is off.
     ForumTopicIndex.shared.initialize(widget.prefs);
     LocalFolderOrderStore.shared.initialize(widget.prefs);
+    FolderMutedBadgeStore.shared.initialize(widget.prefs);
     // Telegram §1.4 surfaces reached from a utility window (chat info's kept
     // messages row and per-chat recording switch): these singletons are
     // process-wide and this window runs in its own process, so without the

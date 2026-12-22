@@ -80,6 +80,7 @@ import '../settings/business/business_tools_views.dart';
 import '../settings/downloads_storage/desktop_document_download.dart';
 import '../settings/privacy_security/blocked_user_service.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
+import '../settings/privacy_security/message_filter_settings.dart';
 import '../settings/privacy_security/sensitive_content_controller.dart';
 import '../settings/quick_reaction_settings_view.dart';
 import '../tdlib/forum_topic_index.dart';
@@ -914,7 +915,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   /// Floating date pill: the reference client pins a date plate at the top of
   /// the transcript while the list is scrolling and fades it out 500 ms after
-  /// the scroll stops. The date follows the topmost visible message.
+  /// the scroll stops — too fast to read. The plates instead linger
+  /// [_floatingPillLinger] after the scroll stops and fade both on entrance
+  /// and on exit. The date follows the topmost visible message.
   int? _floatingDateUnix;
   bool _floatingDateVisible = false;
   int? _floatingTopicId;
@@ -922,6 +925,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   bool _floatingDateScrolling = false;
   bool _floatingDateUpdateScheduled = false;
   Timer? _floatingDateHideTimer;
+
+  /// How long the floating date/topic plates stay readable after the scroll
+  /// stops. The reference client's 500 ms blink hides them before the eye
+  /// lands; 1200 ms keeps them up through a short pause while a fresh scroll
+  /// can still cancel the hide.
+  static const _floatingPillLinger = Duration(milliseconds: 1200);
 
   /// Whether the row's own date separator sits directly above its message, so
   /// the floating plate can leave the real separator on screen instead of
@@ -3252,20 +3261,24 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                             ),
                           ),
                   ),
-                  if (_floatingTopicId != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: IgnorePointer(
-                        ignoring: !_floatingTopicVisible,
-                        child: _floatingPillTransition(
-                          animationKey: const ValueKey(
-                            'chat-floating-topic-animation',
-                          ),
-                          visible: _floatingTopicVisible,
-                          child: _floatingTopicPill(_floatingTopicId!),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: IgnorePointer(
+                      ignoring: !_floatingTopicVisible,
+                      child: _floatingPillTransition(
+                        animationKey: const ValueKey(
+                          'chat-floating-topic-animation',
                         ),
+                        visible: _floatingTopicVisible,
+                        // The last topic stays rendered while the plate
+                        // fades out; mounting only while a topic exists
+                        // popped the pill off the screen instead of fading.
+                        child: _floatingTopicId == null
+                            ? const SizedBox.shrink()
+                            : _floatingTopicPill(_floatingTopicId!),
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -3454,16 +3467,37 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   /// card's measured height arrives (and differs), the tail moves by the
   /// delta; a feed resting at the newest edge must follow that move or the
   /// newest message sinks into the card by the difference.
+  ///
+  /// The same follow is owed when the island's footprint first applies to a
+  /// transcript that was already live without it: the bot-topic flags can
+  /// land after the opening settle (the header's getUser refreshed a partial
+  /// cached user), and the tail then grows by the card's whole height under
+  /// a reader resting at the old newest edge. Without the follow, the settle
+  /// leaves the compact corner circle in the card's place and the newest
+  /// message sits above a blank tail — the card reads as never loaded.
   void _noteBotTopicIslandTailHeight(double height) {
     final previous = _botTopicIslandTailHeight;
+    final firstMeasurementAfterTranscriptReady =
+        previous == null && _initialTranscriptReady;
     _botTopicIslandTailHeight = height;
-    if (previous == null || (previous - height).abs() < 0.5) return;
-    if (!_initialTranscriptReady) return;
+    final heightDrifted = previous != null && (previous - height).abs() >= 0.5;
+    if (!firstMeasurementAfterTranscriptReady &&
+        (!heightDrifted || !_initialTranscriptReady)) {
+      return;
+    }
+    // A reader resting at the old newest edge sits exactly the island's
+    // inset above the new bottom; 80pt of slack admits one row above it.
+    // The drift case keeps the original 260pt window.
+    final nearBottomThreshold =
+        (firstMeasurementAfterTranscriptReady
+                ? height + botTopicIslandBottomInset + botTopicIslandGap + 80
+                : 260)
+            .toDouble();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients || _scrollTargetId != null) return;
       if (_hasTranscriptPointerDown || _isUserScrolling) return;
       if (!_autoScrollPolicy.shouldFollowComposerPanelChange(
-        wasNearBottom: _isNearBottom(260),
+        wasNearBottom: _isNearBottom(nearBottomThreshold),
       )) {
         return;
       }
@@ -3487,6 +3521,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   void _settleBotTopicIslandForRestingPosition() {
     if (!mounted || !_scroll.hasClients) return;
     if (!_showsBotTopicIsland) return;
+    // A bottom follow in flight is still moving the reader toward the newest
+    // edge — most often the re-dock the island's own late-arriving footprint
+    // schedules. Settling now would read the mid-flight position as "scrolled
+    // away" and flash the corner circle over the card the follow is about to
+    // reveal; the scroll's own landing recomputes the indicator.
+    if (_bottomScrollScheduled) return;
     if (_restsAtNewestEdge || _showJumpDown) return;
     _updateState(() => _showJumpDown = true);
     // Snap the hand-off clock: nothing is resting on the card to hand off,
@@ -5346,6 +5386,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         entry,
         _imageGroupBubble(
           entry.messages,
+          startIndex: entry.startIndex,
           targetMessageId: targetMessageId,
           targetKey: targetKey,
           showSenderName: showsSenderName,
@@ -5647,6 +5688,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   Widget _imageGroupBubble(
     List<ChatMessage> group, {
+    required int startIndex,
     int? targetMessageId,
     GlobalKey? targetKey,
     bool showSenderName = true,
@@ -5658,6 +5700,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       ]),
       builder: (context) => _buildImageGroupBubble(
         group,
+        startIndex: startIndex,
         targetMessageId: targetMessageId,
         targetKey: targetKey,
         showSenderName: showSenderName,
@@ -5667,11 +5710,31 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   Widget _buildImageGroupBubble(
     List<ChatMessage> group, {
+    required int startIndex,
     required int? targetMessageId,
     required GlobalKey? targetKey,
     bool showSenderName = true,
     bool showAvatar = true,
   }) {
+    // An album is one logical unit: while any member is text-filtered and
+    // unrevealed, the whole album stands in as that member's filtered
+    // placeholder — none of its images, caption, reply quote or headers leak.
+    // The placeholder's reveal bumps the member's revision, so this row
+    // rebuilds into the full album (still translucent, below).
+    for (var i = 0; i < group.length; i++) {
+      final member = group[i];
+      if (member.isTextFiltered && !_vm.isFilteredRevealed(member.id)) {
+        return _buildMessageBubble(
+          member,
+          startIndex + i,
+          groupedMedia: const [],
+          targetMediaMessageId: targetMessageId,
+          targetMediaKey: targetKey,
+          showSenderName: showSenderName,
+          showAvatar: showAvatar,
+        );
+      }
+    }
     ChatMessage? captionMessage;
     for (final message in group) {
       if (message.text.trim().isNotEmpty) {
@@ -5687,7 +5750,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     // An album is one row, so it swipes as one. The reply lands on the member
     // that already owns the album's interaction, the way a document album's
     // bubble does.
-    return MessageSwipeReplyRow(
+    final album = MessageSwipeReplyRow(
       swipeEnabled: !_isSelecting && mobileSelectionKey == null,
       onReply: () => _beginSwipeReply(_mediaAlbumInteractionOwner(group)),
       child: ImageMediaAlbumBubble(
@@ -5757,6 +5820,16 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         targetKey: targetKey,
       ),
     );
+    // A revealed filtered album keeps the ghost family's 0.55 translucency,
+    // gated on showFilteredMessages (NOT the §1.4 flag). A deleted kept copy
+    // keeps its own ghost styling — never double-wrap (0.55 * 0.55).
+    if (MessageFilterSettings.shared.showFilteredMessages &&
+        group.any((message) => message.isTextFiltered) &&
+        !(allowTelegramTosViolations &&
+            group.any((message) => message.mirrorEntry != null))) {
+      return Opacity(opacity: 0.55, child: album);
+    }
+    return album;
   }
 
   Widget _actionMenuOverlay() {

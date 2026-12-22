@@ -9,7 +9,15 @@
 //  is signed in. Self-contained mirror of emoji_channel_source.dart; the
 //  emoji feature is deliberately left untouched.
 //
+//  Transient failures are tolerated instead of failing the pack: a failed
+//  getFile poll continues the loop, and a failed attempt is retried a
+//  bounded number of times with backoff (each retry re-runs getMessages, so
+//  an expired file reference is refreshed). After the copy lands in the
+//  app-global store, the per-account TDLib cache copy is released with
+//  deleteFile — metadata data is cross-account, never per-account cache.
+//
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -91,13 +99,31 @@ class FilterRulePack {
 
 /// The channel that serves the fork's message-filter rule packs.
 class FilterRuleChannelSource {
-  FilterRuleChannelSource({TdClient? client})
-    : _client = client ?? TdClient.shared;
+  FilterRuleChannelSource({
+    TdClient? client,
+    Duration Function(int retry)? retryDelay,
+  }) : _client = client ?? TdClient.shared,
+       _retryDelay = retryDelay ?? _defaultRetryDelay;
 
   static const channelUsername = 'mithka_metadata';
   static const catalogTag = '#filtersv1';
 
+  /// Total attempts one document download gets before giving up: a
+  /// transient network blip or an expired file reference no longer kills
+  /// the pack — each retry re-runs getMessages, which is what refreshes the
+  /// reference.
+  static const maxDownloadAttempts = 3;
+
   final TdClient _client;
+
+  /// Backoff before retry [1], [2], … of a failed download attempt.
+  /// Injectable so tests retry without real sleeps.
+  final Duration Function(int retry) _retryDelay;
+
+  static Duration _defaultRetryDelay(int retry) => switch (retry) {
+    1 => const Duration(seconds: 2),
+    _ => const Duration(seconds: 5),
+  };
 
   /// Cache of chat_id so repeated lookups don't re-resolve the peer.
   int? _cachedChatId;
@@ -238,11 +264,71 @@ class FilterRuleChannelSource {
   /// until is_downloading_completed flips true — mirroring the emoji source.
   /// synchronous: true on real devices can report incomplete even when the
   /// transfer is in flight, which made every pack download fail.
+  ///
+  /// A transient error no longer kills the whole download: a failed getFile
+  /// poll continues the loop ([pollBudget] still bounds the wait), and a
+  /// failed attempt is retried up to [maxDownloadAttempts] times with
+  /// backoff — each retry re-runs getMessages, which refreshes an expired
+  /// file reference.
   Future<int?> _downloadChannelDocument({
     required int chatId,
     required int messageId,
     required String destPath,
     required String expectedMimeType,
+    void Function(double progress)? onProgress,
+  }) async {
+    final budget = Stopwatch()..start();
+    for (var attempt = 1; attempt <= maxDownloadAttempts; attempt++) {
+      final bytes = await _attemptDownloadChannelDocument(
+        chatId: chatId,
+        messageId: messageId,
+        destPath: destPath,
+        expectedMimeType: expectedMimeType,
+        onProgress: onProgress,
+        budget: budget,
+      );
+      if (bytes != null) return bytes;
+      if (attempt >= maxDownloadAttempts) break;
+      // No active account client means the transport is gone (logged out /
+      // switching): a retry can never answer, so stop instead of sleeping
+      // out the backoff. A transient network blip keeps the client active
+      // and surfaces as a TdError, which the retry above covers.
+      if (!_client.hasActiveClient) {
+        debugPrint(
+          '[filter_rule_channel_source] no active client, skipping retries '
+          'chatId=$chatId msgId=$messageId',
+        );
+        break;
+      }
+      if (budget.elapsed >= pollBudget) {
+        debugPrint(
+          '[filter_rule_channel_source] giving up, poll budget exhausted '
+          'chatId=$chatId msgId=$messageId',
+        );
+        break;
+      }
+      debugPrint(
+        '[filter_rule_channel_source] retrying document download '
+        'chatId=$chatId msgId=$messageId '
+        'attempt=${attempt + 1}/$maxDownloadAttempts',
+      );
+      await Future.delayed(_retryDelay(attempt));
+    }
+    return null;
+  }
+
+  /// Wall-clock window the getFile poll loop may span across all attempts.
+  static const pollBudget = Duration(minutes: 9);
+
+  /// One download attempt: getMessages → document → downloadFile → poll.
+  /// Returns the copied byte length, or null when the attempt failed (the
+  /// caller decides whether to retry).
+  Future<int?> _attemptDownloadChannelDocument({
+    required int chatId,
+    required int messageId,
+    required String destPath,
+    required String expectedMimeType,
+    required Stopwatch budget,
     void Function(double progress)? onProgress,
   }) async {
     final tdMessageId = toTdlibMessageId(messageId);
@@ -297,8 +383,8 @@ class FilterRuleChannelSource {
         'limit': 0,
         'synchronous': false,
       }, timeout: const Duration(seconds: 10));
-      // A failed downloadFile (error response) means the pack can't be
-      // fetched — bail out immediately instead of polling getFile for minutes.
+      // A failed downloadFile (error response) means the attempt can't
+      // proceed — bail out instead of polling getFile for minutes.
       if (downloadResponse.str('@type') == 'error') {
         debugPrint(
           '[filter_rule_channel_source] downloadFile error chatId=$chatId '
@@ -307,13 +393,27 @@ class FilterRuleChannelSource {
         return null;
       }
 
-      final stopwatch = Stopwatch()..start();
-      while (stopwatch.elapsed < const Duration(minutes: 9)) {
+      while (budget.elapsed < pollBudget) {
         await Future.delayed(const Duration(seconds: 2));
-        final fileInfo = await _client.query({
-          '@type': 'getFile',
-          'file_id': fileId.toString(),
-        }, timeout: const Duration(seconds: 10));
+        final Map<String, dynamic> fileInfo;
+        try {
+          fileInfo = await _client.query({
+            '@type': 'getFile',
+            'file_id': fileId.toString(),
+          }, timeout: const Duration(seconds: 10));
+        } catch (error) {
+          // A transient poll failure — a TDLib error (network blip) or a
+          // query timeout — is not the end of the transfer: keep polling,
+          // the budget bounds the wait. Anything else (e.g. a client that
+          // went away) propagates to the attempt's catch.
+          if (error is! TdError && error is! TimeoutException) rethrow;
+          debugPrint(
+            '[filter_rule_channel_source] getFile poll failed, continuing '
+            'chatId=$chatId msgId=$messageId fileId=$fileId '
+            'type=${error.runtimeType}',
+          );
+          continue;
+        }
         final local = fileInfo.obj('local');
         final done = local?.boolean('is_downloading_completed') == true;
         final path = local?.str('path');
@@ -328,10 +428,16 @@ class FilterRuleChannelSource {
             final dst = File(destPath);
             await dst.parent.create(recursive: true);
             await src.copy(destPath);
+            await _deleteTdlibCacheCopy(fileId);
             return await dst.length();
           }
         }
       }
+      debugPrint(
+        '[filter_rule_channel_source] poll timeout chatId=$chatId '
+        'msgId=$messageId fileId=$fileId elapsedMs='
+        '${budget.elapsed.inMilliseconds}',
+      );
       return null;
     } catch (error) {
       final detail = error is TdError
@@ -342,6 +448,27 @@ class FilterRuleChannelSource {
         'type=${error.runtimeType} $detail',
       );
       return null;
+    }
+  }
+
+  /// Removes TDLib's per-account cache copy once the global app-support
+  /// copy has landed: @mithka_metadata data is cross-account, persistent
+  /// state and must not squat in one account's file cache. A failure here is
+  /// logged and never fails the download — the persisted artifact is the
+  /// global copy.
+  Future<void> _deleteTdlibCacheCopy(int fileId) async {
+    try {
+      await _client.query({
+        '@type': 'deleteFile',
+        // deleteFile's file_id is an int32 in the TDLib scheme, unlike the
+        // string-encoded int64 file ids downloadFile/getFile carry.
+        'file_id': fileId,
+      }, timeout: const Duration(seconds: 10));
+    } catch (error) {
+      debugPrint(
+        '[filter_rule_channel_source] deleteFile failed fileId=$fileId '
+        'type=${error.runtimeType}',
+      );
     }
   }
 }

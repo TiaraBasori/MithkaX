@@ -1436,6 +1436,7 @@ class _ChatInputBarState extends State<ChatInputBar>
       if (mounted && _canUseQuickReplies) {
         unawaited(_loadQuickReplies(userInitiated: false));
       }
+      if (mounted) _prewarmMediaPanel();
     });
   }
 
@@ -7518,10 +7519,45 @@ class _ComposerDockSlotState extends State<_ComposerDockSlot>
   double _inset = 0;
   FlutterView? _view;
 
+  /// Whether a freshly opened panel's content may mount this frame. The first
+  /// open defers the (potentially large) grid build to the next frame so the
+  /// tap frame — which also starts the dock height animation and the keyboard
+  /// slide — only lays out the dock surface. The dock's height in the
+  /// keyboard-measured branch comes from the keyboard/inset, never from the
+  /// child, so deferring the content cannot move the input row. An instant
+  /// hand-off (panel replacing panel) mounts immediately to avoid a blank
+  /// frame, and the no-keyboard branch keeps its historical immediate mount.
+  bool _contentReady = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _syncContentReady(false);
+  }
+
+  @override
+  void didUpdateWidget(_ComposerDockSlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncContentReady(oldWidget.visible);
+  }
+
+  void _syncContentReady(bool wasVisible) {
+    if (!widget.visible) {
+      _contentReady = false;
+      return;
+    }
+    if (widget.instant) {
+      _contentReady = true;
+      return;
+    }
+    if (!wasVisible) {
+      _contentReady = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.visible) return;
+        setState(() => _contentReady = true);
+      });
+    }
   }
 
   @override
@@ -7632,7 +7668,8 @@ class _ComposerDockSlotState extends State<_ComposerDockSlot>
                 child: SizedBox(
                   width: double.infinity,
                   height: full,
-                  child: child ?? const SizedBox.shrink(),
+                  child:
+                      (_contentReady ? child : null) ?? const SizedBox.shrink(),
                 ),
               ),
             ),

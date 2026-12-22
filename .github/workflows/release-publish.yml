@@ -226,8 +226,10 @@ jobs:
             app-arm64-v8a-release.apk
             app-armeabi-v7a-release.apk
             MithkaX-linux-x64.AppImage
+            MithkaX-linux-x64.AppImage.zsync
             mithkax-linux-x64.tar.gz
             MithkaX-linux-arm64.AppImage
+            MithkaX-linux-arm64.AppImage.zsync
             mithkax-linux-arm64.tar.gz
             MithkaX-windows-x64.zip
             MithkaX-windows-arm64.zip
@@ -255,8 +257,8 @@ jobs:
             fi
           done
           count="$(find release-assets -maxdepth 1 -type f | wc -l)"
-          if [ "$count" -ne 8 ]; then
-            echo "::error::asset count $count != 8" >&2
+          if [ "$count" -ne 10 ]; then
+            echo "::error::asset count $count != 10" >&2
             ls -la release-assets
             exit 1
           fi
@@ -333,8 +335,10 @@ jobs:
             release-assets/app-arm64-v8a-release.apk \
             release-assets/app-armeabi-v7a-release.apk \
             release-assets/MithkaX-linux-x64.AppImage \
+            release-assets/MithkaX-linux-x64.AppImage.zsync \
             release-assets/mithkax-linux-x64.tar.gz \
             release-assets/MithkaX-linux-arm64.AppImage \
+            release-assets/MithkaX-linux-arm64.AppImage.zsync \
             release-assets/mithkax-linux-arm64.tar.gz \
             release-assets/MithkaX-windows-x64.zip \
             release-assets/MithkaX-windows-arm64.zip \
@@ -350,14 +354,16 @@ jobs:
           gh release view "v$VERSION" --repo "$REPO" \
             --json assets,isPrerelease,isDraft,url > release.json
           jq -e --argjson prerelease "$PRERELEASE" \
-            '(.assets | length) == 9 and .isDraft == false and .isPrerelease == $prerelease' \
+            '(.assets | length) == 11 and .isDraft == false and .isPrerelease == $prerelease' \
             release.json > /dev/null
           for name in \
             app-arm64-v8a-release.apk \
             app-armeabi-v7a-release.apk \
             MithkaX-linux-x64.AppImage \
+            MithkaX-linux-x64.AppImage.zsync \
             mithkax-linux-x64.tar.gz \
             MithkaX-linux-arm64.AppImage \
+            MithkaX-linux-arm64.AppImage.zsync \
             mithkax-linux-arm64.tar.gz \
             MithkaX-windows-x64.zip \
             MithkaX-windows-arm64.zip \
@@ -368,5 +374,5 @@ jobs:
               exit 1
             fi
           done
-          echo "Release verified: 9 assets, draft=false, prerelease=$PRERELEASE"
+          echo "Release verified: 11 assets, draft=false, prerelease=$PRERELEASE"
           jq -r '.url' release.json

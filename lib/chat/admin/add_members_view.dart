@@ -34,6 +34,7 @@ class _AddMembersViewState extends State<AddMembersView> {
   List<Contact> _contacts = [];
   final Set<int> _selected = {};
   bool _loading = true;
+  bool _loadFailed = false;
   bool _adding = false;
 
   @override
@@ -43,6 +44,10 @@ class _AddMembersViewState extends State<AddMembersView> {
   }
 
   Future<void> _loadContacts() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       final loaded = await fetchSortedContacts(_client, limit: 300);
       if (!mounted) return;
@@ -51,7 +56,12 @@ class _AddMembersViewState extends State<AddMembersView> {
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
     }
   }
 
@@ -165,7 +175,41 @@ class _AddMembersViewState extends State<AddMembersView> {
         ),
       );
     }
-    // An empty contact list (or a failed load) is not a blank page: say so.
+    // A failed contact load is not an empty address book: offer a retry
+    // instead of the "no contacts" empty state.
+    if (_loadFailed) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              AppStrings.t(AppStringKeys.groupManagementLoadFailed),
+              style: TextStyle(
+                fontSize: 14,
+                color: context.colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            GestureDetector(
+              key: const ValueKey('add-members-load-retry'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _loadContacts,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                child: Text(
+                  AppStrings.t(AppStringKeys.groupManagementRetry),
+                  style: TextStyle(fontSize: 15, color: AppTheme.brand),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    // An empty contact list is not a blank page: say so.
     if (_contacts.isEmpty) {
       return Center(
         child: Text(

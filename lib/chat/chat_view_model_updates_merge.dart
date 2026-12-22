@@ -1061,6 +1061,14 @@ extension ChatViewModelUpdates on ChatViewModel {
     _foldGhostsIntoTranscript();
     _blockedMessageIds = blockedIds;
     _markBlockedMessagesReadThroughVisibleBoundary(blockedIds);
+    if (MessageFilterSettings.shared.textFilterApplies(
+      kind: chatKind,
+      isManaged: canManageGroup,
+    )) {
+      // Every text the pass needed is now in the blocker's memo for this
+      // revision; the next policy notify can rebuild synchronously again.
+      _filterCacheWarmRevision = KeywordBlocker.shared.rulesRevision;
+    }
     notifyListeners();
   }
 

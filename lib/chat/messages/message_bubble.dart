@@ -719,11 +719,12 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     MessageActionSource source = MessageActionSource.normal,
   ]) {
     if (_claimDesktopTouchLongPress(message, source)) return;
-    // A placeholder reveals first, then opens the standard action menu, so
-    // every interaction is immediately available on the real content. The
-    // reveal is permanent for the session.
+    // The revealing long-press ONLY reveals — it must not also open the
+    // action menu. A subsequent long-press on the already-revealed message
+    // opens the normal menu. The reveal is permanent for the session.
     if (message.isTextFiltered && !widget.bubble.filteredRevealed) {
       widget.bubble.onRevealFiltered?.call(message);
+      return;
     }
     if (_shouldOfferSensitiveContentUnblock) {
       unawaited(_showSensitiveContentUnblockPrompt(anchor: _bubbleBounds()));
@@ -2004,7 +2005,8 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
   /// The filtered placeholder: normal text-bubble chrome sized to the hint,
   /// carrying none of the filtered text, media, entities, reply quote or
-  /// forward header — only the muted italic hint line.
+  /// forward header — and no floating meta strip (reply/edited/deleted chips,
+  /// reactions, buttons): only the muted italic hint line.
   Widget _filteredPlaceholderBubble(bool outgoing) {
     final hintColor = outgoing
         ? _outgoingTextColor.withValues(alpha: 0.72)
@@ -2191,7 +2193,10 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // hint. It stands in for the whole content router until the reader
     // long-presses it open; a deleted kept copy (ghost) keeps its own styling.
     if (_showsFilteredPlaceholder) {
-      return _withFloatingMeta(_filteredPlaceholderBubble(outgoing), outgoing);
+      // No _withFloatingMeta: nothing attached to the hidden content (reply
+      // count, edited/deleted chips, reactions, buttons, comments) may ride
+      // the placeholder — it carries only the hint.
+      return _filteredPlaceholderBubble(outgoing);
     }
     late final Widget body;
     if (message.isContentRestricted && !_revealsRestrictedContent) {

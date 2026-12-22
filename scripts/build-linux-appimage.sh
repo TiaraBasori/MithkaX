@@ -72,6 +72,18 @@ libraries=()
 while IFS= read -r -d '' library; do
   libraries+=(--library "$library")
 done < <(find "$appdir/usr/lib" -type f -name '*.so*' -print0)
+version="$(sed -nE 's/^version: +([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$repository_root/pubspec.yaml")"
+test -n "$version"
+desktop="$work/x.empty.mithka.desktop"
+cp "$repository_root/linux/appimage/x.empty.mithka.desktop" "$desktop"
+cat >> "$desktop" <<EOF
+X-AppImage-Homepage=https://github.com/TiaraBasori/MithkaX
+X-AppImage-Name=Mithka X
+X-AppImage-Version=$version
+X-AppImage-Arch=$appimage_arch
+X-AppImage-UpdateURL=https://github.com/TiaraBasori/MithkaX
+EOF
+export LDAI_UPDATE_INFORMATION="gh-releases-zsync|TiaraBasori|MithkaX|latest|MithkaX-*-linux-$architecture.AppImage.zsync"
 export ARCH="$appimage_arch" OUTPUT="$output" APPIMAGE_EXTRACT_AND_RUN=1
 export DEPLOY_GTK_VERSION=3
 # Some FFI libraries have no peer-library
@@ -79,11 +91,43 @@ export DEPLOY_GTK_VERSION=3
 export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 "$tool" --appdir "$appdir" --executable "$appdir/usr/bin/mithka" \
   "${libraries[@]}" --plugin gtk \
-  --desktop-file "$repository_root/linux/appimage/x.empty.mithka.desktop" \
+  --desktop-file "$desktop" \
   --icon-file "$work/x.empty.mithka.png" \
   --custom-apprun "$repository_root/linux/appimage/AppRun" --output appimage
+# Diagnostics (guarded so they never fail the build): show exactly where the
+# produced AppImage and its .zsync landed, and dump the zsync header.
+ls -la "$output" "$output.zsync" 2>&1 || true
+head -8 "$output.zsync" 2>&1 || true
+find "$PWD" "$work" "${RUNNER_TEMP:-/home/runner/work/_temp}" -name "*.zsync" -type f 2>/dev/null || true
+
+# Trace every post-build verification command so a silent set -e failure is
+# pinpointed in the CI log.
+set -x
 test -s "$output"
 chmod 0755 "$output"
+# appimagetool embeds the update information in the AppImage ELF and writes a
+# .zsync, but linuxdeploy can leave that .zsync under a desktop-Name-derived
+# name (e.g. Mithka_X-x86_64.AppImage.zsync) in a build directory the upload
+# path does not match. First try to relocate a generated .zsync for this
+# architecture; if none is reachable, generate the delta-sync metadata
+# directly at the uploaded path with zsyncmake (installed on the runner —
+# appimagetool logged 'zsyncmake is available'). The update information is
+# already embedded in the ELF, so zsyncmake needs only the produced AppImage.
+# The update URL itself is verified through the extracted desktop-file
+# X-AppImage-* fields below; no FUSE-mounted runtime read is needed.
+zsync_file="$output.zsync"
+if [[ ! -s "$zsync_file" ]]; then
+  found_zsync="$(find "$PWD" "$work" "${RUNNER_TEMP:-/home/runner/work/_temp}" \
+    -name '*.zsync' -type f 2>/dev/null \
+    | grep -E "($architecture|$appimage_arch)" | head -n 1 || true)"
+  if [[ -n "$found_zsync" && "$found_zsync" != "$zsync_file" ]]; then
+    mv -f "$found_zsync" "$zsync_file"
+  fi
+fi
+if [[ ! -s "$zsync_file" ]]; then
+  zsyncmake -o "$zsync_file" "$output"
+fi
+test -s "$zsync_file"
 if find "$appdir" -name 'libjvm.so*' -print | grep -q .; then
   echo 'The AppImage must not bundle a JVM; package:jni is Android-only' >&2
   exit 1
@@ -99,4 +143,8 @@ test -x "$work/check/squashfs-root/AppRun"
 test -x "$work/check/squashfs-root/usr/bin/mithka"
 test -f "$work/check/squashfs-root/usr/bin/lib/libtdjson.so"
 test -d "$work/check/squashfs-root/usr/bin/data/flutter_assets"
+while IFS= read -r field; do
+  grep -Fxq "$field" "$work/check/squashfs-root/x.empty.mithka.desktop"
+done < <(grep '^X-AppImage-' "$desktop")
+set +x
 echo "AppImage created and extracted successfully: $output"

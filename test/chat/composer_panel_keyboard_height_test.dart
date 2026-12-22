@@ -89,6 +89,7 @@ void main() {
   Future<void> pumpChat(
     WidgetTester tester, {
     Map<String, Object> prefs = const {},
+    TargetPlatform platform = TargetPlatform.iOS,
   }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -96,6 +97,7 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues(prefs);
     final shared = await SharedPreferences.getInstance();
+    ComposerPanelKeyboardMetrics.instance.initialize(shared);
     final theme = ThemeController(shared);
     final accounts = AccountStore(shared);
     final auth = AuthManager();
@@ -121,7 +123,7 @@ void main() {
           theme: ThemeData(
             brightness: Brightness.light,
             extensions: [AppColors.light],
-            platform: TargetPlatform.iOS,
+            platform: platform,
           ),
           locale: const Locale('en'),
           localizationsDelegates: const [
@@ -172,6 +174,116 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
   }
+
+  testWidgets(
+    'the first Android + panel after restart uses the last keyboard',
+    (tester) async {
+      await pumpChat(tester, platform: TargetPlatform.android);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 330 * 3);
+      tester.binding.handleMetricsChanged();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+
+      // Recreate both caches from what reached the preferences backend.
+      final shared = await SharedPreferences.getInstance();
+      await shared.reload();
+      final saved = {for (final key in shared.getKeys()) key: shared.get(key)!};
+      ComposerPanelKeyboardMetrics.instance.resetForTesting();
+      await pumpChat(tester, prefs: saved, platform: TargetPlatform.android);
+      await openPanel(tester, 'composerFunctionAction');
+      final panel = find.byKey(const ValueKey('composerFunctionPanel'));
+      expect(tester.getSize(panel).height, moreOrLessEquals(330, epsilon: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
+
+  testWidgets('the saved keyboard height follows an account switch', (
+    tester,
+  ) async {
+    // The account in slot 0 measures a keyboard.
+    await pumpChat(tester, platform: TargetPlatform.android);
+    await showKeyboard(tester, 330);
+    expect(
+      ComposerPanelKeyboardMetrics.instance.heightFor(Orientation.portrait),
+      330,
+    );
+
+    // Switch the foreground account to another slot. The height record is
+    // process-global — its preference key carries no account slot — so it
+    // must survive the switch without a restart or a re-measure.
+    TdClient.shared.debugSetActiveAccountForTesting(1, 1);
+    addTearDown(() => TdClient.shared.debugSetActiveAccountForTesting(0, 1));
+
+    // Open a chat under the new account and a panel: it still matches the
+    // keyboard measured on the previous account.
+    await pumpChat(tester, platform: TargetPlatform.android);
+    await openPanel(tester, 'composerFunctionAction');
+    final panel = find.byKey(const ValueKey('composerFunctionPanel'));
+    expect(tester.getSize(panel).height, moreOrLessEquals(330, epsilon: 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the first panel open defers its content build by a frame', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    await showKeyboard(tester, 300);
+
+    // The tap frame starts the dock height animation (and the keyboard
+    // slide); the panel grid itself mounts on the next frame so that busy
+    // first frame only lays out the dock surface.
+    await tester.tap(find.byKey(const ValueKey('composerFunctionAction')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('composerFunctionPanel')), findsNothing);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('composerFunctionPanel')), findsOneWidget);
+    while (tester.takeException() != null) {}
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets(
+    'only settled keyboard heights survive, separately per orientation',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final metrics = ComposerPanelKeyboardMetrics.instance..initialize(prefs);
+      const portrait = Orientation.portrait;
+      const landscape = Orientation.landscape;
+      const settle = Duration(milliseconds: 400);
+
+      metrics.observe(0, portrait, bottomPadding: 34);
+      metrics.observe(350, portrait);
+      await tester.pump(settle);
+      metrics.observe(0, portrait);
+      // The next keyboard is shorter. A partial opening, a drag down and
+      // a floating toolbar must not replace its settled measurement.
+      metrics.observe(275, portrait);
+      await tester.pump(settle);
+      metrics.observe(180, portrait);
+      await tester.pump(settle);
+      metrics.observe(0, portrait);
+      metrics.observe(150, portrait);
+      await tester.pump(const Duration(milliseconds: 16));
+      metrics.observe(0, portrait);
+      metrics.observe(60, portrait);
+      await tester.pump(settle);
+      metrics.observe(190, landscape);
+      await tester.pump(settle);
+
+      await prefs.reload();
+      metrics
+        ..resetForTesting()
+        ..initialize(prefs);
+      expect(metrics.heightFor(portrait), 275);
+      expect(metrics.heightFor(landscape), 190);
+      expect(metrics.restingBottomInsetFor(portrait), isNull);
+    },
+  );
 
   testWidgets('every docked panel opens at the keyboard height', (
     tester,

@@ -45,6 +45,33 @@ class FilterPreviewResolver extends ChangeNotifier {
   final Map<(int, int, int), FilterPreviewFallback?> _cache = {};
   final Set<(int, int, int)> _inFlight = {};
 
+  // The (accountSlot, chatId) keys whose cached windows changed since the
+  // previous notification, published with each notify so listeners refresh
+  // only the affected chats instead of walking every chat per resolved
+  // window. A rule/policy clear marks every chat instead.
+  final Set<(int, int)> _pendingChangedChats = {};
+  bool _pendingAllChatsChanged = false;
+  Set<(int, int)> _lastChangedChats = const {};
+  bool _lastAllChatsChanged = false;
+
+  /// Whether the notification being delivered invalidated every cached
+  /// window (a rule or policy change).
+  bool get lastNotifyChangedAllChats => _lastAllChatsChanged;
+
+  /// The (accountSlot, chatId) keys whose fallbacks changed in the
+  /// notification being delivered. Empty when [lastNotifyChangedAllChats].
+  Set<(int, int)> get lastNotifyChangedChats => _lastChangedChats;
+
+  void _notifyChanged() {
+    _lastAllChatsChanged = _pendingAllChatsChanged;
+    _lastChangedChats = _pendingAllChatsChanged
+        ? const {}
+        : Set.of(_pendingChangedChats);
+    _pendingChangedChats.clear();
+    _pendingAllChatsChanged = false;
+    notifyListeners();
+  }
+
   static const _historyLimit = 30;
   static const _noSlot = -1;
 
@@ -52,6 +79,10 @@ class FilterPreviewResolver extends ChangeNotifier {
   void resetForTesting() {
     _cache.clear();
     _inFlight.clear();
+    _pendingChangedChats.clear();
+    _pendingAllChatsChanged = false;
+    _lastChangedChats = const {};
+    _lastAllChatsChanged = false;
   }
 
   /// The cached fallback, or null when unresolved or none was found; use
@@ -132,7 +163,8 @@ class FilterPreviewResolver extends ChangeNotifier {
       (k, _) => k.$1 == slot && k.$2 == chatId && k.$3 != lastMessageId,
     );
     _cache[key] = fallback;
-    notifyListeners();
+    _pendingChangedChats.add((slot, chatId));
+    _notifyChanged();
   }
 
   /// Drops every cached window for one chat (its last message changed).
@@ -140,13 +172,17 @@ class FilterPreviewResolver extends ChangeNotifier {
     final slot = accountSlot ?? _noSlot;
     final before = _cache.length;
     _cache.removeWhere((k, _) => k.$1 == slot && k.$2 == chatId);
-    if (_cache.length != before) notifyListeners();
+    if (_cache.length != before) {
+      _pendingChangedChats.add((slot, chatId));
+      _notifyChanged();
+    }
   }
 
   void _onFilterInputsChanged() {
     if (_cache.isEmpty) return;
     _cache.clear();
-    notifyListeners();
+    _pendingAllChatsChanged = true;
+    _notifyChanged();
   }
 
   @override

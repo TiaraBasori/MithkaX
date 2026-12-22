@@ -3,14 +3,13 @@
 //
 //  Settings page for the built-in ad filter: per-category rule packs served
 //  from the @mithka_metadata channel, grouped into two editions — 规则包1
-//  (targeted, recommended) shown first and 规则包2 (broad). Each pack keeps
-//  the channel's own name and carries a switch that is OFF by default.
-//  Turning a pack on downloads its rule file (with progress) and enables it;
-//  turning it off disables it. Downloads are per-pack: one pack fetching
-//  never blocks another switch or the refresh button, and the switch row
-//  stays mounted throughout so a cached enable animates smoothly instead of
-//  swapping to a progress row. Manual keywords live in KeywordBlockerView
-//  and stay separate from these packs.
+//  (targeted) shown first and 规则包2 (broad). One master button downloads
+//  every pack at once (下载) and later updates them (更新); until a pack's
+//  rule file is cached its switch is disabled (fail-closed). Once cached,
+//  toggling is instant and offline — no download, no spinner — and the
+//  switch row stays mounted through every state change so AppSwitch's
+//  animation runs on the same element. Manual keywords live in
+//  KeywordBlockerView and stay separate from these packs.
 //
 
 import 'dart:async';
@@ -38,19 +37,6 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
   late final FilterRulePackStore _store =
       widget.storeOverride ?? FilterRulePackStore.shared;
 
-  /// Packs with a download in flight, mapped to their latest progress
-  /// (null while indeterminate). Per-pack, so toggling one pack never
-  /// blocks another.
-  final Map<String, double?> _downloading = {};
-
-  /// A fast cached enable must not flash a spinner: progress only becomes
-  /// visible once the download is still running after this debounce.
-  final Map<String, Timer> _progressTimers = {};
-  final Set<String> _progressVisible = {};
-  bool _refreshing = false;
-
-  static const _progressDebounce = Duration(milliseconds: 200);
-
   @override
   void initState() {
     super.initState();
@@ -63,10 +49,6 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
   @override
   void dispose() {
     _store.removeListener(_onChanged);
-    for (final timer in _progressTimers.values) {
-      timer.cancel();
-    }
-    _progressTimers.clear();
     super.dispose();
   }
 
@@ -74,41 +56,28 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _refresh() async {
-    if (_refreshing) return;
-    setState(() => _refreshing = true);
-    await _store.loadCatalog(forceRefresh: true);
-    if (mounted) setState(() => _refreshing = false);
+  /// The master button: 下载 fetches every pack, 更新 re-fetches the catalog
+  /// and re-downloads only the packs whose cached file is missing or stale.
+  /// The store reports progress and disables the button while in flight.
+  Future<void> _downloadAll() async {
+    if (_store.downloadingAll) return;
+    final ok = await _store.downloadAllPacks(
+      forceRefresh: _store.allPacksDownloaded,
+    );
+    if (!ok && mounted) {
+      showToast(
+        context,
+        AppStrings.t(AppStringKeys.filterRulePackDownloadFailed),
+      );
+    }
   }
 
   Future<void> _toggle(FilterRulePack pack, bool value) async {
-    // Disabling is always instant: no download, no lock, no progress.
-    if (!value) {
-      await _store.setPackEnabled(pack.id, false);
-      return;
-    }
-    if (_downloading.containsKey(pack.id)) return;
-    setState(() => _downloading[pack.id] = null);
-    _progressTimers[pack.id]?.cancel();
-    _progressTimers[pack.id] = Timer(_progressDebounce, () {
-      if (!mounted || !_downloading.containsKey(pack.id)) return;
-      setState(() => _progressVisible.add(pack.id));
-    });
-    final ok = await _store.setPackEnabled(
-      pack.id,
-      true,
-      onProgress: (progress) {
-        if (!mounted || !_downloading.containsKey(pack.id)) return;
-        setState(() => _downloading[pack.id] = progress);
-      },
-    );
-    if (!mounted) return;
-    _progressTimers.remove(pack.id)?.cancel();
-    setState(() {
-      _downloading.remove(pack.id);
-      _progressVisible.remove(pack.id);
-    });
-    if (!ok) {
+    // Instant in both directions: the store toggles from its in-memory rule
+    // cache, never the network. A failed enable (pack not downloaded) leaves
+    // the switch off; the row is disabled in that state anyway.
+    final ok = await _store.setPackEnabled(pack.id, value);
+    if (!ok && mounted) {
       showToast(
         context,
         AppStrings.t(AppStringKeys.filterRulePackDownloadFailed),
@@ -141,7 +110,7 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
       onBack: () => Navigator.of(context).pop(),
       child: SettingsListView(
         children: [
-          _refreshCard(),
+          _downloadCard(),
           const SizedBox(height: AppSpacing.lg),
           if (!_store.catalogLoaded)
             const Padding(
@@ -168,19 +137,29 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
     );
   }
 
-  Widget _refreshCard() {
+  Widget _downloadCard() {
+    final busy = _store.downloadingAll;
+    final ready = _store.catalogLoaded && _store.packs.isNotEmpty;
+    final update = _store.allPacksDownloaded;
     return SettingsCard.rows(
       rows: [
         SettingsRow(
-          title: AppStringKeys.filterRulePacksRefresh,
-          leading: const SettingsLeadingIcon(icon: HeroAppIcons.arrowsRotate),
+          title: update
+              ? AppStringKeys.filterRulePacksUpdate
+              : AppStringKeys.filterRulePacksDownload,
+          leading: SettingsLeadingIcon(
+            icon: update ? HeroAppIcons.arrowsRotate : HeroAppIcons.download,
+          ),
           showChevron: false,
-          onTap: _refreshing ? null : _refresh,
-          trailing: _refreshing
-              ? const SizedBox(
+          onTap: busy || !ready ? null : _downloadAll,
+          trailing: busy
+              ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    value: _store.downloadProgress,
+                  ),
                 )
               : null,
         ),
@@ -196,36 +175,16 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
   }
 
   Widget _packRow(FilterRulePack pack) {
-    final title = pack.recommended
-        ? '${pack.name} · ${AppStrings.t(AppStringKeys.filterRulePackRecommended)}'
-        : pack.name;
-    // The switch row is ALWAYS mounted — even mid-download — so AppSwitch's
-    // 160ms easeOut animation runs on the same element. Swapping the row for
-    // a progress row remounted the switch and read as a stiff, flashing jump.
-    final row = SettingsSwitchRow(
+    // The switch row is ALWAYS mounted — disabled before download, enabled
+    // after — so AppSwitch's 160ms easeOut animation runs on the same
+    // element. A disabled switch is `enabled: false`, never a swapped widget.
+    return SettingsSwitchRow(
       key: ValueKey('filter-pack-${pack.id}'),
-      title: title,
+      title: pack.name,
       subtitle: _meta(pack),
       value: _store.isEnabled(pack.id),
+      enabled: _store.isDownloaded(pack.id),
       onChanged: (value) => _toggle(pack, value),
-    );
-    return Stack(
-      children: [
-        row,
-        if (_progressVisible.contains(pack.id))
-          Positioned(
-            top: 4,
-            right: 12,
-            child: SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: _downloading[pack.id],
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

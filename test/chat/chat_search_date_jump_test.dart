@@ -23,6 +23,15 @@ void main() {
   late List<Map<String, dynamic>> requests;
   late Future<Map<String, dynamic>> Function(Map<String, dynamic>) handler;
 
+  /// The calendar's confirm re-validates the picked day through the same
+  /// `getChatMessageByDate` anchor query the jump uses. These tests hold the
+  /// JUMP lookup, not the day-probe: while [holdDateLookups] is false the
+  /// anchor query answers immediately (a non-message answer proves nothing,
+  /// so the day stays selectable and confirm pops), and arming the hold
+  /// suspends only the lookup issued after the sheet closes.
+  late bool holdDateLookups;
+  Completer<Map<String, dynamic>>? heldDateLookup;
+
   setUpAll(() {
     updates = StreamController<Map<String, dynamic>>.broadcast();
     TdClient.shared.configureProxy(
@@ -40,19 +49,15 @@ void main() {
 
   setUp(() {
     requests = [];
-    handler = (request) async => <String, dynamic>{'@type': 'ok'};
-  });
-
-  tearDownAll(() async {
-    await TdClient.shared.closeProxy();
-    await updates.close();
-  });
-
-  Completer<Map<String, dynamic>> heldLookup() {
-    final completer = Completer<Map<String, dynamic>>();
+    holdDateLookups = false;
+    heldDateLookup = null;
     handler = (request) async {
       if (request['@type'] == 'getChatMessageByDate') {
-        return completer.future;
+        final held = heldDateLookup;
+        if (holdDateLookups && held != null) return held.future;
+        // Day-probe: answer now so the confirm-time re-validation resolves
+        // and the sheet pops. A non-message answer leaves the day selectable.
+        return const <String, dynamic>{'@type': 'ok'};
       }
       if (request['@type'] == 'getChatHistory') {
         // A real TDLib answers a walk below the only message with an empty
@@ -65,20 +70,216 @@ void main() {
       }
       return const <String, dynamic>{'@type': 'ok'};
     };
+  });
+
+  tearDownAll(() async {
+    await TdClient.shared.closeProxy();
+    await updates.close();
+  });
+
+  /// Arms the hold for the jump lookup issued after the picker confirms.
+  /// Call it once the sheet is open and its day-probes have settled, so the
+  /// confirm pops and only the subsequent `messageAtDate` anchor is held.
+  Completer<Map<String, dynamic>> holdJumpLookup() {
+    final completer = Completer<Map<String, dynamic>>();
+    heldDateLookup = completer;
+    holdDateLookups = true;
     return completer;
   }
 
+  /// The calendar's day cell tap handler: null exactly when the day renders
+  /// inert (out of range, or proven unselectable by the predicate).
+  VoidCallback? dayTap(WidgetTester tester, String day) => tester
+      .widget<GestureDetector>(
+        find
+            .ancestor(
+              of: find.text(day),
+              matching: find.byType(GestureDetector),
+            )
+            .first,
+      )
+      .onTap;
+
+  testWidgets(
+    'an earlier day with messages stays tappable and jumps when history loads',
+    (tester) async {
+      final controller = ChatMessageSearchController(chatId: _chatId);
+      addTearDown(controller.dispose);
+      final landed = <int>[];
+      await tester.pumpWidget(
+        _harness(controller, onJump: (m) => landed.add(m.id)),
+      );
+
+      // The real defect: an earlier date whose history is not in TDLib's
+      // loaded window. The first `getChatMessageByDate` for it cannot settle
+      // — TDLib resolves a null message, which reaches the client as error
+      // 404 — and a later query, after the load it triggered, settles on the
+      // day's own evening message. The day HAS messages.
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final targetDay = today.day > 1
+          ? DateTime(now.year, now.month)
+          : DateTime(now.year, now.month - 1);
+      final dayStart = targetDay.millisecondsSinceEpoch ~/ 1000;
+      final morning = dayStart + 8 * 3600;
+      final evening = dayStart + 23 * 3600;
+      final world = <Map<String, dynamic>>[
+        _message(1002, date: evening),
+        _message(1001, date: morning),
+        _message(900, date: dayStart - 3600),
+      ];
+      final todaySec = today.millisecondsSinceEpoch ~/ 1000;
+      var byDateCalls = 0;
+      handler = (request) async {
+        switch (request['@type']) {
+          case 'getChatMessageByDate':
+            final qDate = request['date'] as int;
+            if (qDate >= todaySec) {
+              // Today is inside the loaded window: a non-message answer
+              // leaves it selectable, as the other tests model.
+              return const <String, dynamic>{'@type': 'ok'};
+            }
+            byDateCalls++;
+            if (byDateCalls == 1) {
+              // The not-loaded earlier day: TDLib cannot settle a message at
+              // or before it yet, so it answers null → error 404.
+              throw _notFound();
+            }
+            for (final m in world) {
+              if ((m['date'] as int) <= qDate) return m;
+            }
+            throw _notFound();
+          case 'getChatHistory':
+            _enforceHistoryContract(request);
+            return _historyPage(
+              world.reversed.toList(growable: false),
+              request['from_message_id'] as int,
+              request['limit'] as int,
+            );
+          default:
+            return const <String, dynamic>{'@type': 'ok'};
+        }
+      };
+
+      await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
+      await tester.pumpAndSettle();
+      // The sheet seeds the current month; when today is the 1st the earlier
+      // day lives one month back.
+      if (today.day == 1) {
+        await tester.tap(find.byKey(const ValueKey('appDatePickerPrevMonth')));
+        await tester.pumpAndSettle();
+      }
+
+      // The 1st is the not-loaded day the 404 was answered for: it must stay
+      // tappable — an unresolved anchor never disables a day.
+      expect(dayTap(tester, '1'), isNotNull);
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
+      await tester.pumpAndSettle();
+
+      // Confirm popped (the day was selectable), the jump's anchor settled on
+      // the reload, and the walk landed on the day's first message.
+      expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsNothing);
+      expect(landed, [_packed(1001)]);
+      expect(
+        find.text(AppStrings.t(AppStringKeys.chatSearchNoMessagesAtDate)),
+        findsNothing,
+      );
+      expect(
+        find.text(AppStrings.t(AppStringKeys.chatSearchDateJumpFailed)),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'an earlier day the anchor never settles stays tappable and toasts, never a silent no-op',
+    (tester) async {
+      final controller = ChatMessageSearchController(chatId: _chatId);
+      addTearDown(controller.dispose);
+      final landed = <int>[];
+      await tester.pumpWidget(
+        _harness(controller, onJump: (m) => landed.add(m.id)),
+      );
+
+      // An earlier day that stays unsettled: every `getChatMessageByDate`
+      // for it answers 404, as TDLib does while it cannot settle a message
+      // at or before the date. Nothing proves the day empty.
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final todaySec = today.millisecondsSinceEpoch ~/ 1000;
+      handler = (request) async {
+        if (request['@type'] == 'getChatMessageByDate') {
+          final qDate = request['date'] as int;
+          if (qDate >= todaySec) {
+            return const <String, dynamic>{'@type': 'ok'};
+          }
+          throw _notFound();
+        }
+        if (request['@type'] == 'getChatHistory') {
+          _enforceHistoryContract(request);
+          return const <String, dynamic>{
+            '@type': 'messages',
+            'total_count': 0,
+            'messages': <Map<String, dynamic>>[],
+          };
+        }
+        return const <String, dynamic>{'@type': 'ok'};
+      };
+
+      await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
+      await tester.pumpAndSettle();
+      if (today.day == 1) {
+        await tester.tap(find.byKey(const ValueKey('appDatePickerPrevMonth')));
+        await tester.pumpAndSettle();
+      }
+
+      // The unsettled earlier day stays tappable.
+      expect(dayTap(tester, '1'), isNotNull);
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
+      await tester.pumpAndSettle();
+
+      // The confirm popped and the jump gave feedback: a "jump failed" toast,
+      // never a silent no-op and never a false "no messages" claim.
+      expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsNothing);
+      expect(landed, isEmpty);
+      expect(
+        find.text(AppStrings.t(AppStringKeys.chatSearchNoMessagesAtDate)),
+        findsNothing,
+      );
+      expect(
+        find.text(AppStrings.t(AppStringKeys.chatSearchDateJumpFailed)),
+        findsOneWidget,
+      );
+      // Let the toast's hold-and-fade timers elapse so the test ends with no
+      // pending timer.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('a lookup held across close/reopen never lands', (tester) async {
-    final held = heldLookup();
     final controller = ChatMessageSearchController(chatId: _chatId);
     addTearDown(controller.dispose);
     var jumps = 0;
     await tester.pumpWidget(_harness(controller, onJump: (_) => jumps++));
 
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
+    // The day-probes answer immediately, so today is proven selectable and
+    // confirm will pop without waiting on the network.
     await tester.pumpAndSettle();
+    final probesDone = requests.length;
+    final held = holdJumpLookup();
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
-    await tester.pump(); // Lookup in flight; the dialog is closed.
+    await tester.pumpAndSettle(); // Sheet closed; the jump lookup is in flight.
+    // Confirm popped and issued exactly the held jump anchor — the lookup
+    // this test abandons is really in flight, not the day-probe.
+    expect(requests.length, probesDone + 1);
+    expect(requests.last['@type'], 'getChatMessageByDate');
+    expect(held.isCompleted, isFalse);
 
     // Close and reopen the same search before the response arrives.
     controller.close();
@@ -100,7 +301,6 @@ void main() {
   });
 
   testWidgets('a newer pick supersedes the older held lookup', (tester) async {
-    final first = heldLookup();
     final controller = ChatMessageSearchController(chatId: _chatId);
     addTearDown(controller.dispose);
     final landed = <int>[];
@@ -109,16 +309,17 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(); // Day-probes settle; today is selectable.
+    final first = holdJumpLookup();
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
-    await tester.pump();
+    await tester.pumpAndSettle(); // First jump lookup held; sheet closed.
 
     // Second pick while the first is still held: it supersedes the first.
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
     await tester.pumpAndSettle();
-    final second = heldLookup();
+    final second = holdJumpLookup();
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final now = DateTime.now();
     final todayNoon =
@@ -173,6 +374,21 @@ void main() {
       expect(nextMidnight.current, isTrue);
       expect(nextMidnight.emptyDay, isTrue);
       expect(nextMidnight.message, isNull);
+
+      // Case 2b: an errored anchor — NOT_FOUND included — is unresolved, not
+      // an empty day: TDLib answers 404 for any date it cannot settle a
+      // message at or before, and an earlier day whose history is not loaded
+      // is one. Only a settled anchor outside the day proves emptiness.
+      handler = (request) async => switch (request['@type']) {
+        'getChatMessageByDate' => throw _notFound(),
+        _ => const {'@type': 'ok'},
+      };
+      final notFoundDay = await controller.messageAtDate(pickedDay);
+      expect(notFoundDay.current, isTrue);
+      expect(notFoundDay.emptyDay, isFalse);
+      expect(notFoundDay.message, isNull);
+      // The selectable-day predicate agrees: the day stays tappable.
+      expect(await controller.hasMessagesOnDate(pickedDay), isTrue);
 
       // Case 3: Messages at 08:00 (id 1001) and 23:00 (id 1002) on the picked
       // day, plus an older previous-day message (id 900). A faithful TDLib
@@ -377,7 +593,41 @@ void main() {
         reason: 'the anchor was never proven first',
       );
       expect(echoCalls, greaterThan(1));
-      expect(echoCalls, lessThanOrEqualTo(3));
+      expect(echoCalls, lessThanOrEqualTo(8));
+
+      // Old history can stall for several load rounds while TDLib fetches
+      // the messages behind the cursor: the walk keeps retrying the same
+      // cursor instead of failing closed after a couple of short pages.
+      historyCalls = 0;
+      handler = (request) async {
+        switch (request['@type']) {
+          case 'getChatMessageByDate':
+            return day.first;
+          case 'getChatHistory':
+            _enforceHistoryContract(request);
+            historyCalls++;
+            // Five cursor-only pages while the older history loads…
+            if (historyCalls <= 5) {
+              return {
+                '@type': 'messages',
+                'total_count': 1,
+                'messages': [day.first],
+              };
+            }
+            // …then the load lands and the page moves.
+            return _historyPage(
+              day.reversed.toList(growable: false),
+              request['from_message_id'] as int,
+              request['limit'] as int,
+            );
+          default:
+            return const {'@type': 'ok'};
+        }
+      };
+      final lateLoad = await controller.messageAtDate(pickedDay);
+      expect(lateLoad.current, isTrue);
+      expect(lateLoad.emptyDay, isFalse);
+      expect(lateLoad.message?.id, _packed(1));
 
       // Reaching server message id 1 does prove it, whatever the page length.
       final onlyFirstMessage = _message(1, date: dayStart + 600);
@@ -504,6 +754,17 @@ Map<String, dynamic> _historyPage(
       .toList(growable: false);
   return {'@type': 'messages', 'total_count': page.length, 'messages': page};
 }
+
+/// The error TDLib hands the client when `getChatMessageByDate` resolves a
+/// null message — `Td::send_result` maps `nullptr` to `404 Not Found`. The
+/// same wire shape covers a genuinely empty region and any date the query
+/// cannot settle (history not loaded, a channel difference in flight), so it
+/// is never an emptiness proof on its own.
+TdError _notFound() => TdError(<String, dynamic>{
+  '@type': 'error',
+  'code': 404,
+  'message': 'Not Found',
+});
 
 /// A `message` object carrying a real packed id: [serverId] is the server-side
 /// message id, packed the way TDLib packs it (`serverId << 20`).

@@ -35,8 +35,8 @@ void main() {
     const vpnBody = '# targeted-vpn\nre:vpn\nre:airport\n';
     const gamblingBody = '# targeted-gambling\nre:casino\nre:vpn\n';
     rules = {64: vpnBody, 68: gamblingBody};
-    packs = const [
-      FilterRulePack(
+    packs = [
+      const FilterRulePack(
         id: 'targeted-vpn',
         name: '机场类',
         edition: 'targeted',
@@ -48,7 +48,7 @@ void main() {
         sizeBytes: vpnBody.length,
         chatId: -100,
       ),
-      FilterRulePack(
+      const FilterRulePack(
         id: 'targeted-gambling',
         name: '黑产赌博类',
         edition: 'targeted',
@@ -67,34 +67,60 @@ void main() {
   });
 
   tearDown(() async {
+    // Dispose cancels the deferred startup sync so it cannot leak into the
+    // next test; then let any in-flight real I/O drain.
+    store.dispose();
     messenger.setMockMethodCallHandler(paths, null);
     try {
       await temporary.delete(recursive: true);
     } catch (_) {}
   });
 
+  /// The startup sync is deferred past the first frame (a short timer);
+  /// plain tests drive it by waiting the deferral out on the real loop.
+  Future<void> settleStartup() =>
+      Future<void>.delayed(const Duration(milliseconds: 300));
+
   test('defaults to no enabled packs and no pack rules', () async {
-    store.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await settleStartup();
     expect(store.enabledCount, 0);
     expect(store.isEnabled('targeted-vpn'), isFalse);
     expect(KeywordBlocker.shared.packRules, isEmpty);
     expect(KeywordBlocker.shared.hasTextRules, isFalse);
   });
 
-  test('enable merges and dedups rules; disable removes them', () async {
+  test('enabling before download is fail-closed and never downloads', () async {
     await store.loadCatalog();
-    expect(store.packs.length, 2);
+    expect(store.isDownloaded('targeted-vpn'), isFalse);
+    expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
+    expect(store.isEnabled('targeted-vpn'), isFalse);
+    expect(source.downloads, isEmpty);
+    expect(KeywordBlocker.shared.packRules, isEmpty);
+  });
+
+  test('download-all caches every pack; toggles then hit no network', () async {
+    await store.loadCatalog();
+    expect(await store.downloadAllPacks(), isTrue);
+    expect(source.downloads, containsAll([64, 68]));
+    expect(store.isDownloaded('targeted-vpn'), isTrue);
+    expect(store.isDownloaded('targeted-gambling'), isTrue);
+    expect(store.allPacksDownloaded, isTrue);
+    final downloadsAfterDownloadAll = source.downloads.length;
 
     expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
     expect(store.isEnabled('targeted-vpn'), isTrue);
-    expect(source.downloads, [64]);
+    expect(
+      source.downloads.length,
+      downloadsAfterDownloadAll,
+      reason: 'a toggle after download must not hit the channel source',
+    );
     expect(
       KeywordBlocker.shared.packRules,
       containsAll(['re:vpn', 're:airport']),
     );
 
     expect(await store.setPackEnabled('targeted-gambling', true), isTrue);
+    expect(source.downloads.length, downloadsAfterDownloadAll);
     final union = KeywordBlocker.shared.packRules;
     expect(union, containsAll(['re:vpn', 're:airport', 're:casino']));
     expect(
@@ -105,6 +131,7 @@ void main() {
 
     expect(await store.setPackEnabled('targeted-vpn', false), isTrue);
     expect(store.isEnabled('targeted-vpn'), isFalse);
+    expect(source.downloads.length, downloadsAfterDownloadAll);
     final remaining = KeywordBlocker.shared.packRules;
     expect(remaining, contains('re:casino'));
     expect(remaining, isNot(contains('re:airport')));
@@ -112,6 +139,7 @@ void main() {
 
   test('the enabled choice persists as the per-category ids', () async {
     await store.loadCatalog();
+    await store.downloadAllPacks();
     await store.setPackEnabled('targeted-vpn', true);
     await store.setPackEnabled('targeted-gambling', true);
     expect(
@@ -133,7 +161,7 @@ void main() {
     ]);
     final restarted = FilterRulePackStore()..debugChannelSource = source;
     restarted.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await settleStartup();
 
     expect(restarted.enabledPackIds, {'targeted-vpn', 'broad-ads'});
     expect(
@@ -141,11 +169,13 @@ void main() {
       ['targeted-vpn', 'broad-ads'],
       reason: 'initialize must not rewrite the stored choice',
     );
+    restarted.dispose();
   });
 
   test('manual keywords stay separate from pack rules', () async {
     KeywordBlocker.shared.add('manualword');
     await store.loadCatalog();
+    await store.downloadAllPacks();
     await store.setPackEnabled('targeted-vpn', true);
 
     expect(KeywordBlocker.shared.keywords, ['manualword']);
@@ -161,8 +191,29 @@ void main() {
     expect(KeywordBlocker.shared.matches('nothing relevant'), isFalse);
   });
 
+  test('initialize defers the cached-file sync past startup', () async {
+    await store.loadCatalog();
+    await store.downloadAllPacks();
+    await store.setPackEnabled('targeted-vpn', true);
+
+    // A fresh process: clear the sink, then initialize from prefs + cache.
+    KeywordBlocker.shared.setPackRules(const []);
+    final restarted = FilterRulePackStore()..debugChannelSource = source;
+    restarted.initialize(prefs);
+    expect(
+      KeywordBlocker.shared.packRules,
+      isEmpty,
+      reason: 'initialize must not read/compile on the startup path',
+    );
+    await settleStartup();
+    expect(restarted.isEnabled('targeted-vpn'), isTrue);
+    expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+    restarted.dispose();
+  });
+
   test('initialize re-derives pack rules from cached files', () async {
     await store.loadCatalog();
+    await store.downloadAllPacks();
     await store.setPackEnabled('targeted-vpn', true);
     final downloadsBefore = source.downloads.length;
 
@@ -170,16 +221,82 @@ void main() {
     KeywordBlocker.shared.setPackRules(const []);
     final restarted = FilterRulePackStore()..debugChannelSource = source;
     restarted.initialize(prefs);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await settleStartup();
 
     expect(restarted.isEnabled('targeted-vpn'), isTrue);
+    expect(restarted.isDownloaded('targeted-vpn'), isTrue);
     expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
     expect(
       source.downloads.length,
       downloadsBefore,
       reason: 'initialize reads the cached file, it does not re-download',
     );
+    restarted.dispose();
   });
+
+  test(
+    'update re-downloads only size-mismatched packs, enabled set intact',
+    () async {
+      await store.loadCatalog();
+      await store.downloadAllPacks();
+      await store.setPackEnabled('targeted-vpn', true);
+      await store.setPackEnabled('targeted-gambling', true);
+      final downloadsBefore = source.downloads.length;
+
+      // The channel republishes the gambling pack with a new body/size.
+      const newGamblingBody =
+          '# targeted-gambling\nre:casino\nre:vpn\nre:bet\n';
+      source.rules[68] = newGamblingBody;
+      source.packs[1] = const FilterRulePack(
+        id: 'targeted-gambling',
+        name: '黑产赌博类',
+        edition: 'targeted',
+        risk: '低',
+        riskCode: 'low',
+        count: 3,
+        recommended: true,
+        channelMessageId: 68,
+        sizeBytes: newGamblingBody.length,
+        chatId: -100,
+      );
+
+      expect(await store.downloadAllPacks(forceRefresh: true), isTrue);
+      expect(
+        source.downloads.sublist(downloadsBefore),
+        [68],
+        reason: 'a pack already current is not re-downloaded',
+      );
+      expect(store.enabledPackIds, {'targeted-vpn', 'targeted-gambling'});
+      expect(store.allPacksDownloaded, isTrue);
+      expect(KeywordBlocker.shared.packRules, contains('re:bet'));
+    },
+  );
+
+  test(
+    'a downloaded pack toggles while another pack is still downloading',
+    () async {
+      await store.loadCatalog();
+      final gate = Completer<void>();
+      source.gates[68] = gate;
+      final downloadAll = store.downloadAllPacks();
+
+      // Wait for the vpn pack (first in the catalog) to land while the
+      // gambling pack is held in flight.
+      var waited = 0;
+      while (!source.downloads.contains(64) && waited < 100) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        waited++;
+      }
+      expect(source.downloads, contains(64));
+      expect(store.isDownloaded('targeted-vpn'), isTrue);
+      expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
+      expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+
+      gate.complete();
+      expect(await downloadAll, isTrue);
+      expect(store.allPacksDownloaded, isTrue);
+    },
+  );
 
   test('offline falls back to the cached catalog', () async {
     await store.loadCatalog();
@@ -195,6 +312,7 @@ void main() {
       reason: 'the cached catalog round-trip must keep the risk code',
     );
     expect(offline.packs.first.risk, '低');
+    offline.dispose();
   });
 
   test('parseRules skips comments and blank lines', () {
@@ -202,33 +320,6 @@ void main() {
       're:a',
       're:b',
     ]);
-  });
-
-  test('concurrent enables of both packs both succeed', () async {
-    await store.loadCatalog();
-    final gate1 = Completer<void>();
-    final gate2 = Completer<void>();
-    source.gates[64] = gate1;
-    source.gates[68] = gate2;
-
-    final enable1 = store.setPackEnabled('targeted-vpn', true);
-    final enable2 = store.setPackEnabled('targeted-gambling', true);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(
-      source.downloads,
-      containsAll([64, 68]),
-      reason: 'both downloads run at once; neither enable blocks the other',
-    );
-
-    gate1.complete();
-    gate2.complete();
-    expect(await enable1, isTrue);
-    expect(await enable2, isTrue);
-    expect(store.enabledPackIds, {'targeted-vpn', 'targeted-gambling'});
-    expect(
-      KeywordBlocker.shared.packRules,
-      containsAll(['re:vpn', 're:airport', 're:casino']),
-    );
   });
 
   test('the catalog parses risk codes alongside the verbatim risk label', () {
@@ -271,17 +362,62 @@ void main() {
     expect(old!.single.riskCode, isNull);
     expect(old.single.risk, '低');
   });
+
+  test(
+    'a transient per-pack failure is retried and the batch still completes',
+    () async {
+      await store.loadCatalog();
+      // The gambling pack fails the first pass (a transient network blip),
+      // then lands on the retry round: the batch must report success.
+      source.failFirstAttempts.add(68);
+      final progressed = <double>[];
+      expect(await store.downloadAllPacks(onProgress: progressed.add), isTrue);
+      expect(
+        source.downloads,
+        [64, 68, 68],
+        reason: 'the failing pack is re-requested once, not just dropped',
+      );
+      expect(store.allPacksDownloaded, isTrue);
+      expect(store.isDownloaded('targeted-gambling'), isTrue);
+      expect(progressed, isNotEmpty);
+    },
+  );
+
+  test('a permanently failing pack is bounded, other packs still succeed, '
+      'and the result distinguishes partial from total failure', () async {
+    await store.loadCatalog();
+    // The gambling pack fails every attempt; vpn downloads fine.
+    source.rules.remove(68);
+    final result = await store.downloadAllPacks();
+    expect(result, isFalse);
+    // The surviving pack stays cached and toggleable — no blanket failure
+    // that strands the packs that did land.
+    expect(store.isDownloaded('targeted-vpn'), isTrue);
+    expect(store.isDownloaded('targeted-gambling'), isFalse);
+    expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
+    expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+    expect(KeywordBlocker.shared.packRules, isNot(contains('re:casino')));
+    // Bounded: the failing pack is attempted once in the sweep plus once
+    // in the batch retry round — never an unbounded loop.
+    expect(source.downloads, [64, 68, 68]);
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an
-/// in-memory map, recording every download by message id.
+/// in-memory map, recording every download by message id. The catalog and
+/// rule bodies are mutable so a test can republish a pack with a new size.
 class _FakeSource implements FilterRuleChannelSource {
   _FakeSource(this.packs, this.rules);
 
-  final List<FilterRulePack> packs;
+  List<FilterRulePack> packs;
   final Map<int, String> rules;
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};
+
+  /// Message ids that fail exactly the first download attempt (transient
+  /// network blip): the retry round must recover them.
+  final Set<int> failFirstAttempts = {};
+  final Map<int, int> attempts = {};
   bool online = true;
 
   @override
@@ -295,8 +431,16 @@ class _FakeSource implements FilterRuleChannelSource {
     void Function(double progress)? onProgress,
   }) async {
     final body = rules[messageId];
-    if (body == null) return null;
+    // A missing body is a permanent failure (the fake answers null for
+    // every attempt), but the ATTEMPT is still recorded below — real TDLib
+    // sees the request even when it answers an error.
+    final attempt = (attempts[messageId] ?? 0) + 1;
+    attempts[messageId] = attempt;
+    // Record EVERY attempt — even the failing one — the way real TDLib sees
+    // the requests, so a bounded-retry assertion counts real round trips.
     downloads.add(messageId);
+    if (body == null) return null;
+    if (failFirstAttempts.contains(messageId) && attempt == 1) return null;
     final gate = gates[messageId];
     if (gate != null) await gate.future;
     final file = File(destPath);

@@ -9,6 +9,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -1547,12 +1548,12 @@ class ChatViewModel extends ChangeNotifier {
   void onAppear() {
     _client.send({'@type': 'openChat', 'chat_id': chatId});
     _subscribeToUpdates();
-    KeywordBlocker.shared.removeListener(_applyKeywordFilter);
-    KeywordBlocker.shared.addListener(_applyKeywordFilter);
-    MessageFilterSettings.shared.removeListener(_applyKeywordFilter);
-    MessageFilterSettings.shared.addListener(_applyKeywordFilter);
-    HiddenSenderStore.shared.removeListener(_applyKeywordFilter);
-    HiddenSenderStore.shared.addListener(_applyKeywordFilter);
+    KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
+    KeywordBlocker.shared.addListener(_onFilterInputsChanged);
+    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    MessageFilterSettings.shared.addListener(_onFilterInputsChanged);
+    HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
+    HiddenSenderStore.shared.addListener(_onFilterInputsChanged);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
       MessageHistorySettings.shared.addListener(_onGhostSourceChanged);
@@ -1856,9 +1857,9 @@ class ChatViewModel extends ChangeNotifier {
     _flushPendingDraftSave();
     _sub?.cancel();
     _sub = null;
-    KeywordBlocker.shared.removeListener(_applyKeywordFilter);
-    MessageFilterSettings.shared.removeListener(_applyKeywordFilter);
-    HiddenSenderStore.shared.removeListener(_applyKeywordFilter);
+    KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
+    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
       MessageHistoryStore.shared.removeListener(_onGhostSourceChanged);
@@ -1869,9 +1870,9 @@ class ChatViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
-    KeywordBlocker.shared.removeListener(_applyKeywordFilter);
-    MessageFilterSettings.shared.removeListener(_applyKeywordFilter);
-    HiddenSenderStore.shared.removeListener(_applyKeywordFilter);
+    KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
+    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
       MessageHistoryStore.shared.removeListener(_onGhostSourceChanged);
@@ -4692,6 +4693,64 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
+  /// Filter-input listener. A rule change on a large transcript would run a
+  /// synchronous matcher pass over every loaded message on the UI isolate;
+  /// precompute the results in a background isolate instead and rebuild once
+  /// they land. Small transcripts, a warm memo, exempt chats and rule-less
+  /// toggles keep the synchronous rebuild exactly as before.
+  void _onFilterInputsChanged() {
+    if (_isDisposed) return;
+    final blocker = KeywordBlocker.shared;
+    final revision = blocker.rulesRevision;
+    if (_allMessages.length >= _offIsolateFilterThreshold &&
+        blocker.hasTextRules &&
+        revision != _filterCacheWarmRevision &&
+        _filterPrewarmInFlightRevision != revision &&
+        MessageFilterSettings.shared.textFilterApplies(
+          kind: chatKind,
+          isManaged: canManageGroup,
+        )) {
+      _prewarmFilterCache(revision);
+      return;
+    }
+    _applyKeywordFilter();
+  }
+
+  /// Snapshots the transcript texts and computes their matches() results off
+  /// the UI isolate (RegExp is not sendable — the rule strings travel and are
+  /// recompiled there). The landing seeds the blocker's memo and runs the
+  /// normal rebuild, which then only does map lookups. A newer rule change or
+  /// prewarm supersedes a stale computation through the revision/generation
+  /// guards; the transcript keeps its previous state until the rebuild.
+  void _prewarmFilterCache(int revision) {
+    _filterPrewarmInFlightRevision = revision;
+    final generation = ++_filterPrewarmGeneration;
+    final blocker = KeywordBlocker.shared;
+    final texts = [
+      for (final message in _allMessages)
+        if (!message.isOutgoing && !message.isService) message.text,
+    ];
+    final payload = (blocker.keywords, blocker.packRules, texts);
+    unawaited(
+      _runFilterSnapshot(payload).then((results) {
+        if (_filterPrewarmInFlightRevision == revision) {
+          _filterPrewarmInFlightRevision = -1;
+        }
+        if (_isDisposed || generation != _filterPrewarmGeneration) return;
+        if (blocker.rulesRevision != revision) return;
+        blocker.seedMatchCache(results, revision: revision);
+        _applyKeywordFilter();
+      }),
+    );
+  }
+
+  /// The isolate spawn lives in its own static scope: a closure created next
+  /// to the landing callback would share that callback's context (which
+  /// captures the view model) and become unsendable.
+  static Future<Map<String, bool>> _runFilterSnapshot(
+    (List<String>, List<String>, List<String>) payload,
+  ) => Isolate.run(() => KeywordBlocker.computeMatchesSnapshot(payload));
+
   /// Rebuilds `messages` from `_allMessages` and refreshes the lookup indexes.
   ///
   /// One pass does the filtering, the blocked-user marking and the index fill
@@ -4740,6 +4799,14 @@ class ChatViewModel extends ChangeNotifier {
     _foldGhostsIntoTranscript();
     _blockedMessageIds = blockedIds;
     _markBlockedMessagesReadThroughVisibleBoundary(blockedIds);
+    if (MessageFilterSettings.shared.textFilterApplies(
+      kind: chatKind,
+      isManaged: canManageGroup,
+    )) {
+      // Every text the pass needed is now in the blocker's memo for this
+      // revision; the next policy notify can rebuild synchronously again.
+      _filterCacheWarmRevision = KeywordBlocker.shared.rulesRevision;
+    }
     notifyListeners();
   }
 
@@ -4748,6 +4815,14 @@ class ChatViewModel extends ChangeNotifier {
   // in `_allMessages` (the read-boundary marker is handed the whole set each
   // time, because an arrival can move the boundary past an older blocked one).
   bool _marksBlockedUsers = false;
+
+  // The off-isolate bulk filter path: transcripts at or above the threshold
+  // prewarm the matcher memo in a background isolate on a cold rule revision
+  // instead of scanning every message synchronously on the UI isolate.
+  static const int _offIsolateFilterThreshold = 400;
+  int _filterCacheWarmRevision = -1;
+  int _filterPrewarmInFlightRevision = -1;
+  int _filterPrewarmGeneration = 0;
 
   List<int> _blockedMessageIds = <int>[];
 

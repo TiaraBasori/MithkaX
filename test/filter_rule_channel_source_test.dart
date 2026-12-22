@@ -238,6 +238,7 @@ void main() {
         addTearDown(() => tmpDir.delete(recursive: true));
         final seenMethods = <String>[];
         final source = FilterRuleChannelSource(
+          retryDelay: (_) => Duration.zero,
           client: _ScriptedTdClient((request) async {
             seenMethods.add(request['@type'] as String);
             switch (request['@type']) {
@@ -280,6 +281,329 @@ void main() {
         expect(seenMethods, isNot(contains('getChatMessages')));
       },
     );
+
+    test(
+      'a transient getFile error mid-download does not fail the pack',
+      () async {
+        // Regression (report A): one network blip during the poll window
+        // used to abort the whole download through the outer catch. The
+        // blips outnumber the retry budget, so only poll-loop tolerance
+        // (not the attempt retry) can carry this download through.
+        final tmpDir = await Directory.systemTemp.createTemp(
+          'filter_rule_blip',
+        );
+        addTearDown(() => tmpDir.delete(recursive: true));
+        final fakeTdPath = '${tmpDir.path}/td-cache.txt';
+        File(fakeTdPath).writeAsStringSync('re:vpn\nre:casino\n', flush: true);
+        final destPath = '${tmpDir.path}/dest.txt';
+        final expectedBytes = File(fakeTdPath).lengthSync();
+        const transientPollFailures = 3;
+        var polls = 0;
+        final source = FilterRuleChannelSource(
+          retryDelay: (_) => Duration.zero,
+          client: _ScriptedTdClient((request) async {
+            switch (request['@type']) {
+              case 'getMessages':
+                return {
+                  '@type': 'messages',
+                  'messages': [
+                    {
+                      '@type': 'message',
+                      'id': 64 << 20,
+                      'content': {
+                        '@type': 'messageDocument',
+                        'document': {
+                          '@type': 'document',
+                          'mime_type': 'text/plain',
+                          'document': {
+                            '@type': 'file',
+                            'id': 8888,
+                            'expected_size': expectedBytes,
+                          },
+                        },
+                      },
+                    },
+                  ],
+                };
+              case 'downloadFile':
+                return {
+                  '@type': 'file',
+                  'id': 8888,
+                  'local': {
+                    '@type': 'localFile',
+                    'path': '',
+                    'is_downloading_completed': false,
+                  },
+                };
+              case 'getFile':
+                polls++;
+                if (polls <= transientPollFailures) {
+                  // The first polls die mid-transfer (real TDLib surfaces
+                  // this as a thrown TdError, not an error map).
+                  throw TdError({
+                    '@type': 'error',
+                    'code': 400,
+                    'message': 'NETWORK_BLIP',
+                  });
+                }
+                return {
+                  '@type': 'file',
+                  'id': 8888,
+                  'size': expectedBytes,
+                  'local': {
+                    '@type': 'localFile',
+                    'path': fakeTdPath,
+                    'is_downloading_completed': true,
+                    'downloaded_prefix_size': expectedBytes,
+                  },
+                };
+            }
+            return {'@type': 'ok'};
+          }),
+        );
+
+        final bytes = await source.downloadPack(
+          chatId: -1,
+          messageId: 64,
+          destPath: destPath,
+        );
+        expect(bytes, expectedBytes);
+        expect(
+          polls,
+          transientPollFailures + 1,
+          reason: 'the failed polls are tolerated, not fatal',
+        );
+        expect(File(destPath).readAsStringSync(), 're:vpn\nre:casino\n');
+      },
+    );
+
+    test(
+      'a permanently failing document retries a bounded number of times',
+      () async {
+        final tmpDir = await Directory.systemTemp.createTemp(
+          'filter_rule_perm',
+        );
+        addTearDown(() => tmpDir.delete(recursive: true));
+        var getMessagesCalls = 0;
+        var downloadFileCalls = 0;
+        final source = FilterRuleChannelSource(
+          retryDelay: (_) => Duration.zero,
+          client: _ScriptedTdClient((request) async {
+            switch (request['@type']) {
+              case 'getMessages':
+                getMessagesCalls++;
+                return {
+                  '@type': 'messages',
+                  'messages': [
+                    {
+                      '@type': 'message',
+                      'id': 64 << 20,
+                      'content': {
+                        '@type': 'messageDocument',
+                        'document': {
+                          '@type': 'document',
+                          'mime_type': 'text/plain',
+                          'document': {'@type': 'file', 'id': 8888},
+                        },
+                      },
+                    },
+                  ],
+                };
+              case 'downloadFile':
+                downloadFileCalls++;
+                throw TdError({
+                  '@type': 'error',
+                  'code': 400,
+                  'message': 'PERMANENT',
+                });
+            }
+            return {'@type': 'ok'};
+          }),
+        );
+        expect(
+          await source.downloadPack(
+            chatId: -1,
+            messageId: 64,
+            destPath: '${tmpDir.path}/never.txt',
+          ),
+          isNull,
+        );
+        expect(
+          getMessagesCalls,
+          FilterRuleChannelSource.maxDownloadAttempts,
+          reason:
+              'every retry re-runs getMessages so an expired file '
+              'reference is refreshed',
+        );
+        expect(downloadFileCalls, FilterRuleChannelSource.maxDownloadAttempts);
+        expect(File('${tmpDir.path}/never.txt').existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'a successful download releases the per-account TDLib cache copy',
+      () async {
+        // Regression (report B): the TDLib cache copy used to be left behind
+        // after the app-global copy landed.
+        final tmpDir = await Directory.systemTemp.createTemp('filter_rule_del');
+        addTearDown(() => tmpDir.delete(recursive: true));
+        final fakeTdPath = '${tmpDir.path}/td-cache.txt';
+        File(fakeTdPath).writeAsStringSync('re:vpn\n', flush: true);
+        final destPath = '${tmpDir.path}/dest.txt';
+        final expectedBytes = File(fakeTdPath).lengthSync();
+        final requests = <Map<String, dynamic>>[];
+        final source = FilterRuleChannelSource(
+          retryDelay: (_) => Duration.zero,
+          client: _ScriptedTdClient((request) async {
+            requests.add(Map<String, dynamic>.from(request));
+            switch (request['@type']) {
+              case 'getMessages':
+                return {
+                  '@type': 'messages',
+                  'messages': [
+                    {
+                      '@type': 'message',
+                      'id': 64 << 20,
+                      'content': {
+                        '@type': 'messageDocument',
+                        'document': {
+                          '@type': 'document',
+                          'mime_type': 'text/plain',
+                          'document': {
+                            '@type': 'file',
+                            'id': 8888,
+                            'expected_size': expectedBytes,
+                          },
+                        },
+                      },
+                    },
+                  ],
+                };
+              case 'downloadFile':
+                return {
+                  '@type': 'file',
+                  'id': 8888,
+                  'local': {
+                    '@type': 'localFile',
+                    'path': '',
+                    'is_downloading_completed': false,
+                  },
+                };
+              case 'getFile':
+                return {
+                  '@type': 'file',
+                  'id': 8888,
+                  'size': expectedBytes,
+                  'local': {
+                    '@type': 'localFile',
+                    'path': fakeTdPath,
+                    'is_downloading_completed': true,
+                    'downloaded_prefix_size': expectedBytes,
+                  },
+                };
+              case 'deleteFile':
+                return {'@type': 'ok'};
+            }
+            return {'@type': 'ok'};
+          }),
+        );
+
+        final bytes = await source.downloadPack(
+          chatId: -1,
+          messageId: 64,
+          destPath: destPath,
+        );
+        expect(bytes, expectedBytes);
+        final deletes = requests
+            .where((r) => r['@type'] == 'deleteFile')
+            .toList();
+        expect(deletes, hasLength(1));
+        expect(
+          deletes.single['file_id'],
+          8888,
+          reason:
+              'deleteFile carries the int file id, not the string '
+              'encoded int64 form downloadFile/getFile use',
+        );
+      },
+    );
+
+    test('a deleteFile failure does not fail the download', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('filter_rule_df');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final fakeTdPath = '${tmpDir.path}/td-cache.txt';
+      File(fakeTdPath).writeAsStringSync('re:vpn\n', flush: true);
+      final destPath = '${tmpDir.path}/dest.txt';
+      final expectedBytes = File(fakeTdPath).lengthSync();
+      final source = FilterRuleChannelSource(
+        retryDelay: (_) => Duration.zero,
+        client: _ScriptedTdClient((request) async {
+          switch (request['@type']) {
+            case 'getMessages':
+              return {
+                '@type': 'messages',
+                'messages': [
+                  {
+                    '@type': 'message',
+                    'id': 64 << 20,
+                    'content': {
+                      '@type': 'messageDocument',
+                      'document': {
+                        '@type': 'document',
+                        'mime_type': 'text/plain',
+                        'document': {
+                          '@type': 'file',
+                          'id': 8888,
+                          'expected_size': expectedBytes,
+                        },
+                      },
+                    },
+                  },
+                ],
+              };
+            case 'downloadFile':
+              return {
+                '@type': 'file',
+                'id': 8888,
+                'local': {
+                  '@type': 'localFile',
+                  'path': '',
+                  'is_downloading_completed': false,
+                },
+              };
+            case 'getFile':
+              return {
+                '@type': 'file',
+                'id': 8888,
+                'size': expectedBytes,
+                'local': {
+                  '@type': 'localFile',
+                  'path': fakeTdPath,
+                  'is_downloading_completed': true,
+                  'downloaded_prefix_size': expectedBytes,
+                },
+              };
+            case 'deleteFile':
+              // The global copy already landed; reclaiming the TDLib
+              // cache entry is best-effort and must not fail the pack.
+              throw TdError({
+                '@type': 'error',
+                'code': 400,
+                'message': 'FILE_BUSY',
+              });
+          }
+          return {'@type': 'ok'};
+        }),
+      );
+
+      final bytes = await source.downloadPack(
+        chatId: -1,
+        messageId: 64,
+        destPath: destPath,
+      );
+      expect(bytes, expectedBytes);
+      expect(File(destPath).readAsStringSync(), 're:vpn\n');
+    });
   });
 }
 

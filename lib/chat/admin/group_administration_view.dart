@@ -43,6 +43,7 @@ class _GroupAdvancedAdministrationViewState
     extends State<GroupAdvancedAdministrationView> {
   final _service = GroupAdministrationService();
   bool _loading = true;
+  bool _loadFailed = false;
   bool _isChannel = false;
   bool _protectedContent = false;
   bool _hiddenMembers = false;
@@ -98,6 +99,10 @@ class _GroupAdvancedAdministrationViewState
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       // getChat and getSupergroup are local database reads, so the page
       // renders as soon as they land. getSupergroupFullInfo refetches from the
@@ -130,7 +135,10 @@ class _GroupAdvancedAdministrationViewState
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
       showToast(
         context,
         context.l10n.t(AppStringKeys.groupAdminErrorLoad, {'value1': error}),
@@ -551,6 +559,8 @@ class _GroupAdvancedAdministrationViewState
     title: AppStringKeys.groupAdminAdvancedTitle.l10n(context),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _loadFailed
+        ? _AdminLoadError(onRetry: _load)
         : ListView(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 30),
             children: [
@@ -1036,6 +1046,7 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
   final Map<int, String> _titles = {};
   List<int> _ids = const [];
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -1044,6 +1055,10 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final ids = await widget.service.suitableDiscussionChats();
       await Future.wait([
@@ -1066,7 +1081,10 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(
@@ -1099,6 +1117,8 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
     title: AppStrings.t(AppStringKeys.groupAdminDiscussionGroup),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _failed
+        ? _AdminLoadError(onRetry: _load)
         : ListView(
             padding: const EdgeInsets.all(14),
             children: [
@@ -1598,6 +1618,7 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
   List<Map<String, dynamic>> _members = const [];
   final Map<int, String> _names = {};
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -1606,6 +1627,10 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final members = await widget.service.inviteLinkMembers(
         widget.chatId,
@@ -1632,7 +1657,10 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(
@@ -1648,6 +1676,8 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
     title: AppStrings.t(AppStringKeys.groupAdministrationInviteLinkAnalytics),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _failed
+        ? _AdminLoadError(onRetry: _load)
         : CustomScrollView(
             slivers: [
               SliverPadding(
@@ -1720,6 +1750,7 @@ class _ChatJoinRequestsAdministrationViewState
   final Map<int, String> _names = {};
   List<Map<String, dynamic>> _requests = const [];
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -1728,6 +1759,10 @@ class _ChatJoinRequestsAdministrationViewState
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final requests = await _service.joinRequests(widget.chatId);
       await Future.wait([
@@ -1751,7 +1786,10 @@ class _ChatJoinRequestsAdministrationViewState
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(
@@ -1810,6 +1848,8 @@ class _ChatJoinRequestsAdministrationViewState
     title: AppStrings.t(AppStringKeys.groupAdministrationJoinRequests),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _failed
+        ? _AdminLoadError(onRetry: _load)
         : CustomScrollView(
             slivers: [
               SliverPadding(
@@ -1962,6 +2002,7 @@ class _ForumTopicsAdministrationViewState
   final _service = GroupAdministrationService();
   List<Map<String, dynamic>> _topics = const [];
   bool _loading = true;
+  bool _failed = false;
 
   /// Topic mutations (create/edit/delete/pin/reorder) all require the
   /// can_manage_topics administrator right; the list itself stays readable
@@ -1993,6 +2034,12 @@ class _ForumTopicsAdministrationViewState
   }
 
   Future<void> _load() async {
+    // A reload after a mutation keeps the current list on screen (no spinner
+    // flash); only the initial load / a retry from an empty list shows one.
+    setState(() {
+      _failed = false;
+      if (_topics.isEmpty) _loading = true;
+    });
     try {
       final topics = await _service.forumTopics(widget.chatId);
       if (mounted) {
@@ -2003,7 +2050,10 @@ class _ForumTopicsAdministrationViewState
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(
@@ -2214,6 +2264,8 @@ class _ForumTopicsAdministrationViewState
       ),
       child: _loading
           ? const Center(child: AppActivityIndicator())
+          : _failed
+          ? _AdminLoadError(onRetry: _load)
           : ListView(
               padding: const EdgeInsets.all(14),
               children: [
@@ -2355,14 +2407,24 @@ class _ChatStatisticsAdministrationViewState
   final _service = GroupAdministrationService();
   Map<String, dynamic>? _statistics;
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    // The is_dark probe reads the theme (an inherited lookup), which is only
+    // legal after the first frame — calling it inside initState throws in
+    // debug and would leave the page permanently "unavailable".
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final stats = await _service.statistics(
         widget.chatId,
@@ -2376,7 +2438,10 @@ class _ChatStatisticsAdministrationViewState
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(
@@ -2392,6 +2457,8 @@ class _ChatStatisticsAdministrationViewState
     title: AppStrings.t(AppStringKeys.groupAdministrationStatistics),
     child: _loading
         ? const Center(child: AppActivityIndicator())
+        : _failed
+        ? _AdminLoadError(onRetry: _load)
         : _statistics == null
         ? Center(
             child: Text(
@@ -2498,6 +2565,7 @@ class _ChatBoostsAdministrationViewState
   List<Map<String, dynamic>> _premiumOptions = const [];
   List<Map<String, dynamic>> _starOptions = const [];
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -2506,6 +2574,10 @@ class _ChatBoostsAdministrationViewState
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     try {
       final values = await Future.wait([
         _service.boostStatus(widget.chatId),
@@ -2525,7 +2597,10 @@ class _ChatBoostsAdministrationViewState
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       showToast(
         context,
         AppStrings.t(AppStringKeys.groupAdministrationCouldnTLoadBoostsValue1, {
@@ -2553,6 +2628,8 @@ class _ChatBoostsAdministrationViewState
       title: AppStrings.t(AppStringKeys.groupAdministrationBoostsAndGiveaways),
       child: _loading
           ? const Center(child: AppActivityIndicator())
+          : _failed
+          ? _AdminLoadError(onRetry: _load)
           : ListView(
               padding: const EdgeInsets.all(14),
               children: [
@@ -3135,6 +3212,45 @@ class _AdminEmptyRow extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: AppTextStyle.body(context.colors.textSecondary),
+    ),
+  );
+}
+
+/// A failed list query is not an empty list: show the failure with a retry
+/// instead of the "no results" empty state, which would read as a real empty
+/// group and offer no way back. Mirrors the member list's load-error card.
+class _AdminLoadError extends StatelessWidget {
+  const _AdminLoadError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            AppStrings.t(AppStringKeys.groupManagementLoadFailed),
+            textAlign: TextAlign.center,
+            style: AppTextStyle.body(context.colors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            key: const ValueKey('admin-load-retry'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onRetry,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Text(
+                AppStrings.t(AppStringKeys.groupManagementRetry),
+                style: AppTextStyle.bodyLarge(AppTheme.brand),
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
