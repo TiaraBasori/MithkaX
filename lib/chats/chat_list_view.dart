@@ -142,6 +142,7 @@ class _ChatListViewState extends State<ChatListView>
   TdFileRef? _mePhoto;
   int _meStatusId = 0; // current emoji status, shown after the name
   bool _meIsPremium = false;
+  bool? _meServerPremium;
   int? _meId;
   StreamSubscription? _userSub;
   StreamSubscription? _connectionSub;
@@ -580,11 +581,15 @@ class _ChatListViewState extends State<ChatListView>
           _meStatusId = TDParse.emojiStatusCustomEmojiId(
             me.obj('emoji_status'),
           );
-          _meIsPremium = LocalPremium.shared.premiumForMe(
-            me.boolean('is_premium') ?? false,
-          );
+          final serverPremium = me.boolean('is_premium') ?? false;
+          _meServerPremium = serverPremium;
+          _meIsPremium = LocalPremium.shared.premiumForMe(serverPremium);
           _meId = me.int64('id');
           _model.meId = _meId;
+          // The folder order needs the server's own answer: only Telegram
+          // Premium may save the main list's position server-side, while the
+          // local overlay keeps it on this device.
+          _model.serverPremium = serverPremium;
         });
       }
     } catch (_) {}
@@ -1126,15 +1131,17 @@ class _ChatListViewState extends State<ChatListView>
     final update = client.latestChatFoldersUpdate;
     final accounts = context.read<AccountStore?>();
     final userId = _meId ?? accounts?.activeUserId;
-    // Only a server Premium account may set the main list's position; the
-    // local-premium switch stands in for it on this device. With neither,
-    // the sheet keeps All chats pinned and shows a lock instead of a grip.
-    final canMoveMainList =
-        LocalPremium.shared.enabled ||
-        (accounts?.activeSummary?.isPremium ?? false);
+    // Every account can move "All chats": a server-Premium account saves the
+    // position through Telegram, everyone else keeps it on this device. The
+    // device store is no longer tied to the local-premium overlay, so the
+    // order works in any build with the overlay off.
+    final serverPremium =
+        _meServerPremium ?? (accounts?.activeSummary?.isPremium ?? false);
+    final writesLocal = !serverPremium;
     final serverPosition = update?.integer('main_chat_list_position') ?? 0;
-    final mainListPosition =
-        LocalFolderOrderStore.shared.positionFor(userId) ?? serverPosition;
+    final mainListPosition = writesLocal
+        ? (LocalFolderOrderStore.shared.positionFor(userId) ?? serverPosition)
+        : serverPosition;
     try {
       var folders = await service.load(update);
       if (!mounted || client.activeClientId != clientId) return;
@@ -1158,9 +1165,15 @@ class _ChatListViewState extends State<ChatListView>
         folders: folders,
         mainListPosition: mainListPosition,
         service: service,
-        canMoveMainList: canMoveMainList,
+        saveMainListOnServer: !writesLocal,
         onMainListPositionSaved: (position) {
-          LocalFolderOrderStore.shared.setPosition(userId, position);
+          if (writesLocal) {
+            LocalFolderOrderStore.shared.setPosition(userId, position);
+          } else {
+            // Telegram owns the position now; a stale device copy must not
+            // shadow a later move made on another client.
+            LocalFolderOrderStore.shared.clearPosition(userId);
+          }
         },
         // The sheet outlives this surface; a save after the account changed
         // would write the old folder order into the replacement account.
@@ -2082,6 +2095,17 @@ class _ChatListViewState extends State<ChatListView>
     final useFilterMenu =
         theme.chatFolderDisplayMode == ChatFolderDisplayMode.menu;
     final activeFilter = _model.selectedFilter;
+    // The folder tab strip renders directly under this row in the same tint;
+    // its own top inset is the only breathing room the tabs need, so the
+    // header drops its bottom padding instead of stacking a second blank
+    // segment over the strip. On a Duo the row rides beside the corner
+    // cluster and the + moves into the tab row: keep the usual row gap so
+    // the 44pt + target clears the cluster and the avatar row.
+    final tabsFollow =
+        !duoHeader &&
+        !_foldersInSideRail &&
+        theme.chatFolderDisplayMode == ChatFolderDisplayMode.tabs &&
+        _model.filters.length > 1;
     final showFilterTitle = useFilterMenu && !activeFilter.isAll;
     final filterTitle = showFilterTitle
         ? ConstrainedBox(
@@ -2098,7 +2122,12 @@ class _ChatListViewState extends State<ChatListView>
             ),
           )
         : null;
-    const rowPadding = RootTabHeaderMetrics.rowPadding;
+    final rowPadding = EdgeInsets.only(
+      left: RootTabHeaderMetrics.horizontalInset,
+      right: RootTabHeaderMetrics.horizontalInset,
+      top: RootTabHeaderMetrics.verticalInset,
+      bottom: tabsFollow ? 0 : RootTabHeaderMetrics.verticalInset,
+    );
     final row = Row(
       children: [
         RootTabAvatar(
@@ -2712,13 +2741,15 @@ class _ChatListViewState extends State<ChatListView>
                             !filter.isAll &&
                             filter.unreadChatCount > 0) ...[
                           const SizedBox(width: 5),
-                          // The badge takes the accent only when the folder
-                          // holds an unmuted unread chat; an all-muted folder
-                          // stays grey whether selected or not, matching
-                          // Telegram's inactive folder badges.
+                          // The reference client colours a tab's unread badge
+                          // by selection, not by mute state: the selected
+                          // folder's badge wears the accent, every other
+                          // folder's stays grey. A mute-based colour left
+                          // all-mute folders grey forever, reading as a locked
+                          // badge.
                           FolderUnreadBadge(
                             label: formatBadge(filter.unreadChatCount),
-                            accent: filter.hasUnmutedUnread,
+                            highlight: highlight,
                           ),
                         ],
                       ],
@@ -3674,7 +3705,7 @@ class _ChatListViewState extends State<ChatListView>
       DesktopChatWindowArguments(
         accountSlot: accounts.activeSlot,
         accountUserId: activeAccount?.userId,
-        accountName: activeAccount?.name ?? 'Mithka',
+        accountName: activeAccount?.name ?? 'Mithka X',
         accountAvatarPath: activeAccount?.avatarPath,
         chatId: chat.id,
         title: chat.title,
