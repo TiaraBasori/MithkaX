@@ -1319,6 +1319,7 @@ class _SettingsViewState extends State<SettingsView> {
       ),
       title: entry.titleKey,
       value: hit.destination.titleKey,
+      subtitle: entry.hintKey,
       leading: SettingsLeadingIcon(icon: hit.destination.icon),
       onTap: () => _openSearchEntry(context, hit),
     );

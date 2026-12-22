@@ -39,6 +39,7 @@ class SettingsSearchEntry {
     required this.destinationId,
     this.searchTerms = const [],
     this.open,
+    this.hintKey,
     this.available,
   });
 
@@ -57,6 +58,11 @@ class SettingsSearchEntry {
   /// top-level destination itself (e.g. the chat-view appearance controls).
   final Widget Function()? open;
 
+  /// Optional subtitle for the result row: the setting's own explanatory hint,
+  /// so a row whose scope is narrower than the page it lives on (a per-folder
+  /// preference) says so before the user opens it.
+  final String? hintKey;
+
   /// When set, the hit is only offered on platforms where the host page
   /// actually draws the row. Mirrors the host page's own platform condition.
   final bool Function(TargetPlatform platform)? available;
@@ -65,7 +71,8 @@ class SettingsSearchEntry {
 Widget _chatViewAppearance() => const ChatViewAppearanceSettingsView();
 Widget _chatListAppearance() => const ChatListAppearanceSettingsView();
 Widget _autoDelete() => const AutoDeleteView();
-Widget _chatFolderManagement() => const ChatFolderManagementView();
+Widget _chatFolderManagement() =>
+    const ChatFolderManagementView(openFirstFolderEditor: true);
 
 const List<SettingsSearchEntry> kSettingsSearchEntries = [
   // ── 聊天行为 ──────────────────────────────────────────────────────────
@@ -204,9 +211,10 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
   ),
 
   // ── 聊天 › 文件夹 ─────────────────────────────────────────────────────
-  // The toggle lives inside a folder's editor, a row deeper than the page
-  // this hit opens: it lands on the folder list, where the user taps the
-  // folder to edit.
+  // The toggle lives inside a folder's editor, one row deeper than the page
+  // this hit opens: the hit lands on the folder list and pushes the first
+  // folder's editor, so the row is on screen immediately; one back returns
+  // to the list to pick a different folder.
   SettingsSearchEntry(
     titleKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadge,
     destinationId: 'telegram-chat-folders',
@@ -218,6 +226,7 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
       'unread badge',
       'mute',
     ],
+    hintKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
     open: _chatFolderManagement,
   ),
 
