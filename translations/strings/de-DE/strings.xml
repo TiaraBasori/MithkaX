@@ -850,6 +850,7 @@
     <string name="channelDirectMessagesUnknownSender">Unbekannter Absender</string>
     <string name="channelDirectMessagesUnpinAll">Anheftung aller Nachrichten aufheben</string>
     <string name="channelsFileAttachment">[Datei]</string>
+    <string name="channelsFilterUnmuted">Nicht stummgeschaltete Kanäle filtern</string>
     <string name="channelsLoading">Kanäle werden geladen…</string>
     <string name="channelsNoTopicChannels">Keine Themenkanäle</string>
     <string name="chatActionChoosingContact">wählt einen Kontakt…</string>
@@ -1660,6 +1661,7 @@
     <string name="downloadsNoDownloadsFound">Keine Downloads gefunden.</string>
     <string name="downloadsPause">Download pausieren</string>
     <string name="downloadsPauseAllDownloads">Alle Downloads pausieren</string>
+    <string name="downloadSpeedLimited">Telegram hat deine Downloadgeschwindigkeit vorübergehend begrenzt.</string>
     <string name="downloadsPausedProgress">Pausiert · {value1} / {value2}</string>
     <string name="downloadsPrioritize">Zuerst herunterladen</string>
     <string name="downloadsRefreshDownloads">Downloads aktualisieren</string>
@@ -4141,6 +4143,7 @@
     <string name="updateOpenReleasePage">Releases öffnen</string>
     <string name="updateProgressOfTotal">{value1} von {value2}</string>
     <string name="updateDownloadRetrying">Verbindung unterbrochen – neuer Versuch ({value1})…</string>
+    <string name="updateReady">Update bereit</string>
     <string name="updateStageDownloading">Wird heruntergeladen…</string>
     <string name="updateStageExtracting">Wird entpackt…</string>
     <string name="updateStageStaging">Neustart wird vorbereitet…</string>

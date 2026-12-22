@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/app_haptics.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +49,7 @@ import '../components/toast.dart';
 import '../components/ui_components.dart';
 import '../contacts/add_people_view.dart';
 import '../contacts/create_group_view.dart';
+import '../platform/system_ui.dart';
 import '../profile/emoji_status_picker.dart';
 import '../security/local_app_lock_controller.dart';
 import '../settings/chat_folder_management_view.dart';
@@ -140,7 +142,6 @@ class _ChatListViewState extends State<ChatListView>
   TdFileRef? _mePhoto;
   int _meStatusId = 0; // current emoji status, shown after the name
   bool _meIsPremium = false;
-  bool? _meServerPremium;
   int? _meId;
   StreamSubscription? _userSub;
   StreamSubscription? _connectionSub;
@@ -579,15 +580,11 @@ class _ChatListViewState extends State<ChatListView>
           _meStatusId = TDParse.emojiStatusCustomEmojiId(
             me.obj('emoji_status'),
           );
-          final serverPremium = me.boolean('is_premium') ?? false;
-          _meServerPremium = serverPremium;
-          _meIsPremium = LocalPremium.shared.premiumForMe(serverPremium);
+          _meIsPremium = LocalPremium.shared.premiumForMe(
+            me.boolean('is_premium') ?? false,
+          );
           _meId = me.int64('id');
           _model.meId = _meId;
-          // The folder order needs the server's own answer: only Telegram
-          // Premium may save the main list's position server-side, while the
-          // local overlay keeps it on this device.
-          _model.serverPremium = serverPremium;
         });
       }
     } catch (_) {}
@@ -1129,17 +1126,15 @@ class _ChatListViewState extends State<ChatListView>
     final update = client.latestChatFoldersUpdate;
     final accounts = context.read<AccountStore?>();
     final userId = _meId ?? accounts?.activeUserId;
-    // Every account can move "All chats": a server-Premium account saves the
-    // position through Telegram, everyone else keeps it on this device. The
-    // device store is no longer tied to the local-premium overlay, so the
-    // order works in any build with the overlay off.
-    final serverPremium =
-        _meServerPremium ?? (accounts?.activeSummary?.isPremium ?? false);
-    final writesLocal = !serverPremium;
+    // Only a server Premium account may set the main list's position; the
+    // local-premium switch stands in for it on this device. With neither,
+    // the sheet keeps All chats pinned and shows a lock instead of a grip.
+    final canMoveMainList =
+        LocalPremium.shared.enabled ||
+        (accounts?.activeSummary?.isPremium ?? false);
     final serverPosition = update?.integer('main_chat_list_position') ?? 0;
-    final mainListPosition = writesLocal
-        ? (LocalFolderOrderStore.shared.positionFor(userId) ?? serverPosition)
-        : serverPosition;
+    final mainListPosition =
+        LocalFolderOrderStore.shared.positionFor(userId) ?? serverPosition;
     try {
       var folders = await service.load(update);
       if (!mounted || client.activeClientId != clientId) return;
@@ -1163,15 +1158,9 @@ class _ChatListViewState extends State<ChatListView>
         folders: folders,
         mainListPosition: mainListPosition,
         service: service,
-        saveMainListOnServer: !writesLocal,
+        canMoveMainList: canMoveMainList,
         onMainListPositionSaved: (position) {
-          if (writesLocal) {
-            LocalFolderOrderStore.shared.setPosition(userId, position);
-          } else {
-            // Telegram owns the position now; a stale device copy must not
-            // shadow a later move made on another client.
-            LocalFolderOrderStore.shared.clearPosition(userId);
-          }
+          LocalFolderOrderStore.shared.setPosition(userId, position);
         },
         // The sheet outlives this surface; a save after the account changed
         // would write the old folder order into the replacement account.
@@ -1572,7 +1561,7 @@ class _ChatListViewState extends State<ChatListView>
     _pendingScrollAttempts = 0;
     // Jump inside the folder the reader is in. Forcing the All folder here
     // would also forget the remembered one (selectAllFilter clears it), and
-    // the reference client toggles within the open folder too.
+    // The reference client toggles within the open folder too.
     _model.loadMore();
     _tryScrollToFirstUnread();
   }
@@ -1953,7 +1942,7 @@ class _ChatListViewState extends State<ChatListView>
     _applyFolderDragTravel(0);
   }
 
-  /// exteraless's flick threshold in logical pixels per second for the
+  /// The reference client's flick threshold in logical pixels per second for the
   /// current orientation.
   double get _folderFlickVelocity {
     final size = MediaQuery.sizeOf(context);
@@ -2093,17 +2082,6 @@ class _ChatListViewState extends State<ChatListView>
     final useFilterMenu =
         theme.chatFolderDisplayMode == ChatFolderDisplayMode.menu;
     final activeFilter = _model.selectedFilter;
-    // The folder tab strip renders directly under this row in the same tint;
-    // its own top inset is the only breathing room the tabs need, so the
-    // header drops its bottom padding instead of stacking a second blank
-    // segment over the strip. On a Duo the row rides beside the corner
-    // cluster and the + moves into the tab row: keep the usual row gap so
-    // the 44pt + target clears the cluster and the avatar row.
-    final tabsFollow =
-        !duoHeader &&
-        !_foldersInSideRail &&
-        theme.chatFolderDisplayMode == ChatFolderDisplayMode.tabs &&
-        _model.filters.length > 1;
     final showFilterTitle = useFilterMenu && !activeFilter.isAll;
     final filterTitle = showFilterTitle
         ? ConstrainedBox(
@@ -2120,12 +2098,7 @@ class _ChatListViewState extends State<ChatListView>
             ),
           )
         : null;
-    final rowPadding = EdgeInsets.only(
-      left: RootTabHeaderMetrics.horizontalInset,
-      right: RootTabHeaderMetrics.horizontalInset,
-      top: RootTabHeaderMetrics.verticalInset,
-      bottom: tabsFollow ? 0 : RootTabHeaderMetrics.verticalInset,
-    );
+    const rowPadding = RootTabHeaderMetrics.rowPadding;
     final row = Row(
       children: [
         RootTabAvatar(
@@ -2239,11 +2212,14 @@ class _ChatListViewState extends State<ChatListView>
         if (!addInFolderTabs) _addButton(anchorMenu: duoHeader),
       ],
     );
-    Widget regularHeader() => Container(
-      key: const ValueKey('messages-root-header'),
-      color: c.listHeaderTint,
-      padding: headerChromePaddingOf(context),
-      child: Padding(padding: rowPadding, child: row),
+    Widget regularHeader() => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemUiOverlayStyleForSurface(c.listHeaderTint),
+      child: Container(
+        key: const ValueKey('messages-root-header'),
+        color: c.listHeaderTint,
+        padding: headerChromePaddingOf(context),
+        child: Padding(padding: rowPadding, child: row),
+      ),
     );
     if (!duoHeader) return regularHeader();
 
@@ -2276,13 +2252,16 @@ class _ChatListViewState extends State<ChatListView>
             if (constraints.maxWidth - padding.horizontal < minimumWidth) {
               return regularHeader();
             }
-            return ColoredBox(
-              key: const ValueKey('messages-root-header'),
-              color: c.listHeaderTint,
-              child: TopClusterRow(
-                slot: slot,
-                bottomGap: rowPadding.bottom,
-                child: Padding(padding: padding, child: row),
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: systemUiOverlayStyleForSurface(c.listHeaderTint),
+              child: ColoredBox(
+                key: const ValueKey('messages-root-header'),
+                color: c.listHeaderTint,
+                child: TopClusterRow(
+                  slot: slot,
+                  bottomGap: rowPadding.bottom,
+                  child: Padding(padding: padding, child: row),
+                ),
               ),
             );
           },
@@ -2385,9 +2364,9 @@ class _ChatListViewState extends State<ChatListView>
     },
   );
 
-  /// The edit-mode header (exteraless's dialog action mode bar): close button,
+  /// The edit-mode header (the reference client's dialog action mode bar): close button,
   /// selection count, direct commands — pin, mute, archive, delete — and the
-  /// overflow column exteraless keeps the rest of the dialog actions in.
+  /// overflow column the reference client keeps the rest of the dialog actions in.
   ///
   /// The bar itself is [ChatSelectionHeader], shared with the archive page so
   /// both lists enter the same control height and draw the same 24px glyphs.
@@ -2733,15 +2712,13 @@ class _ChatListViewState extends State<ChatListView>
                             !filter.isAll &&
                             filter.unreadChatCount > 0) ...[
                           const SizedBox(width: 5),
-                          // The reference client colours a tab's unread badge
-                          // by selection, not by mute state: the selected
-                          // folder's badge wears the accent, every other
-                          // folder's stays grey. A mute-based colour left
-                          // all-mute folders grey forever, reading as a locked
-                          // badge.
+                          // The badge takes the accent only when the folder
+                          // holds an unmuted unread chat; an all-muted folder
+                          // stays grey whether selected or not, matching
+                          // Telegram's inactive folder badges.
                           FolderUnreadBadge(
                             label: formatBadge(filter.unreadChatCount),
-                            highlight: highlight,
+                            accent: filter.hasUnmutedUnread,
                           ),
                         ],
                       ],
@@ -3495,10 +3472,10 @@ class _ChatListViewState extends State<ChatListView>
     setState(() {});
   }
 
-  /// The drag ended: drop the proxy back onto the row (exteraless's recover
+  /// The drag ended: drop the proxy back onto the row (the reference client's recover
   /// animation — ItemTouchHelper animates the lifted view to its final slot
   /// and only then clears it), then apply the accumulated slot moves to the
-  /// model as one reorder and push the pinned order once, the way exteraless
+  /// model as one reorder and push the pinned order once, the way the reference client
   /// commits reorderPinnedDialogs when the action-mode drag finishes.
   void _commitPinnedOrder({int? chatId}) {
     final id = chatId ?? _draggedChatId;
@@ -3526,7 +3503,7 @@ class _ChatListViewState extends State<ChatListView>
     _model.reorderPinnedChat(chatId: id, targetChatId: band[target].id);
   }
 
-  /// The lifted row's pixels, following the finger above the list. the reference client
+  /// The lifted row's pixels, following the finger above the list. The reference client
   /// renders this through ItemTouchHelper: elevation raises the dragged cell
   /// over its siblings and its translation tracks the finger — Flutter's
   /// ListView has no child Z order, so the proxy draws in this Stack above
@@ -3697,7 +3674,7 @@ class _ChatListViewState extends State<ChatListView>
       DesktopChatWindowArguments(
         accountSlot: accounts.activeSlot,
         accountUserId: activeAccount?.userId,
-        accountName: activeAccount?.name ?? 'Mithka X',
+        accountName: activeAccount?.name ?? 'Mithka',
         accountAvatarPath: activeAccount?.avatarPath,
         chatId: chat.id,
         title: chat.title,
