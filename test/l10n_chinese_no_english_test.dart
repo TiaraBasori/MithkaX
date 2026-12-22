@@ -37,6 +37,7 @@ const _allowedPhrases = {
   'ML Kit',
   'Mithka X',
   'RTMP URL',
+  'AI API',
   'Telegram AI',
   'Telegram API',
   'Telegram Business',
