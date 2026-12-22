@@ -237,6 +237,12 @@ class FilterRulePackStore extends ChangeNotifier {
   /// could not complete: the catalog is missing, or a pack still fails after
   /// the channel and batch retries. Packs that did download stay cached and
   /// usable — a partial batch is NOT reported as a total failure.
+  ///
+  /// The progress callback drives the master button's PACKS ring: per-pack
+  /// byte progress fills the current pack's slice, but it is capped below a
+  /// full slice until the pack actually completes, and the overall fraction
+  /// only reaches 1.0 on a fully-cached batch — byte progress alone can
+  /// claim a full ring for a pack whose copy never landed.
   Future<bool> downloadAllPacks({
     bool forceRefresh = false,
     void Function(double progress)? onProgress,
@@ -278,8 +284,13 @@ class FilterRulePackStore extends ChangeNotifier {
         );
         if (!downloaded) failed.add(pack);
         done++;
-        _downloadProgress = done / total;
-        onProgress?.call(done / total);
+        // The PACK step: the ring advances by whole packs. A failed pack
+        // steps it forward too (the batch moves on), but the fraction
+        // reaches 1.0 ONLY when the last pack of a fully successful batch
+        // completes — a failed pack keeps it below.
+        final packFraction = downloaded ? done / total : (done - 1) / total;
+        _downloadProgress = packFraction;
+        onProgress?.call(packFraction);
         notifyListeners();
       }
       // One retry round for the packs that failed the first pass: a
@@ -298,6 +309,14 @@ class FilterRulePackStore extends ChangeNotifier {
           );
         }
       }
+      // The retry round recovered zero or more packs: the ring follows the
+      // final cached state (per-packs progress is meaningless in a
+      // per-message retry sweep), and only a fully cached batch reaches
+      // 1.0.
+      final cached = total - failed.length;
+      _downloadProgress = cached / total;
+      onProgress?.call(cached / total);
+      notifyListeners();
       syncPackRules();
       return failed.isEmpty;
     } finally {
@@ -429,12 +448,21 @@ class FilterRulePackStore extends ChangeNotifier {
       chatId: chatId,
       messageId: pack.channelMessageId,
       destPath: '${file.path}.tmp',
+      // Progress may arrive DURING the transfer only; the pack-complete
+      // report (1.0) comes from the caller's pack step once the copy has
+      // landed and been verified. A source that reports byte progress is
+      // fine — a source that reports 1.0 before the file exists would paint
+      // a full ring for a pack that never completes, so the forwarded
+      // callback stays clamped to the (already sub-1.0) byte channel.
       onProgress: onProgress,
     );
     if (bytes == null || bytes <= 0) return false;
     await file.parent.create(recursive: true);
     if (await file.exists()) await file.delete();
     await File('${file.path}.tmp').rename(file.path);
+    // The copy has landed and was renamed into place: the pack's own
+    // progress closes here, AFTER the artifact exists.
+    onProgress?.call(1.0);
     try {
       final rules = parseRules(await file.readAsString());
       _ruleCache[pack.id] = _PackRuleCache(

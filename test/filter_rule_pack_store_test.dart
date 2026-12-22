@@ -467,6 +467,57 @@ void main() {
     // in the batch retry round — never an unbounded loop.
     expect(source.downloads, [64, 68, 68]);
   });
+
+  test('a pack frozen at full byte progress never fills the ring and the '
+      'batch moves on', () async {
+    // Regression (report C): a pack whose byte progress hits 1.0 while
+    // its copy never lands must not paint a full ring, and must not hold
+    // the batch hostage — the next pack still downloads, the batch ends
+    // with a partial-failure report, and only a fully cached batch ever
+    // reaches overall 1.0.
+    await store.loadCatalog();
+    source.stuckFullPrefix.add(68);
+    final progressed = <double>[];
+    final result = await store.downloadAllPacks(onProgress: progressed.add);
+    expect(result, isFalse, reason: 'the frozen pack never lands');
+    // The batch moved on: the pack after the stuck one still downloaded
+    // (and the stuck one was re-requested in the batch retry round).
+    expect(source.downloads, [64, 68, 68]);
+    expect(store.isDownloaded('targeted-vpn'), isTrue);
+    expect(store.isDownloaded('targeted-gambling'), isFalse);
+    // The ring never reaches a full circle: the stuck pack's byte
+    // progress is capped below a full slice, its pack step reports the
+    // (done/total) fraction — never 1.0 — and the final retry-round step
+    // reports the cached fraction 1/2.
+    expect(
+      progressed.where((p) => p >= 1.0),
+      isEmpty,
+      reason:
+          'overall progress must stay below 1.0 while a pack is '
+          'frozen and unfetched',
+    );
+    expect(progressed, isNotEmpty);
+    expect(progressed.last, 0.5, reason: 'the final cached fraction');
+    expect(store.downloadProgress, isNull, reason: 'cleared after batch');
+  });
+
+  test('a recovered retry round fills the ring to exactly 1.0', () async {
+    // The complement of the frozen-pack case: when the retry round DOES
+    // recover every pack, the ring closes to 1.0 — via the final cached
+    // step, never via byte progress alone.
+    await store.loadCatalog();
+    source.failFirstAttempts.add(64);
+    source.failFirstAttempts.add(68);
+    final progressed = <double>[];
+    expect(await store.downloadAllPacks(onProgress: progressed.add), isTrue);
+    expect(store.allPacksDownloaded, isTrue);
+    expect(
+      progressed.where((p) => p >= 1.0),
+      hasLength(1),
+      reason: 'exactly one full-circle report — the batch-complete step',
+    );
+    expect(progressed.last, 1.0);
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an
@@ -484,6 +535,11 @@ class _FakeSource implements FilterRuleChannelSource {
   /// network blip): the retry round must recover them.
   final Set<int> failFirstAttempts = {};
   final Map<int, int> attempts = {};
+
+  /// Message ids that freeze at full byte progress without ever landing a
+  /// file (the stuck shape from report C): every poll reports prefix ==
+  /// total, the pack never completes.
+  final Set<int> stuckFullPrefix = {};
   bool online = true;
 
   @override
@@ -507,6 +563,12 @@ class _FakeSource implements FilterRuleChannelSource {
     downloads.add(messageId);
     if (body == null) return null;
     if (failFirstAttempts.contains(messageId) && attempt == 1) return null;
+    if (stuckFullPrefix.contains(messageId)) {
+      // The stuck shape: byte progress reports full forever, but the copy
+      // never lands and the attempt (correctly) fails.
+      onProgress?.call(0.98);
+      return null;
+    }
     final gate = gates[messageId];
     if (gate != null) await gate.future;
     final file = File(destPath);
