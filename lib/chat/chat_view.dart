@@ -2097,6 +2097,11 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   /// scales up from 94% and fades, then reverses on the way out. The reference
   /// client only fades, but the plate also moves with the separator it takes
   /// over, so a stationary fade read as a pop.
+  ///
+  /// The exit fade is slower than the entrance: the plate leaving is the last
+  /// thing the eye was reading, so a 150 ms fade cut it short mid-glance. The
+  /// fade alone is slowed (240 ms); the slide/scale stays 180 ms so the plate
+  /// still leaves promptly, and the entrance keeps its snappy 150 ms.
   Widget _floatingPillTransition({
     required bool visible,
     required Widget child,
@@ -2110,7 +2115,15 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       child: AnimatedOpacity(
         key: animationKey,
         opacity: visible ? 1 : 0,
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 150),
+        // AnimatedOpacity takes one duration for both directions; deriving it
+        // from the target makes the implicit animation asymmetric — an
+        // entering plate snaps in at the old 150 ms, a leaving one fades
+        // through 240 ms.
+        duration: reduced
+            ? Duration.zero
+            : visible
+            ? const Duration(milliseconds: 150)
+            : const Duration(milliseconds: 240),
         curve: AppMotion.standard,
         child: AnimatedScale(
           scale: visible ? 1 : 0.94,
