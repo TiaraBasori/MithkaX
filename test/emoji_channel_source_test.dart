@@ -544,99 +544,96 @@ void main() {
       },
     );
 
-    test(
-      'deleteFile is skipped when the file is still being downloaded by '
-      'someone else (a concurrent user download from the chat view must not '
-      'be cancelled)',
-      () async {
-        // Regression (report 8): TDLib deleteFile cancels active transfers
-        // of the same file. The reader opening the picker while the metadata
-        // channel chat is open can be manually downloading the SAME document
-        // through the chat UI; our automatic download finishing first must
-        // not kill their transfer. The rule: our own completed copy releases
-        // the cache ONLY when nobody else is mid-transfer — otherwise skip
-        // the cleanup entirely (the next automatic download cleans it).
-        final tmpDir = await Directory.systemTemp.createTemp('emoji_busy');
-        addTearDown(() => tmpDir.delete(recursive: true));
-        final fakeTdPath = '${tmpDir.path}/td-cache.ttf';
-        File(fakeTdPath).writeAsBytesSync(List.filled(64, 9), flush: true);
-        final requests = <Map<String, dynamic>>[];
-        final source = EmojiChannelSource(
-          retryDelay: (_) => Duration.zero,
-          client: _ScriptedTdClient((request) async {
-            requests.add(Map<String, dynamic>.from(request));
-            switch (request['@type']) {
-              case 'getMessages':
-                return {
-                  '@type': 'messages',
-                  'messages': [
-                    {
-                      '@type': 'message',
-                      'id': 43 << 20,
-                      'content': {
-                        '@type': 'messageDocument',
+    test('deleteFile is skipped when the file is still being downloaded by '
+        'someone else (a concurrent user download from the chat view must not '
+        'be cancelled)', () async {
+      // Regression (report 8): TDLib deleteFile cancels active transfers
+      // of the same file. The reader opening the picker while the metadata
+      // channel chat is open can be manually downloading the SAME document
+      // through the chat UI; our automatic download finishing first must
+      // not kill their transfer. The rule: our own completed copy releases
+      // the cache ONLY when nobody else is mid-transfer — otherwise skip
+      // the cleanup entirely (the next automatic download cleans it).
+      final tmpDir = await Directory.systemTemp.createTemp('emoji_busy');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final fakeTdPath = '${tmpDir.path}/td-cache.ttf';
+      File(fakeTdPath).writeAsBytesSync(List.filled(64, 9), flush: true);
+      final requests = <Map<String, dynamic>>[];
+      final source = EmojiChannelSource(
+        retryDelay: (_) => Duration.zero,
+        client: _ScriptedTdClient((request) async {
+          requests.add(Map<String, dynamic>.from(request));
+          switch (request['@type']) {
+            case 'getMessages':
+              return {
+                '@type': 'messages',
+                'messages': [
+                  {
+                    '@type': 'message',
+                    'id': 43 << 20,
+                    'content': {
+                      '@type': 'messageDocument',
+                      'document': {
+                        '@type': 'document',
+                        'mime_type': 'font/ttf',
                         'document': {
-                          '@type': 'document',
-                          'mime_type': 'font/ttf',
-                          'document': {
-                            '@type': 'file',
-                            'id': 7777,
-                            'expected_size': 64,
-                          },
+                          '@type': 'file',
+                          'id': 7777,
+                          'expected_size': 64,
                         },
                       },
                     },
-                  ],
-                };
-              case 'downloadFile':
-                return {
-                  '@type': 'file',
-                  'id': 7777,
-                  'local': {
-                    '@type': 'localFile',
-                    'path': '',
-                    'is_downloading_completed': false,
                   },
-                };
-              case 'getFile':
-                // Our copy landed, but the user's own download of the same
-                // file is still in flight: completed AND active at once.
-                return {
-                  '@type': 'file',
-                  'id': 7777,
-                  'size': 64,
-                  'local': {
-                    '@type': 'localFile',
-                    'path': fakeTdPath,
-                    'is_downloading_active': true,
-                    'is_downloading_completed': true,
-                  },
-                };
-            }
-            return {'@type': 'ok'};
-          }),
-        );
+                ],
+              };
+            case 'downloadFile':
+              return {
+                '@type': 'file',
+                'id': 7777,
+                'local': {
+                  '@type': 'localFile',
+                  'path': '',
+                  'is_downloading_completed': false,
+                },
+              };
+            case 'getFile':
+              // Our copy landed, but the user's own download of the same
+              // file is still in flight: completed AND active at once.
+              return {
+                '@type': 'file',
+                'id': 7777,
+                'size': 64,
+                'local': {
+                  '@type': 'localFile',
+                  'path': fakeTdPath,
+                  'is_downloading_active': true,
+                  'is_downloading_completed': true,
+                },
+              };
+          }
+          return {'@type': 'ok'};
+        }),
+      );
 
-        final bytes = await source.downloadFont(
-          chatId: -1,
-          messageId: 43,
-          destPath: '${tmpDir.path}/dest.ttf',
-        );
-        expect(
-          bytes,
-          64,
-          reason: 'the global copy lands regardless of the cache cleanup',
-        );
-        expect(File('${tmpDir.path}/dest.ttf').lengthSync(), 64);
-        expect(
-          requests.where((r) => r['@type'] == 'deleteFile'),
-          isEmpty,
-          reason:
-              'deleteFile would cancel the reader\'s in-flight manual '
-              'download of the same document',
-        );
-      },
-    );
+      final bytes = await source.downloadFont(
+        chatId: -1,
+        messageId: 43,
+        destPath: '${tmpDir.path}/dest.ttf',
+      );
+      expect(
+        bytes,
+        64,
+        reason: 'the global copy lands regardless of the cache cleanup',
+      );
+      expect(File('${tmpDir.path}/dest.ttf').lengthSync(), 64);
+      expect(
+        requests.where((r) => r['@type'] == 'deleteFile'),
+        isEmpty,
+        reason:
+            'deleteFile would cancel the reader\'s in-flight manual '
+            'download of the same document',
+      );
+    });
 
     test('a successful download releases the per-account TDLib cache copy, and '
         'a deleteFile failure never fails the download', () async {

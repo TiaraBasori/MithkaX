@@ -605,105 +605,100 @@ void main() {
       expect(File(destPath).readAsStringSync(), 're:vpn\n');
     });
 
-    test(
-      'deleteFile is skipped when the file is still being downloaded by '
-      'someone else (a concurrent user download from the chat view must not '
-      'be cancelled)',
-      () async {
-        // Regression (report 8): TDLib deleteFile cancels active transfers
-        // of the same file. The reader can be manually downloading the SAME
-        // document through the metadata channel chat while our pack batch
-        // runs; our automatic download finishing first must not kill their
-        // transfer. The rule: our own completed copy releases the cache
-        // ONLY when nobody else is mid-transfer — otherwise skip the
-        // cleanup entirely (the next automatic download cleans it).
-        final tmpDir = await Directory.systemTemp.createTemp(
-          'filter_rule_busy',
-        );
-        addTearDown(() => tmpDir.delete(recursive: true));
-        final fakeTdPath = '${tmpDir.path}/td-cache.txt';
-        const body = 're:vpn\nre:casino\n';
-        File(fakeTdPath).writeAsStringSync(body, flush: true);
-        final destPath = '${tmpDir.path}/dest.txt';
-        const expectedBytes = body.length;
-        final requests = <Map<String, dynamic>>[];
-        final source = FilterRuleChannelSource(
-          retryDelay: (_) => Duration.zero,
-          client: _ScriptedTdClient((request) async {
-            requests.add(Map<String, dynamic>.from(request));
-            switch (request['@type']) {
-              case 'getMessages':
-                return {
-                  '@type': 'messages',
-                  'messages': [
-                    {
-                      '@type': 'message',
-                      'id': 64 << 20,
-                      'content': {
-                        '@type': 'messageDocument',
+    test('deleteFile is skipped when the file is still being downloaded by '
+        'someone else (a concurrent user download from the chat view must not '
+        'be cancelled)', () async {
+      // Regression (report 8): TDLib deleteFile cancels active transfers
+      // of the same file. The reader can be manually downloading the SAME
+      // document through the metadata channel chat while our pack batch
+      // runs; our automatic download finishing first must not kill their
+      // transfer. The rule: our own completed copy releases the cache
+      // ONLY when nobody else is mid-transfer — otherwise skip the
+      // cleanup entirely (the next automatic download cleans it).
+      final tmpDir = await Directory.systemTemp.createTemp('filter_rule_busy');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final fakeTdPath = '${tmpDir.path}/td-cache.txt';
+      const body = 're:vpn\nre:casino\n';
+      File(fakeTdPath).writeAsStringSync(body, flush: true);
+      final destPath = '${tmpDir.path}/dest.txt';
+      const expectedBytes = body.length;
+      final requests = <Map<String, dynamic>>[];
+      final source = FilterRuleChannelSource(
+        retryDelay: (_) => Duration.zero,
+        client: _ScriptedTdClient((request) async {
+          requests.add(Map<String, dynamic>.from(request));
+          switch (request['@type']) {
+            case 'getMessages':
+              return {
+                '@type': 'messages',
+                'messages': [
+                  {
+                    '@type': 'message',
+                    'id': 64 << 20,
+                    'content': {
+                      '@type': 'messageDocument',
+                      'document': {
+                        '@type': 'document',
+                        'mime_type': 'text/plain',
                         'document': {
-                          '@type': 'document',
-                          'mime_type': 'text/plain',
-                          'document': {
-                            '@type': 'file',
-                            'id': 8888,
-                            'expected_size': expectedBytes,
-                          },
+                          '@type': 'file',
+                          'id': 8888,
+                          'expected_size': expectedBytes,
                         },
                       },
                     },
-                  ],
-                };
-              case 'downloadFile':
-                return {
-                  '@type': 'file',
-                  'id': 8888,
-                  'local': {
-                    '@type': 'localFile',
-                    'path': '',
-                    'is_downloading_completed': false,
                   },
-                };
-              case 'getFile':
-                // Our copy landed, but the user's own download of the same
-                // file is still in flight: completed AND active at once.
-                return {
-                  '@type': 'file',
-                  'id': 8888,
-                  'size': expectedBytes,
-                  'local': {
-                    '@type': 'localFile',
-                    'path': fakeTdPath,
-                    'is_downloading_active': true,
-                    'is_downloading_completed': true,
-                    'downloaded_prefix_size': expectedBytes,
-                  },
-                };
-            }
-            return {'@type': 'ok'};
-          }),
-        );
+                ],
+              };
+            case 'downloadFile':
+              return {
+                '@type': 'file',
+                'id': 8888,
+                'local': {
+                  '@type': 'localFile',
+                  'path': '',
+                  'is_downloading_completed': false,
+                },
+              };
+            case 'getFile':
+              // Our copy landed, but the user's own download of the same
+              // file is still in flight: completed AND active at once.
+              return {
+                '@type': 'file',
+                'id': 8888,
+                'size': expectedBytes,
+                'local': {
+                  '@type': 'localFile',
+                  'path': fakeTdPath,
+                  'is_downloading_active': true,
+                  'is_downloading_completed': true,
+                  'downloaded_prefix_size': expectedBytes,
+                },
+              };
+          }
+          return {'@type': 'ok'};
+        }),
+      );
 
-        final bytes = await source.downloadPack(
-          chatId: -1,
-          messageId: 64,
-          destPath: destPath,
-        );
-        expect(
-          bytes,
-          expectedBytes,
-          reason: 'the global copy lands regardless of the cache cleanup',
-        );
-        expect(File(destPath).readAsStringSync(), body);
-        expect(
-          requests.where((r) => r['@type'] == 'deleteFile'),
-          isEmpty,
-          reason:
-              'deleteFile would cancel the reader\'s in-flight manual '
-              'download of the same document',
-        );
-      },
-    );
+      final bytes = await source.downloadPack(
+        chatId: -1,
+        messageId: 64,
+        destPath: destPath,
+      );
+      expect(
+        bytes,
+        expectedBytes,
+        reason: 'the global copy lands regardless of the cache cleanup',
+      );
+      expect(File(destPath).readAsStringSync(), body);
+      expect(
+        requests.where((r) => r['@type'] == 'deleteFile'),
+        isEmpty,
+        reason:
+            'deleteFile would cancel the reader\'s in-flight manual '
+            'download of the same document',
+      );
+    });
 
     test(
       'a full prefix that never completes fails bounded, progress stays '

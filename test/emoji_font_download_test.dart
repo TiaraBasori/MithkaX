@@ -118,8 +118,8 @@ void main() {
       expect(downloads, ['23']);
       // A fresh catalog instance, as a second account's process state
       // would see the same global directory: still no new download.
-      final secondAccount =
-          EmojiFontCatalog.forTesting()..debugChannelSource = source;
+      final secondAccount = EmojiFontCatalog.forTesting()
+        ..debugChannelSource = source;
       await secondAccount.ensureFontDownloaded(apple);
       expect(
         downloads,
