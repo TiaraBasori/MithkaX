@@ -347,9 +347,12 @@ void main() {
       final downloadAll = store.downloadAllPacks();
 
       // Wait for the vpn pack (first in the catalog) to land while the
-      // gambling pack is held in flight.
+      // gambling pack is held in flight. Poll the STORE, not the fake's
+      // request log: the log records the request before the copy/parse
+      // completes, and on a slow shared runner that gap is real (this test
+      // flaked there exactly that way while passing dozens of local runs).
       var waited = 0;
-      while (!source.downloads.contains(64) && waited < 100) {
+      while (!store.isDownloaded('targeted-vpn') && waited < 300) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
         waited++;
       }
