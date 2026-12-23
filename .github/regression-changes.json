@@ -1,16 +1,1 @@
-[
-  {
-    "path": "test/chat/contacts_view_alignment_test.dart",
-    "before": "0fb4749110d9da8d7ebfbbeb80bfd46d1dc0c409",
-    "after": "0e1d30f56991d7a7bb920299373208551b702055",
-    "replacement": "test/chat/contacts_view_alignment_test.dart",
-    "reason": "The upstream merge adopted the uniform root-tab header resize (34 -> 38 on mobile) shared by all four root headers (root_tab_header_parity_test.dart), so the Contacts alignment test now expects AppMetric.chatHeaderAvatarSize() inside the unchanged 44pt hit target, with a macOS-variant case pinning the desktop 36pt artwork and the original search-pill alignment check kept. No test or assertion was removed."
-  },
-  {
-    "path": "test/chats_moments/channel_moments_feed_test.dart",
-    "before": "d101ec288b1a18fe0d35bb604462e2cc351a4090",
-    "after": "6843dbd0cac30eede492739e16a763e4f9c16d26",
-    "replacement": "test/chats_moments/channel_moments_feed_test.dart",
-    "reason": "The upstream moments feed was adopted this round (native feed plus the channel-history fallback the fork's pinned TDLib needs), so the fork's channel-history-only moments suite was replaced by upstream's fake-transport suite covering the native feed, read-position reporting and the fallback; coverage grew to 34 tests. The premium VipBadge expectations were stripped with the fork's badge-free design."
-  }
-]
+[]
