@@ -35,6 +35,8 @@ class TelegramCloudThemePreviewView extends StatelessWidget {
         builder: (previewContext) => SettingsPageScaffold(
           title: AppStringKeys.cloudThemePreviewTitle,
           onBack: () => Navigator.of(previewContext).pop(),
+          // A theme preview opened from a link, not a settings page.
+          showCloudSyncEntry: false,
           bottomNavigationBar: _applyBar(previewContext, colors),
           child: SettingsListView(
             children: [

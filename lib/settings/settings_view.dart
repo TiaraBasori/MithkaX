@@ -35,7 +35,6 @@ import 'advanced_settings_view.dart';
 import 'ai_translation/ai_settings_view.dart';
 import 'ai_translation/translation_settings_view.dart';
 import 'chat_folder_management_view.dart';
-import 'cloud_sync/cloud_sync_settings_view.dart';
 import 'desktop_hotkey_settings_view.dart';
 import 'developer_mode_controller.dart';
 import 'developer_settings_view.dart';
@@ -822,6 +821,9 @@ class _SettingsViewState extends State<SettingsView> {
       key: const ValueKey('settings-split-placeholder'),
       title: titleKey,
       showBackButton: false,
+      // The placeholder asks for a section; it is not a settings page, and a
+      // push here would land on the window's outer navigator, not the pane.
+      showCloudSyncEntry: false,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.section),
@@ -1038,24 +1040,6 @@ class _SettingsViewState extends State<SettingsView> {
             'import',
           ],
         ),
-      _SettingsDestination(
-        id: 'mithka-cloud-sync',
-        owner: _SettingsOwner.mithka,
-        group: 5,
-        order: 20,
-        titleKey: AppStringKeys.cloudSyncTitle,
-        icon: HeroAppIcons.cloud,
-        destination: () => const CloudSyncSettingsView(),
-        splitDestination: () =>
-            const CloudSyncSettingsView(showBackButton: false),
-        searchTerms: const [
-          'cloud sync',
-          'settings backup',
-          'backup settings',
-          'restore settings',
-          'sync settings',
-        ],
-      ),
       _SettingsDestination(
         id: 'telegram-language',
         owner: _SettingsOwner.telegram,
@@ -1572,11 +1556,7 @@ const _settingsCategoryDefinitions = <_SettingsCategoryDefinition>[
     titleKey: AppStringKeys.settingsDataAndStorage,
     icon: HeroAppIcons.compactDisc,
     selectedIcon: HeroAppIcons.solidCompactDisc,
-    destinationIds: [
-      'mithka-data-storage',
-      'mithka-account-backup',
-      'mithka-cloud-sync',
-    ],
+    destinationIds: ['mithka-data-storage', 'mithka-account-backup'],
   ),
   _SettingsCategoryDefinition(
     id: 'language',

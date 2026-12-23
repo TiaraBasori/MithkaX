@@ -103,6 +103,8 @@ class _MessageHistoryRevisionViewState
     return SettingsPageScaffold(
       title: AppStringKeys.historyRevisionsTitle.l10n(context),
       onBack: () => Navigator.of(context).pop(),
+      // A message-history surface, not a settings page.
+      showCloudSyncEntry: false,
       child: SettingsListView(
         children: [
           if (entry.events.isEmpty)

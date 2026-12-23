@@ -104,6 +104,8 @@ class _ChatThemeViewState extends State<ChatThemeView> {
     return SettingsPageScaffold(
       title: AppStringKeys.chatThemeTitle,
       onBack: () => Navigator.of(context).pop(),
+      // A chat appearance page, not a settings page.
+      showCloudSyncEntry: false,
       bottomNavigationBar: _applyBar(),
       child: _loaded
           ? SettingsListView(

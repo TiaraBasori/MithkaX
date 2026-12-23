@@ -21,6 +21,7 @@ import '../platform/ohos_support.dart';
 import 'appearance/app_icon_controller.dart';
 import 'appearance/appearance_view.dart';
 import 'chat_folder_management_view.dart';
+import 'cloud_sync/cloud_sync_settings_view.dart';
 import 'privacy_security/auto_delete_view.dart';
 
 /// Platform gates shared with the pages that render the rows: a search hit
@@ -73,6 +74,7 @@ Widget _chatListAppearance() => const ChatListAppearanceSettingsView();
 Widget _autoDelete() => const AutoDeleteView();
 Widget _chatFolderManagement() =>
     const ChatFolderManagementView(openFirstFolderEditor: true);
+Widget _cloudSync() => const CloudSyncSettingsView();
 
 const List<SettingsSearchEntry> kSettingsSearchEntries = [
   // ── 聊天行为 ──────────────────────────────────────────────────────────
@@ -581,11 +583,23 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     searchTerms: ['accounts', 'notifications from'],
   ),
 
-  // ── 设置云同步 ────────────────────────────────────────────────────────
+  // ── 设置云同步 ─────────────────────────────────────────────────────────
+  // The page is no longer a hub row: every settings page's header cloud icon
+  // is the entry. Search still finds the setting and opens the page directly,
+  // anchored under data & storage (the group that used to host the row).
   SettingsSearchEntry(
     titleKey: AppStringKeys.cloudSyncAuto,
-    destinationId: 'mithka-cloud-sync',
-    searchTerms: ['cloud sync', 'auto sync', 'settings backup', 'sync'],
+    destinationId: 'mithka-data-storage',
+    searchTerms: [
+      'cloud sync',
+      'auto sync',
+      'settings backup',
+      'backup settings',
+      'restore settings',
+      'sync settings',
+      'sync',
+    ],
+    open: _cloudSync,
   ),
 
   // ── 高级 ──────────────────────────────────────────────────────────────

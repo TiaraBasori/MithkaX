@@ -150,6 +150,8 @@ class _AnimatedAvatarCropViewState extends State<AnimatedAvatarCropView> {
         enabled: _sourceSize != null,
         onTap: _done,
       ),
+      // A full-canvas crop flow, not a settings page.
+      showCloudSyncEntry: false,
       constrainContent: false,
       child: ColoredBox(
         color: Colors.black,

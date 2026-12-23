@@ -141,6 +141,8 @@ class _QrLoginScannerViewState extends State<QrLoginScannerView>
     return SettingsPageScaffold(
       title: AppStringKeys.privacyScanLoginQr,
       onBack: () => Navigator.of(context).pop(false),
+      // A full-canvas camera scanner, not a settings page.
+      showCloudSyncEntry: false,
       constrainContent: false,
       child: Stack(
         children: [

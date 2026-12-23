@@ -102,6 +102,8 @@ class _ChatWallpaperColorViewState extends State<ChatWallpaperColorView> {
           ? AppStringKeys.chatWallpaperColor
           : AppStringKeys.chatWallpaperColorTitle,
       onBack: () => Navigator.of(context).pop(),
+      // A chat appearance page, not a settings page.
+      showCloudSyncEntry: false,
       bottomNavigationBar: _saveBar(c),
       child: SettingsListView(
         children: [

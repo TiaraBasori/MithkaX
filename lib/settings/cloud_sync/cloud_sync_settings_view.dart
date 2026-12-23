@@ -131,6 +131,9 @@ class _CloudSyncSettingsViewState extends State<CloudSyncSettingsView> {
         return SettingsPageScaffold(
           title: AppStringKeys.cloudSyncTitle,
           showBackButton: widget.showBackButton,
+          // The page itself is the cloud-sync entry's target, so it does not
+          // carry an icon pointing at itself.
+          showCloudSyncEntry: false,
           onBack: () => Navigator.of(context).pop(),
           child: SettingsListView(
             children: [

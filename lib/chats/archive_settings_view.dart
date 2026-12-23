@@ -161,6 +161,8 @@ class _ArchiveSettingsViewState extends State<ArchiveSettingsView> {
     return SettingsPageScaffold(
       title: AppStringKeys.archiveSettingsTitle,
       showBackButton: widget.showBackButton,
+      // Opened from the archived-chats surface, not from settings.
+      showCloudSyncEntry: false,
       onBack: () => Navigator.of(context).pop(),
       child: SettingsListView(
         children: [
