@@ -345,7 +345,16 @@ void main() {
     expect(source.downloads, [64]);
 
     gate.complete();
-    await settleIo(tester);
+    // A bounded wait for the batch to finish: on a slow shared CI runner the
+    // fixed 60-round settle budget can expire mid-chain (the same file has
+    // flaked there twice while passing dozens of local runs). Poll the store
+    // until the packs land or the generous budget runs out, then assert.
+    for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
     expect(store.allPacksDownloaded, isTrue);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Update'), findsOneWidget);
