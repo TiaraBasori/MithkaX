@@ -436,29 +436,70 @@ void main() {
     expect(folderFilter(model, 7).hasUnmutedUnread, isFalse);
   });
 
-  test('the hide-muted toggle drops only muted chats from the count', () async {
+  test(
+    'the global hide-muted switch drops muted chats from every folder',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      FolderMutedBadgeStore.shared.initialize(prefs);
+      final model = ChatListViewModel();
+      addTearDown(model.dispose);
+      model.meId = 42;
+      model.applyUpdateForTesting(badgeFoldersUpdate());
+      await model.ingestRawChatForTesting(unreadChat(11));
+      await model.ingestRawChatForTesting(unreadChat(12, muted: false));
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(folderFilter(model, 7).unreadChatCount, 2);
+
+      await FolderMutedBadgeStore.shared.setHidesMutedUnread(true);
+      expect(folderFilter(model, 7).unreadChatCount, 1);
+      expect(folderFilter(model, 7).hasUnmutedUnread, isTrue);
+      expect(
+        prefs.getBool('mithka.folderBadge.hideMutedUnreadGlobal.v1'),
+        isTrue,
+      );
+
+      await FolderMutedBadgeStore.shared.setHidesMutedUnread(false);
+      expect(folderFilter(model, 7).unreadChatCount, 2);
+      expect(
+        prefs.getBool('mithka.folderBadge.hideMutedUnreadGlobal.v1'),
+        isNull,
+      );
+    },
+  );
+
+  test('the global hide-muted switch applies to every folder badge', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     FolderMutedBadgeStore.shared.initialize(prefs);
     final model = ChatListViewModel();
     addTearDown(model.dispose);
     model.meId = 42;
-    model.applyUpdateForTesting(badgeFoldersUpdate());
-    await model.ingestRawChatForTesting(unreadChat(11));
-    await model.ingestRawChatForTesting(unreadChat(12, muted: false));
+    model.applyUpdateForTesting({
+      '@type': 'updateChatFolders',
+      'chat_folders': [
+        {'id': 7, 'title': 'Work'},
+        {'id': 8, 'title': 'Personal'},
+      ],
+      'main_chat_list_position': 0,
+    });
+    await model.ingestRawChatForTesting(unreadChat(11, folderId: 7));
+    await model.ingestRawChatForTesting(unreadChat(12, folderId: 8));
     await Future<void>.delayed(const Duration(milliseconds: 120));
-    expect(folderFilter(model, 7).unreadChatCount, 2);
-
-    await FolderMutedBadgeStore.shared.setHidesMutedUnread(42, 7, true);
     expect(folderFilter(model, 7).unreadChatCount, 1);
-    expect(folderFilter(model, 7).hasUnmutedUnread, isTrue);
-    expect(
-      prefs.getBool('mithka.folderBadge.hideMutedUnread.v1.user42.folder7'),
-      isTrue,
-    );
+    expect(folderFilter(model, 8).unreadChatCount, 1);
 
-    await FolderMutedBadgeStore.shared.setHidesMutedUnread(42, 7, false);
-    expect(folderFilter(model, 7).unreadChatCount, 2);
+    // Switch on: muted chats drop out of EVERY folder's badge.
+    await FolderMutedBadgeStore.shared.setHidesMutedUnread(true);
+    expect(folderFilter(model, 7).unreadChatCount, 0);
+    expect(folderFilter(model, 8).unreadChatCount, 0);
+    expect(folderFilter(model, 7).hasUnmutedUnread, isFalse);
+    expect(folderFilter(model, 8).hasUnmutedUnread, isFalse);
+
+    // Switch off: they count again in every folder.
+    await FolderMutedBadgeStore.shared.setHidesMutedUnread(false);
+    expect(folderFilter(model, 7).unreadChatCount, 1);
+    expect(folderFilter(model, 8).unreadChatCount, 1);
   });
 
   // --- Exclude-muted folder: a read mention must drop the muted chat ---

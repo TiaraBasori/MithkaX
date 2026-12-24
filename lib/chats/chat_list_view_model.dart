@@ -3918,9 +3918,9 @@ class ChatListViewModel extends ChangeNotifier {
   /// Telegram's folder badge is a count of unread *chats*, not messages: a
   /// chat with 50 unread messages still contributes 1. A muted chat counts
   /// towards the number but not towards [ChatFilterOption.hasUnmutedUnread],
-  /// which is what decides the badge's colour. The per-folder "hide muted
-  /// unread badge" preference ([FolderMutedBadgeStore]) drops muted chats from
-  /// the count entirely while keeping them visible in the folder. Native
+  /// which is what decides the badge's colour. The global "hide muted unread
+  /// badge" preference ([FolderMutedBadgeStore]) drops muted chats from the
+  /// count entirely for every folder tab while keeping them visible. Native
   /// positive folder positions and joined-chat visibility are authoritative,
   /// exactly as in `_projectChats`; independently reapplying folder rules would
   /// disagree with the visible list while metadata or positions are being
@@ -3928,16 +3928,13 @@ class ChatListViewModel extends ChangeNotifier {
   void _refreshFolderUnreadCounts() {
     var changed = false;
     final updated = <ChatFilterOption>[];
+    final hideMuted = FolderMutedBadgeStore.shared.hidesMutedUnread;
     for (final filter in _filters) {
       final folderId = filter.folderId;
       if (folderId == null) {
         updated.add(filter);
         continue;
       }
-      final hideMuted = FolderMutedBadgeStore.shared.hidesMutedUnread(
-        _meId,
-        folderId,
-      );
       var count = 0;
       var unmuted = false;
       final orders = _folderOrders[folderId];

@@ -31,21 +31,10 @@ String _chatFallbackTitle(int id) =>
     AppStrings.t(AppStringKeys.chatFolderManagementChatValue1, {'value1': id});
 
 class ChatFolderManagementView extends StatefulWidget {
-  const ChatFolderManagementView({
-    super.key,
-    this.service,
-    this.updates,
-    this.openFirstFolderEditor = false,
-  });
+  const ChatFolderManagementView({super.key, this.service, this.updates});
 
   final ChatFolderService? service;
   final Stream<Map<String, dynamic>>? updates;
-
-  /// The settings search's deep link for a setting that lives inside a
-  /// folder's editor, one level deeper than this list: once the folders have
-  /// loaded, push the first folder's editor so the searched setting's row is
-  /// on screen immediately. One back returns here to pick another folder.
-  final bool openFirstFolderEditor;
 
   @override
   State<ChatFolderManagementView> createState() =>
@@ -60,10 +49,6 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
   bool _loading = true;
   int _mainListPosition = 0;
   int _generation = 0;
-
-  /// Latches the one-shot deep link ([widget.openFirstFolderEditor]) after
-  /// its single attempt, so a later refresh never pushes an editor on its own.
-  bool _openedInitialFolder = false;
 
   /// Null only in a harness with no provider above it; the toggle then simply
   /// has nowhere to write.
@@ -130,11 +115,9 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
         _mainListPosition = _storedMainListPosition(serverPosition);
         _loading = false;
       });
-      _openInitialFolderIfRequested(update);
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() => _loading = false);
-      _openInitialFolderIfRequested(update);
       showToast(
         context,
         AppStrings.t(
@@ -150,29 +133,6 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
         ? TdClient.shared.latestChatFoldersUpdate
         : const <String, dynamic>{},
   );
-
-  /// Fires [widget.openFirstFolderEditor] exactly once, on the first load
-  /// that carries an authoritative folder snapshot: folder records come only
-  /// from a snapshot (`updateChatFolders` or the client's cached copy), so a
-  /// load without one knows nothing yet and keeps the link armed. With folders
-  /// present it opens the FIRST folder's editor — this list's own order, so
-  /// which editor opens is deterministic and one back returns here for the
-  /// others. With no folder there is nothing to key the preference by, so the
-  /// user stays on this list and its create state.
-  void _openInitialFolderIfRequested(Map<String, dynamic>? update) {
-    if (_openedInitialFolder) return;
-    final snapshot = update != null && update.isNotEmpty;
-    if (!snapshot && _folders.isEmpty) return;
-    // Latch however the first authoritative load ended: the user is
-    // navigating this page by then, and a later refresh pushing them into an
-    // editor would be a surprise, not a shortcut.
-    _openedInitialFolder = true;
-    if (!widget.openFirstFolderEditor || _folders.isEmpty) return;
-    // Never steal navigation: if the user already moved on (opened an editor
-    // themselves), the deep link has been overtaken and stays quiet.
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    unawaited(_edit(_folders.first));
-  }
 
   Future<void> _create({RecommendedFolder? recommendation}) async {
     final result = await Navigator.of(context).push<ChatFolderDraft>(
@@ -204,8 +164,7 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
   Future<void> _edit(ChatFolderRecord folder) async {
     // The settings search wraps the page it opens in a SettingsRevealTarget
     // so the matched row scrolls into view. A route pushed from here sits
-    // below that wrapper, so the editor would open without a target: forward
-    // it by hand — the searched row (the badge toggle) lives in the editor.
+    // below that wrapper, so forward the reveal target by hand.
     final reveal = SettingsRevealTarget.of(context);
     final editor = ChatFolderEditorView(
       folderId: folder.id,
@@ -391,6 +350,40 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
           ? const Center(child: AppActivityIndicator())
           : SettingsListView(
               children: [
+                SettingsSectionHeader.text(
+                  AppStrings.t(
+                    AppStringKeys.chatFolderManagementSectionUnreadBadge,
+                  ),
+                ),
+                _card(
+                  key: const ValueKey('folder-badge-global-switch'),
+                  children: [
+                    ListenableBuilder(
+                      listenable: FolderMutedBadgeStore.shared,
+                      builder: (_, __) => SettingsSwitchRow(
+                        key: const ValueKey(
+                          'folder-global-hide-muted-unread-badge',
+                        ),
+                        title: AppStrings.t(
+                          AppStringKeys
+                              .chatFolderManagementHideMutedUnreadBadge,
+                        ),
+                        value: FolderMutedBadgeStore.shared.hidesMutedUnread,
+                        subtitle: AppStrings.t(
+                          AppStringKeys
+                              .chatFolderManagementHideMutedUnreadBadgeHint,
+                        ),
+                        onChanged: (value) {
+                          unawaited(
+                            FolderMutedBadgeStore.shared.setHidesMutedUnread(
+                              value,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
                 _sectionTitle(
                   AppStrings.t(AppStringKeys.chatFolderManagementFolders),
                   key: const ValueKey('title'),
@@ -700,10 +693,6 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
   );
   late ChatFolderDraft _draft = widget.initial;
   final Map<int, String> _chatTitles = {};
-
-  /// The badge preference is account-scoped (folder ids are account-scoped),
-  /// so it is written for the account whose folder is being edited.
-  int? get _accountUserId => context.read<AccountStore?>()?.activeUserId;
 
   @override
   void initState() {
@@ -1027,38 +1016,6 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
                 () => _pickChat(included: false),
               ),
             ]),
-            if (widget.folderId != null) ...[
-              _section(
-                AppStrings.t(
-                  AppStringKeys.chatFolderManagementSectionUnreadBadge,
-                ),
-              ),
-              _card([
-                _toggle(
-                  AppStrings.t(
-                    AppStringKeys.chatFolderManagementHideMutedUnreadBadge,
-                  ),
-                  FolderMutedBadgeStore.shared.hidesMutedUnread(
-                    _accountUserId,
-                    widget.folderId!,
-                  ),
-                  (value) {
-                    unawaited(
-                      FolderMutedBadgeStore.shared.setHidesMutedUnread(
-                        _accountUserId,
-                        widget.folderId!,
-                        value,
-                      ),
-                    );
-                    setState(() {});
-                  },
-                  hint: AppStrings.t(
-                    AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
-                  ),
-                  key: const ValueKey('folder-hide-muted-unread-badge'),
-                ),
-              ]),
-            ],
             if (widget.folderId != null) ...[
               const SizedBox(height: AppSpacing.xl),
               _section(

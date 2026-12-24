@@ -1,7 +1,7 @@
 //
 //  folder_muted_badge_store.dart
 //
-//  Per-folder "hide muted unread badge" display preference on this device.
+//  App-wide "hide muted unread badge" display preference on this device.
 //
 //  This is a client-side badge preference, NOT Telegram's `exclude_muted`
 //  folder flag: `exclude_muted` removes muted chats from the folder entirely,
@@ -9,8 +9,9 @@
 //  folder tab's unread-chat badge. It therefore lives in this app's preference
 //  store, never in the folder draft sent to TDLib.
 //
-//  Keyed by the stable Telegram user id as well as the folder id, because
-//  folder ids are account-scoped — the same shape as the local folder order.
+//  One switch controls every folder tab: muted chats are excluded from all
+//  unread badges at once, or counted in all of them. It is not per-account and
+//  not per-folder — a single boolean for the whole app.
 //
 
 import 'package:flutter/foundation.dart';
@@ -19,56 +20,54 @@ import 'package:shared_preferences/shared_preferences.dart';
 class FolderMutedBadgeStore extends ChangeNotifier {
   FolderMutedBadgeStore();
 
-  /// The app-wide store; the chat list model and the folder editor share it.
+  /// The app-wide store; the chat list model and the folder management page
+  /// share it.
   static final FolderMutedBadgeStore shared = FolderMutedBadgeStore();
 
-  static const String _prefix = 'mithka.folderBadge.hideMutedUnread.v1.user';
+  static const String _key = 'mithka.folderBadge.hideMutedUnreadGlobal.v1';
+
+  /// Legacy per-user/per-folder pref keys that the global switch replaces.
+  static const String _legacyPrefix =
+      'mithka.folderBadge.hideMutedUnread.v1.user';
 
   SharedPreferences? _prefs;
-  final Map<String, bool> _cache = {};
+  bool _value = false;
 
   void initialize(SharedPreferences prefs) {
     _prefs = prefs;
+    // Drop any dead per-folder keys left by the old per-folder toggle. The
+    // global key defaults to false (muted chats count), the historical
+    // behavior — legacy values are not merged into it.
+    final legacy = prefs
+        .getKeys()
+        .where((key) => key.startsWith(_legacyPrefix))
+        .toList();
+    for (final key in legacy) {
+      prefs.remove(key);
+    }
+    _value = prefs.getBool(_key) ?? false;
   }
 
-  static String _key(int userId, int folderId) =>
-      '$_prefix$userId.folder$folderId';
+  /// Whether muted chats are excluded from every folder tab's unread-chat
+  /// badge. Defaults to false (muted chats count), the historical behavior.
+  bool get hidesMutedUnread => _value;
 
-  /// Whether muted chats are excluded from [folderId]'s unread-chat badge for
-  /// [userId]. Defaults to false (muted chats count), the historical behavior.
-  bool hidesMutedUnread(int? userId, int folderId) {
-    if (userId == null) return false;
-    final key = _key(userId, folderId);
-    final cached = _cache[key];
-    if (cached != null) return cached;
-    final prefs = _prefs;
-    if (prefs == null) return false;
-    final stored = prefs.getBool(key) ?? false;
-    _cache[key] = stored;
-    return stored;
-  }
-
-  /// Remembers the choice for this account's folder and notifies listeners so
-  /// the chat list re-counts the badge without waiting for a server update.
-  Future<void> setHidesMutedUnread(
-    int? userId,
-    int folderId,
-    bool value,
-  ) async {
-    if (userId == null) return;
-    if (hidesMutedUnread(userId, folderId) == value) return;
-    final key = _key(userId, folderId);
-    _cache[key] = value;
+  /// Remembers the choice app-wide and notifies listeners so the chat list
+  /// re-counts every folder badge without waiting for a server update.
+  Future<void> setHidesMutedUnread(bool value) async {
+    if (_value == value) return;
+    _value = value;
     notifyListeners();
     if (value) {
-      await _prefs?.setBool(key, true);
+      await _prefs?.setBool(_key, true);
     } else {
-      await _prefs?.remove(key);
+      await _prefs?.remove(_key);
     }
   }
 
   @visibleForTesting
   void clearForTesting() {
-    _cache.clear();
+    _value = false;
+    _prefs = null;
   }
 }
