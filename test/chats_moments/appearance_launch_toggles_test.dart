@@ -66,7 +66,7 @@ void main() {
     expect(theme.restoreLastFolderOnLaunch, isTrue);
   });
 
-  testWidgets('unread rounding is on until the reader turns it off', (
+  testWidgets('large unread counts are short until the reader picks another', (
     tester,
   ) async {
     final theme = await _pump(tester, const ChatListAppearanceSettingsView());
@@ -77,7 +77,9 @@ void main() {
 
     await tester.tap(row);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('99+').last);
+    await tester.pumpAndSettle();
 
-    expect(theme.roundUnreadCounts, isFalse);
+    expect(theme.formatUnreadCount(4777), '99+');
   });
 }

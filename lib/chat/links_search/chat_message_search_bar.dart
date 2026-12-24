@@ -588,7 +588,7 @@ class _ChatSearchField extends StatelessWidget {
       height: AppMetric.searchHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: c.searchFill,
+        color: c.insetFill,
         borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
           color: controller.focusNode.hasFocus
@@ -643,7 +643,7 @@ class _ChatSearchField extends StatelessWidget {
               onTap: controller.clear,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               child: SizedBox.square(
-                dimension: 20,
+                dimension: 24,
                 child: Center(
                   child: AppIcon(
                     HeroAppIcons.xmark,
@@ -885,7 +885,7 @@ class ChatSearchResultsPane extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyle.callout(
                           c.textPrimary,
-                          weight: AppTextWeight.semibold,
+                          weight: AppTextWeight.medium,
                         ),
                       ),
                     ),
@@ -1044,7 +1044,7 @@ class ChatSearchResultRow extends StatelessWidget {
                         query: query,
                         matchStyle: TextStyle(
                           color: AppTheme.brand,
-                          fontWeight: AppTextWeight.semibold,
+                          fontWeight: AppTextWeight.medium,
                         ),
                       ),
                     ),
@@ -1104,7 +1104,7 @@ Future<void> showChatSearchResultsSheet({
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyle.callout(
                       sheetContext.colors.textPrimary,
-                      weight: AppTextWeight.semibold,
+                      weight: AppTextWeight.medium,
                     ),
                   ),
                 ),

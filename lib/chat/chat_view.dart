@@ -53,6 +53,8 @@ import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
 import '../components/app_press_ripple.dart';
 import '../components/confirm_dialog.dart';
+import '../components/desktop_affordances.dart';
+import '../components/error_toast.dart';
 import '../components/full_page_back_swipe.dart';
 import '../components/photo_avatar.dart';
 import '../components/settings_window_chrome.dart';
@@ -93,6 +95,7 @@ import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/content_size.dart';
 import '../theme/date_text.dart';
+import '../theme/saved_messages_identity.dart';
 import '../theme/telegram_cloud_theme.dart';
 import '../theme/theme_controller.dart';
 import 'admin/channel_direct_messages_service.dart';
@@ -680,13 +683,13 @@ class WideGroupChatHeaderActions extends StatelessWidget {
                       ? AppStringKeys.chatInfoChannelAnnouncement
                       : AppStringKeys.chatInfoGroupAnnouncement)
                   .l10n(context),
-          icon: HeroAppIcons.grip,
+          icon: HeroAppIcons.users,
           onTap: onToggleContext!,
         ),
       _ChatHeaderAction(
         key: const ValueKey('chatHeaderFullInfo'),
         label: AppStringKeys.chatInfoTitle.l10n(context),
-        icon: HeroAppIcons.gear,
+        icon: HeroAppIcons.circleInfo,
         onTap: onOpenFullInfo,
       ),
     ],
@@ -708,15 +711,18 @@ class _ChatHeaderAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppInteractiveSurface(
-      semanticLabel: label,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: SizedBox(
-        width: math.max(44, AppMetric.hitTarget),
-        height: math.max(44, AppMetric.hitTarget),
-        child: Center(
-          child: AppIcon(icon, size: AppIconSize.nav, color: c.textPrimary),
+    return DesktopTooltip(
+      message: label,
+      child: AppInteractiveSurface(
+        semanticLabel: label,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: SizedBox(
+          width: math.max(44, AppMetric.hitTarget),
+          height: math.max(44, AppMetric.hitTarget),
+          child: Center(
+            child: AppIcon(icon, size: AppIconSize.nav, color: c.textPrimary),
+          ),
         ),
       ),
     );
@@ -2379,6 +2385,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
           (_vm.canForwardContent || _protectedCopyEnabled) &&
           _isRepeatTail(messageIndex),
       onRepeat: () => _vm.repeatMessage(message),
+      onResend: () => unawaited(_resendMessage(message)),
       onLongPress: _isSelecting ? null : _showActionMenuForMessage,
       onDesktopQuoteChanged: _handleDesktopQuoteChanged,
       mobileTextSelectionAreaKey: mobileSelectionKey,
@@ -2720,6 +2727,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
               backgroundColor: c.inputBarBackground,
               resizeToAvoidBottomInset: true,
               body: ChatWallpaperBackground(
+                measuresPhoto: true,
                 wallpaper: _effectiveWallpaper(),
                 fallbackColor: c.chatBackground,
                 brightness: Theme.of(context).brightness,
@@ -2943,6 +2951,18 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     List<OutgoingAttachment> attachments,
   ) async {
     if (!_vm.canSendMessages || attachments.isEmpty || !mounted) return;
+    if (!await _vm.prepareMessageSend() || !mounted) return;
+    if (_vm.requiresPaidMessage) {
+      final confirmed = await confirmDialog(
+        context,
+        title: AppStrings.t(AppStringKeys.composerSendPaidMessageQuestion),
+        message: AppStrings.t(AppStringKeys.composerPaidMessageCost, {
+          'value1': _vm.paidMessageStarCount,
+        }),
+        confirmText: AppStrings.t(AppStringKeys.composerSend),
+      );
+      if (!confirmed || !mounted) return;
+    }
     final preview = await Navigator.of(context).push<MediaSendPreviewResult>(
       MaterialPageRoute(
         fullscreenDialog: true,
@@ -3083,7 +3103,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       showToast(
         context,
         AppStrings.t(AppStringKeys.sensitiveContentUnblockFailed, {
-          'value1': error.toString(),
+          'value1': error,
         }),
       );
     }
@@ -3943,7 +3963,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
               style: TextStyle(
                 color: c.textPrimary,
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 letterSpacing: 0.2,
               ),
             ),
@@ -4044,7 +4064,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: AppTextSize.caption,
-                      fontWeight: AppTextWeight.semibold,
+                      fontWeight: AppTextWeight.medium,
                     ),
                   ),
                 ],
@@ -4198,7 +4218,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       child: Row(
         children: [
           AppIcon(
-            paused ? HeroAppIcons.pause : HeroAppIcons.code,
+            paused ? HeroAppIcons.pause : HeroAppIcons.bot,
             size: 18,
             color: paused ? c.textSecondary : AppTheme.brand,
           ),
@@ -4261,13 +4281,13 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: AppTheme.brand,
-            borderRadius: BorderRadius.circular(23),
+            borderRadius: BorderRadius.circular(AppRadius.card),
           ),
           child: Text(
             AppStringKeys.startButton.l10n(context),
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: AppTheme.onBrand,
             ),
           ),
@@ -4306,14 +4326,14 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
           height: 46,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: requested ? c.searchFill : AppTheme.brand,
-            borderRadius: BorderRadius.circular(23),
+            color: requested ? c.insetFill : AppTheme.brand,
+            borderRadius: BorderRadius.circular(AppRadius.card),
           ),
           child: Text(
             AppStrings.t(label),
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: requested ? c.textSecondary : AppTheme.onBrand,
             ),
           ),
@@ -4414,14 +4434,14 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 28),
                   decoration: BoxDecoration(
-                    color: requested ? c.searchFill : AppTheme.brand,
+                    color: requested ? c.insetFill : AppTheme.brand,
                     borderRadius: BorderRadius.circular(AppRadius.xxl),
                   ),
                   child: Text(
                     AppStrings.t(label),
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: requested ? c.textSecondary : AppTheme.onBrand,
                     ),
                   ),
@@ -4605,7 +4625,13 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   Widget _headerTitleBlock(String subtitle, bool actionActive) {
     final c = context.colors;
-    final serverTitle = _vm.displayTitle;
+    final showsSavedMessages = SavedMessagesIdentity.shownFor(
+      context,
+      isOwnChat: _vm.isSavedMessages && _vm.forumTopicId == null,
+    );
+    final serverTitle = showsSavedMessages
+        ? AppStrings.t(AppStringKeys.savedMessages)
+        : _vm.displayTitle;
     final displayTitle =
         _vm.forumTopicId == null && _vm.isGroup && !_vm.isChannel
         ? context.watch<GroupRemarkController?>()?.displayTitleFor(
@@ -4915,6 +4941,10 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       // bar (`pinnedMessageView` long-click → `openPinnedMessagesList`); the
       // tap stays "scroll to the pinned message".
       onLongPress: () {
+        unawaited(AppHaptics.tap());
+        unawaited(_openPinnedMessages());
+      },
+      onSecondaryTap: () {
         unawaited(AppHaptics.tap());
         unawaited(_openPinnedMessages());
       },
@@ -5857,29 +5887,33 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     final content = _actionOverlaySnapshot;
     if (content == null) return const SizedBox.shrink();
     return Positioned.fill(
-      child: ChatActionOverlayGestureLayer(
-        selectionAreaKey: _mobileTextSelectionMessageId == null
-            ? null
-            : _mobileTextSelectionAreaKey,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                key: const ValueKey('message-action-dismiss-layer'),
-                behavior: HitTestBehavior.opaque,
-                onTap: _dismissActionOverlay,
-                child: const SizedBox.expand(),
+      child: EscapeToDismiss.menu(
+        enabled: liveTarget != null,
+        onDismiss: _dismissActionOverlay,
+        child: ChatActionOverlayGestureLayer(
+          selectionAreaKey: _mobileTextSelectionMessageId == null
+              ? null
+              : _mobileTextSelectionAreaKey,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const ValueKey('message-action-dismiss-layer'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _dismissActionOverlay,
+                  child: const SizedBox.expand(),
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: MessageActionMenuPresentation(
-                visible: liveTarget != null,
-                anchor: _actionAnchor,
-                onExitComplete: _handleActionOverlayExitComplete,
-                child: content,
+              Positioned.fill(
+                child: MessageActionMenuPresentation(
+                  visible: liveTarget != null,
+                  anchor: _actionAnchor,
+                  onExitComplete: _handleActionOverlayExitComplete,
+                  child: content,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

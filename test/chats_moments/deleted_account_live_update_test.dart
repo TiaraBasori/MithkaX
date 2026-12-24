@@ -166,7 +166,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ChatInputBar), findsNothing);
-      expect(find.text('Deleted Account'), findsWidgets);
+      expect(find.text('Deleted account'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('chatHeaderMenu')));
       await tester.pumpAndSettle();
       expect(

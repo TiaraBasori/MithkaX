@@ -83,7 +83,9 @@ class ChatViewAppearanceSettingsView extends StatelessWidget {
       key: const ValueKey('appearance-avatar-preview-menu'),
       title: AppStrings.t(AppStringKeys.appearanceAvatarPreviewMenu),
       subtitle: AppStrings.t(
-        AppStringKeys.appearanceAvatarPreviewMenuDescription,
+        isDesktopTargetPlatform()
+            ? AppStringKeys.appearanceAvatarPreviewMenuDescriptionDesktop
+            : AppStringKeys.appearanceAvatarPreviewMenuDescription,
       ),
       value: theme.avatarPreviewMenuEnabled,
       leading: const SettingsLeadingIcon(icon: HeroAppIcons.circleUser),
@@ -337,22 +339,36 @@ class ChatListAppearanceSettingsView extends StatelessWidget {
                 theme.unreadBadgeShowsChatCount,
                 (value) => theme.unreadBadgeShowsChatCount = value,
               ),
-              appearance._toggleRow(
-                context,
-                HeroAppIcons.bell.data,
-                AppStrings.t(AppStringKeys.appearanceCapUnreadCountAt99),
-                theme.capUnreadBadgeAt99,
-                (value) => theme.capUnreadBadgeAt99 = value,
-              ),
-              appearance._toggleRow(
-                context,
-                HeroAppIcons.bell.data,
-                AppStrings.t(AppStringKeys.appearanceRoundUnreadCounts),
-                theme.roundUnreadCounts,
-                (value) => theme.roundUnreadCounts = value,
-                subtitle: AppStrings.t(
-                  AppStringKeys.appearanceRoundUnreadCountsHint,
-                ),
+              // The labels are examples of 4777, which needs no translation.
+              SettingsSelectionRow<({bool cap, bool round})>(
+                key: const ValueKey('large-unread-counts'),
+                leading: const SettingsLeadingIcon(icon: HeroAppIcons.bell),
+                title: AppStrings.t(AppStringKeys.appearanceCapUnreadCountAt99),
+                value: theme.formatUnreadCount(4777),
+                options: [
+                  SettingsSelectionOption(
+                    id: 'large-unread-short',
+                    value: (cap: false, round: true),
+                    label: formatShortCount(4777),
+                  ),
+                  const SettingsSelectionOption(
+                    id: 'large-unread-capped',
+                    value: (cap: true, round: false),
+                    label: '99+',
+                  ),
+                  const SettingsSelectionOption(
+                    id: 'large-unread-exact',
+                    value: (cap: false, round: false),
+                    label: '4777',
+                  ),
+                ],
+                isSelected: (option) => theme.roundUnreadCounts
+                    ? option.round
+                    : !option.round && option.cap == theme.capUnreadBadgeAt99,
+                onSelected: (option) {
+                  theme.capUnreadBadgeAt99 = option.cap;
+                  theme.roundUnreadCounts = option.round;
+                },
               ),
             ]),
           ),
@@ -733,13 +749,11 @@ extension _DisplayAppearanceHelpers on AppearanceView {
     );
   }
 
-  Widget _interfaceSizePreview(BuildContext context, ThemeController theme) {
+  Widget _interfaceSizePreview(BuildContext context) {
     final c = context.colors;
     return _previewCard(
       context,
-      title: AppStrings.t(AppStringKeys.appearanceInterfaceSize),
-      value: theme.interfaceScale,
-      valueLabel: InterfaceScaleSteps.percent(theme.interfaceScale),
+      title: AppStrings.t(AppStringKeys.contentSizePreview),
       child: Container(
         decoration: BoxDecoration(
           color: c.groupedBackground,
@@ -768,7 +782,7 @@ extension _DisplayAppearanceHelpers on AppearanceView {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: AppTextSize.bodyLarge,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: c.textPrimary,
                         ),
                       ),
@@ -807,7 +821,7 @@ extension _DisplayAppearanceHelpers on AppearanceView {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppTextSize.bodyLarge,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: c.textPrimary,
                           ),
                         ),
@@ -844,8 +858,6 @@ extension _DisplayAppearanceHelpers on AppearanceView {
   Widget _previewCard(
     BuildContext context, {
     required String title,
-    required double value,
-    String? valueLabel,
     required Widget child,
   }) {
     final c = context.colors;
@@ -854,27 +866,12 @@ extension _DisplayAppearanceHelpers on AppearanceView {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: AppTextSize.footnote,
-                    fontWeight: FontWeight.w600,
-                    color: c.textSecondary,
-                  ),
-                ),
-              ),
-              Text(
-                valueLabel ?? '${(value * 100).round()}%',
-                style: TextStyle(
-                  fontSize: AppTextSize.footnote,
-                  color: AppTheme.brand,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: AppTextSize.footnote,
+              color: c.textSecondary,
+            ),
           ),
           const SizedBox(height: AppSpacing.xl),
           child,
@@ -902,18 +899,11 @@ extension _DisplayAppearanceHelpers on AppearanceView {
     bool selected,
     VoidCallback onTap,
   ) {
-    return SettingsRow(
+    return SettingsChoiceRow(
       title: label,
       leading: SettingsLeadingIcon(icon: AppIconData(icon)),
+      selected: selected,
       onTap: onTap,
-      showChevron: false,
-      trailing: selected
-          ? AppIcon(
-              HeroAppIcons.check,
-              size: AppIconSize.lg,
-              color: AppTheme.brand,
-            )
-          : null,
     );
   }
 

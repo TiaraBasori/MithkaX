@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,8 @@ import '../components/app_confirm_dialog.dart';
 import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
 import '../components/chat_folder_icons.dart';
+import '../components/empty_state.dart';
+import '../components/labeled_tap.dart';
 import '../components/toast.dart';
 import '../components/ui_components.dart';
 import '../l10n/app_localizations.dart';
@@ -20,6 +23,7 @@ import '../tdlib/json_helpers.dart';
 import '../tdlib/td_client.dart';
 import '../tdlib/td_models.dart';
 import '../theme/app_theme.dart';
+import '../theme/saved_messages_identity.dart';
 import 'chat_folder_service.dart';
 
 /// Stand-in title for a chat whose real title has not been resolved yet.
@@ -535,7 +539,7 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
           Expanded(
             child: Text(
               AppStrings.t(AppStringKeys.chatFolderManagementAllChats),
-              style: AppTextStyle.bodyLarge(c.textPrimary),
+              style: SettingsMetrics.title(c.textPrimary),
             ),
           ),
         ],
@@ -577,7 +581,7 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
                   folder.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.bodyLarge(c.textPrimary),
+                  style: SettingsMetrics.title(c.textPrimary),
                 ),
               ),
             ),
@@ -622,7 +626,7 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
                 children: [
                   Text(
                     folder.draft.title,
-                    style: AppTextStyle.bodyLarge(c.textPrimary),
+                    style: SettingsMetrics.title(c.textPrimary),
                   ),
                   if (folder.description.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
@@ -657,7 +661,7 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
   Widget _card({required Key key, required List<Widget> children}) =>
       SettingsCard(key: key, children: children);
 
-  Widget _divider() => Container(height: 0.5, color: context.colors.divider);
+  Widget _divider() => const SettingsDivider.text();
 }
 
 class ChatFolderEditorView extends StatefulWidget {
@@ -723,7 +727,11 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
     Future<void> resolve(int id) async {
       try {
         final chat = await widget.service.getChat(id);
-        _chatTitles[id] = chat.str('title') ?? _chatFallbackTitle(id);
+        final summary = await flagOwnChat(TDParse.chat(chat));
+        _chatTitles[id] =
+            summary?.visibleTitle ??
+            chat.str('title') ??
+            _chatFallbackTitle(id);
       } catch (_) {
         _chatTitles[id] = _chatFallbackTitle(id);
       }
@@ -855,18 +863,12 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
             : AppStringKeys.chatFolderManagementEditFolder,
       ),
       onBack: () => Navigator.of(context).pop(),
-      trailing: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _save,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          child: Text(
-            AppStrings.t(AppStringKeys.accentColorPickerSave),
-            style: AppTextStyle.bodyLarge(
-              AppTheme.brand,
-              weight: AppTextWeight.semibold,
-            ),
-          ),
+      trailing: ListenableBuilder(
+        listenable: _title,
+        builder: (context, _) => SettingsHeaderAction(
+          label: AppStringKeys.accentColorPickerSave,
+          enabled: _title.text.trim().isNotEmpty,
+          onTap: _save,
         ),
       ),
       child: SettingsListView(
@@ -877,7 +879,7 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
               key: const ValueKey('folder-name'),
               controller: _title,
               maxLength: 12,
-              style: AppTextStyle.bodyLarge(c.textPrimary),
+              style: SettingsMetrics.title(c.textPrimary),
               decoration: InputDecoration(
                 border: InputBorder.none,
                 hintText: AppStrings.t(AppStringKeys.chatInfoFolderNameLabel),
@@ -885,7 +887,6 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
               ),
             ),
           ]),
-          const SizedBox(height: AppSpacing.xl),
           _section(AppStrings.t(AppStringKeys.chatFolderManagementSectionIcon)),
           _card([
             Padding(
@@ -900,7 +901,6 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
             ),
           ]),
           if (!widget.appearanceOnly) ...[
-            const SizedBox(height: AppSpacing.xl),
             _section(
               AppStrings.t(AppStringKeys.chatFolderManagementSectionTagColor),
             ),
@@ -917,11 +917,10 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
                 ),
               ),
             ]),
-            const SizedBox(height: AppSpacing.xl),
             _section(
               AppStrings.t(AppStringKeys.chatFolderManagementSectionInclude),
             ),
-            _card([
+            _rowsCard([
               _toggle(
                 AppStrings.t(AppStringKeys.chatFolderManagementIncludeContacts),
                 _draft.includeContacts,
@@ -982,11 +981,10 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
                 () => _pickChat(included: true),
               ),
             ]),
-            const SizedBox(height: AppSpacing.xl),
             _section(
               AppStrings.t(AppStringKeys.chatFolderManagementSectionExclude),
             ),
-            _card([
+            _rowsCard([
               _toggle(
                 AppStrings.t(
                   AppStringKeys.chatFolderManagementExcludeMutedChats,
@@ -1030,7 +1028,6 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
               ),
             ]),
             if (widget.folderId != null) ...[
-              const SizedBox(height: AppSpacing.xl),
               _section(
                 AppStrings.t(
                   AppStringKeys.chatFolderManagementSectionUnreadBadge,
@@ -1067,7 +1064,7 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
               _section(
                 AppStrings.t(AppStringKeys.chatFolderManagementSectionSharing),
               ),
-              _card([
+              _rowsCard([
                 _actionRow(
                   AppStrings.t(
                     AppStringKeys.chatFolderManagementInviteLinksRow,
@@ -1085,8 +1082,9 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
 
   Widget _chatRow(int id, {required bool included}) {
     final c = context.colors;
-    return SizedBox(
-      height: 52,
+    return Container(
+      height: SettingsMetrics.rowHeight,
+      padding: EdgeInsets.symmetric(horizontal: SettingsMetrics.inset),
       child: Row(
         children: [
           Expanded(
@@ -1094,7 +1092,7 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
               _chatTitles[id] ?? _chatFallbackTitle(id),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.bodyLarge(c.textPrimary),
+              style: SettingsMetrics.title(c.textPrimary),
             ),
           ),
           if (included)
@@ -1195,8 +1193,13 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
 
   Widget _colorChoice(int id, Color color) {
     final selected = _draft.colorId == id;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return LabeledTap(
+      label: id == -1
+          ? AppStrings.t(AppStringKeys.groupAppearanceNone)
+          : '${AppStrings.t(AppStringKeys.appearanceColor)} ${id + 1}',
+      selected: selected,
+      explainOnHover: false,
+      borderRadius: BorderRadius.circular(999),
       onTap: () => _setColor(id),
       child: Container(
         width: 30,
@@ -1226,35 +1229,25 @@ class _ChatFolderEditorViewState extends State<ChatFolderEditorView> {
   List<int> _sortedIds(Set<int> values) => values.toList()..sort();
 
   Widget _actionRow(String label, AppIconData icon, VoidCallback onTap) =>
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      SettingsRow(
+        title: label,
+        titleColor: AppTheme.brand,
+        leading: SettingsLeadingIcon(icon: icon),
+        showChevron: false,
         onTap: onTap,
-        child: SizedBox(
-          height: 52,
-          child: Row(
-            children: [
-              AppIcon(icon, size: 20, color: AppTheme.brand),
-              const SizedBox(width: AppSpacing.md),
-              Text(label, style: AppTextStyle.bodyLarge(AppTheme.brand)),
-            ],
-          ),
-        ),
       );
 
-  Widget _section(String label) => Padding(
-    padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm),
-    child: Text(
-      label,
-      style: AppTextStyle.footnote(context.colors.textTertiary),
-    ),
-  );
+  Widget _section(String label) => SettingsSectionHeader.text(label);
 
+  /// Free content keeps the panel's padding; rows bring their own insets.
   Widget _card(List<Widget> children) => SettingsPanel(
     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     child: Column(children: children),
   );
 
-  Widget _divider() => Container(height: 0.5, color: context.colors.divider);
+  Widget _rowsCard(List<Widget> children) => SettingsCard(children: children);
+
+  Widget _divider() => const SettingsDivider.text();
 }
 
 class ChatFolderInviteLinksView extends StatefulWidget {
@@ -1277,6 +1270,8 @@ class ChatFolderInviteLinksView extends StatefulWidget {
 class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
   List<Map<String, dynamic>> _links = const [];
   bool _loading = true;
+  bool _loadFailed = false;
+  bool _everLoaded = false;
 
   @override
   void initState() {
@@ -1293,9 +1288,14 @@ class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
           _loading = false;
         });
       }
+      _everLoaded = true;
     } catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
+      if (!_everLoaded) {
+        setState(() => _loadFailed = true);
+        return;
+      }
       showToast(
         context,
         AppStrings.t(
@@ -1304,6 +1304,14 @@ class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
         ),
       );
     }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    unawaited(_load());
   }
 
   Future<void> _create() async {
@@ -1382,8 +1390,8 @@ class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.chatFolderManagementFolderInviteLinks),
       onBack: () => Navigator.of(context).pop(),
-      trailing: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      trailing: LabeledTap(
+        label: AppStrings.t(AppStringKeys.chatFolderManagementNewInviteLink),
         onTap: _loading ? null : _create,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xs),
@@ -1396,14 +1404,12 @@ class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
       ),
       child: _loading
           ? const Center(child: AppActivityIndicator())
+          : _loadFailed
+          ? AppEmptyState.failed(onRetry: _retryLoad)
           : _links.isEmpty
-          ? Center(
-              child: Text(
-                AppStrings.t(
-                  AppStringKeys.chatFolderManagementNoInviteLinksYet,
-                ),
-                style: AppTextStyle.body(c.textSecondary),
-              ),
+          ? const AppEmptyState(
+              icon: HeroAppIcons.link,
+              title: AppStringKeys.chatFolderManagementNoInviteLinksYet,
             )
           : ListView.separated(
               padding: AppInsets.screen,
@@ -1436,7 +1442,7 @@ class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
                     name.isEmpty ? link : name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.bodyLarge(c.textPrimary),
+                    style: SettingsMetrics.title(c.textPrimary),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
@@ -1458,18 +1464,6 @@ class _ChatFolderInviteLinksViewState extends State<ChatFolderInviteLinksView> {
               child: AppIcon(
                 HeroAppIcons.pen,
                 size: 18,
-                color: c.textSecondary,
-              ),
-            ),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _edit(item),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: AppIcon(
-                HeroAppIcons.pen,
-                size: 19,
                 color: c.textSecondary,
               ),
             ),
@@ -1522,6 +1516,8 @@ class _ChatFolderInviteLinkEditorViewState
   List<int> _available = const [];
   Set<int> _selected = const {};
   bool _loading = true;
+  bool _loadFailed = false;
+  bool _everLoaded = false;
   bool _saving = false;
 
   @override
@@ -1558,9 +1554,14 @@ class _ChatFolderInviteLinkEditorViewState
             : widget.initialChatIds.toSet();
         _loading = false;
       });
+      _everLoaded = true;
     } catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
+      if (!_everLoaded) {
+        setState(() => _loadFailed = true);
+        return;
+      }
       showToast(
         context,
         AppStrings.t(
@@ -1569,6 +1570,14 @@ class _ChatFolderInviteLinkEditorViewState
         ),
       );
     }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    unawaited(_load());
   }
 
   void _toggle(int id) {
@@ -1639,24 +1648,16 @@ class _ChatFolderInviteLinkEditorViewState
             : AppStringKeys.chatFolderManagementEditInviteLink,
       ),
       onBack: () => Navigator.of(context).pop(),
-      trailing: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _loading || _saving ? null : _save,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          child: _saving
-              ? const AppActivityIndicator(size: 20)
-              : Text(
-                  AppStrings.t(AppStringKeys.accentColorPickerSave),
-                  style: AppTextStyle.bodyLarge(
-                    _loading ? c.textTertiary : AppTheme.brand,
-                    weight: AppTextWeight.semibold,
-                  ),
-                ),
-        ),
+      trailing: SettingsHeaderAction(
+        label: AppStringKeys.accentColorPickerSave,
+        enabled: !_loading && _selected.isNotEmpty,
+        working: _saving,
+        onTap: _save,
       ),
       child: _loading
           ? const Center(child: AppActivityIndicator())
+          : _loadFailed
+          ? AppEmptyState.failed(onRetry: _retryLoad)
           : SettingsListView(
               children: [
                 _section(
@@ -1666,7 +1667,7 @@ class _ChatFolderInviteLinkEditorViewState
                   TextField(
                     controller: _name,
                     maxLength: 32,
-                    style: AppTextStyle.bodyLarge(c.textPrimary),
+                    style: SettingsMetrics.title(c.textPrimary),
                     decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: AppStrings.t(
@@ -1676,14 +1677,13 @@ class _ChatFolderInviteLinkEditorViewState
                     ),
                   ),
                 ]),
-                const SizedBox(height: AppSpacing.xl),
                 _section(
                   AppStrings.t(
                     AppStringKeys
                         .chatFolderManagementSectionIncludedGroupsAndChannels,
                   ),
                 ),
-                _card(
+                _rowsCard(
                   _available.isEmpty
                       ? [
                           Padding(
@@ -1696,7 +1696,7 @@ class _ChatFolderInviteLinkEditorViewState
                                     .chatFolderManagementThisFolderHasNoChatsThatCanBe,
                               ),
                               textAlign: TextAlign.center,
-                              style: AppTextStyle.body(c.textSecondary),
+                              style: SettingsMetrics.title(c.textSecondary),
                             ),
                           ),
                         ]
@@ -1722,8 +1722,9 @@ class _ChatFolderInviteLinkEditorViewState
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _toggle(id),
-      child: SizedBox(
-        height: 54,
+      child: Container(
+        height: SettingsMetrics.rowHeight,
+        padding: EdgeInsets.symmetric(horizontal: SettingsMetrics.inset),
         child: Row(
           children: [
             Expanded(
@@ -1731,7 +1732,7 @@ class _ChatFolderInviteLinkEditorViewState
                 _titles[id] ?? _chatFallbackTitle(id),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.bodyLarge(c.textPrimary),
+                style: SettingsMetrics.title(c.textPrimary),
               ),
             ),
             AppIcon(
@@ -1745,18 +1746,15 @@ class _ChatFolderInviteLinkEditorViewState
     );
   }
 
-  Widget _section(String label) => Padding(
-    padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm),
-    child: Text(
-      label,
-      style: AppTextStyle.footnote(context.colors.textTertiary),
-    ),
-  );
+  Widget _section(String label) => SettingsSectionHeader.text(label);
 
+  /// Free content keeps the panel's padding; rows bring their own insets.
   Widget _card(List<Widget> children) => SettingsPanel(
     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     child: Column(children: children),
   );
 
-  Widget _divider() => Container(height: 0.5, color: context.colors.divider);
+  Widget _rowsCard(List<Widget> children) => SettingsCard(children: children);
+
+  Widget _divider() => const SettingsDivider.text();
 }

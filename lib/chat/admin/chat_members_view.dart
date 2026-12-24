@@ -888,6 +888,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                 hintText: AppStringKeys.chatMembersSearchHint,
                 controller: _search,
                 compact: true,
+                onWhite: true,
                 onChanged: _onSearchChanged,
               ),
             ),
@@ -1069,7 +1070,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
       _ => true,
     };
     return SizedBox(
-      height: 64,
+      height: AppMetric.rowExtentFor(context, base: 64, lines: const [16, 13]),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
@@ -1449,7 +1450,7 @@ class _MemberRestrictSheetState extends State<_MemberRestrictSheet> {
               AppStrings.t(AppStringKeys.chatMembersRestrictTitle),
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: c.textPrimary,
               ),
             ),
@@ -1518,7 +1519,7 @@ class _MemberRestrictSheetState extends State<_MemberRestrictSheet> {
                       AppStringKeys.chatMembersRestrictApply.l10n(context),
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: AppTheme.brand,
                       ),
                     ),

@@ -135,7 +135,7 @@ void main() {
     savedStatuses.clear();
     await pumpEditor(tester, status: {'@type': 'chatMemberStatusMember'});
 
-    expect(find.text('Send Welcome Messages'), findsOneWidget);
+    expect(find.text('Send welcome messages'), findsOneWidget);
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

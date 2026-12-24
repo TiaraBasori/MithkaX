@@ -41,7 +41,7 @@ AppIconData chatFolderIcon(String name) => switch (name) {
   'All' => HeroAppIcons.inbox,
   'Unread' => HeroAppIcons.message,
   'Unmuted' => HeroAppIcons.bell,
-  'Bots' => HeroAppIcons.code,
+  'Bots' => HeroAppIcons.bot,
   'Channels' => HeroAppIcons.towerBroadcast,
   'Groups' => HeroAppIcons.users,
   'Private' => HeroAppIcons.circleUser,
@@ -148,7 +148,7 @@ class FolderUnreadBadge extends StatelessWidget {
             maxLines: 1,
             style: AppTextStyle.caption(
               c.badgeText,
-              weight: AppTextWeight.semibold,
+              weight: AppTextWeight.medium,
             ),
           ),
         ),
