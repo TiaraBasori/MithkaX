@@ -10,6 +10,7 @@
 //
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -426,19 +427,22 @@ void main() {
 /// hold one pack in flight while exercising the button. The catalog and rule
 /// bodies are mutable so a test can republish a pack with a new size.
 class _FakeSource implements FilterRuleChannelSource {
-  _FakeSource(this.packs, this.rules);
+  _FakeSource(this.packs, this.rules, {this.combined});
 
   List<FilterRulePack> packs;
   final Map<int, String> rules;
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};
   int fetchCalls = 0;
+
+  /// The optional combined-file descriptor the fake catalog publishes.
+  FilterRuleCombined? combined;
   bool online = true;
 
   @override
-  Future<List<FilterRulePack>?> fetchCatalog() async {
+  Future<FilterRuleCatalog?> fetchCatalog() async {
     fetchCalls++;
-    return online ? packs : null;
+    return online ? FilterRuleCatalog(packs: packs, combined: combined) : null;
   }
 
   @override

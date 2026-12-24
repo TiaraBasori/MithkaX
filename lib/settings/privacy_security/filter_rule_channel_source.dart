@@ -114,6 +114,46 @@ class FilterRulePack {
   );
 }
 
+/// The optional `combined` field of a version-4 `#filtersv1` catalog: ONE
+/// channel document whose body is the 15 pack sections concatenated in
+/// `packs[]` order (each section keeps its `# <name>` header + `re:` line).
+/// Hermes publishes this document and edits the catalog to point at it; old
+/// clients that only read `packs[]` are unaffected.
+class FilterRuleCombined {
+  const FilterRuleCombined({
+    required this.file,
+    required this.size,
+    required this.count,
+  });
+
+  /// Channel message id of the combined document.
+  final int file;
+
+  /// Byte size of the combined document, used to verify the cached copy.
+  final int size;
+
+  /// Total rule-item count across all 15 sections (informational).
+  final int count;
+
+  Map<String, dynamic> toJson() => {'file': file, 'size': size, 'count': count};
+
+  factory FilterRuleCombined.fromJson(Map<String, dynamic> json) =>
+      FilterRuleCombined(
+        file: (json['file'] as num).toInt(),
+        size: (json['size'] as num).toInt(),
+        count: (json['count'] as num).toInt(),
+      );
+}
+
+/// The parsed `#filtersv1` catalog: the 15 per-category packs (unchanged
+/// shape) plus the optional combined-file descriptor.
+class FilterRuleCatalog {
+  const FilterRuleCatalog({required this.packs, this.combined});
+
+  final List<FilterRulePack> packs;
+  final FilterRuleCombined? combined;
+}
+
 /// The channel that serves the fork's message-filter rule packs.
 class FilterRuleChannelSource {
   FilterRuleChannelSource({
@@ -170,8 +210,10 @@ class FilterRuleChannelSource {
 
   /// Fetches and parses the #filtersv1 catalog into pack entries. Returns
   /// null when the channel is unreachable (no account / network) so the
-  /// caller can fall back to its on-disk cache.
-  Future<List<FilterRulePack>?> fetchCatalog() async {
+  /// caller can fall back to its on-disk cache. The catalog's optional
+  /// `combined` field (one concatenated document holding every pack's
+  /// sections) is carried alongside the unchanged `packs[]`.
+  Future<FilterRuleCatalog?> fetchCatalog() async {
     final chatId = await _chatId();
     if (chatId == null) return null;
     try {
@@ -188,9 +230,12 @@ class FilterRuleChannelSource {
       for (final message in messages) {
         final text = message.obj('content')?.obj('text')?.str('text');
         if (text == null || !text.startsWith(catalogTag)) continue;
-        final packs = parseCatalog(text);
-        if (packs == null) continue;
-        return [for (final pack in packs) pack.withChatId(chatId)];
+        final catalog = parseCatalog(text);
+        if (catalog == null) continue;
+        return FilterRuleCatalog(
+          packs: [for (final pack in catalog.packs) pack.withChatId(chatId)],
+          combined: catalog.combined,
+        );
       }
       return null;
     } catch (error) {
@@ -205,15 +250,16 @@ class FilterRuleChannelSource {
   /// Catalog text is `<tag>\n{json}`. The body's `packs` array names each
   /// rule document; chatId is left 0 for fetchCatalog to stamp once the
   /// channel is known. Every field is carried so a rebuild never drops the
-  /// size/file address the download and verification depend on.
+  /// size/file address the download and verification depend on. The optional
+  /// `combined` field (one concatenated document holding all pack sections)
+  /// is read alongside the unchanged `packs[]`.
   @visibleForTesting
-  static List<FilterRulePack>? parseCatalog(String body) =>
-      parseCatalogBody(body);
+  static FilterRuleCatalog? parseCatalog(String body) => parseCatalogBody(body);
 
   /// Public worker behind [parseCatalog]; the pack store re-reads its on-disk
   /// catalog cache through this same parser so a cached entry carries every
   /// field the live catalog does.
-  static List<FilterRulePack>? parseCatalogBody(String body) {
+  static FilterRuleCatalog? parseCatalogBody(String body) {
     final jsonStart = body.indexOf('{');
     if (jsonStart < 0) return null;
     final Object? decoded;
@@ -246,7 +292,21 @@ class FilterRuleChannelSource {
         ),
       );
     }
-    return entries.isEmpty ? null : entries;
+    if (entries.isEmpty) return null;
+    final combined = _parseCombinedField(decoded['combined']);
+    return FilterRuleCatalog(packs: entries, combined: combined);
+  }
+
+  /// Parses the optional catalog `combined` field:
+  /// `{"file":<msgId>,"size":<bytes>,"count":<totalItems>}`. Returns null when
+  /// absent or malformed, so the client falls back to per-pack downloads.
+  static FilterRuleCombined? _parseCombinedField(Object? combined) {
+    if (combined is! Map) return null;
+    final file = (combined['file'] as num?)?.toInt();
+    final size = (combined['size'] as num?)?.toInt();
+    final count = (combined['count'] as num?)?.toInt();
+    if (file == null || file <= 0 || size == null || count == null) return null;
+    return FilterRuleCombined(file: file, size: size, count: count);
   }
 
   /// Downloads a pack's rule file (a text/plain document in the channel) to

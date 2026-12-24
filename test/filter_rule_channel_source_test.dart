@@ -28,17 +28,46 @@ void main() {
       final body = '#filtersv1\n${jsonEncode({'version': 1, 'packs': packs})}';
       final parsed = FilterRuleChannelSource.parseCatalog(body);
       expect(parsed, isNotNull);
-      expect(parsed!.length, 15);
-      expect(parsed.where((p) => p.isTargeted).length, 8);
-      expect(parsed.where((p) => !p.isTargeted).length, 7);
+      expect(parsed!.packs.length, 15);
+      expect(parsed.packs.where((p) => p.isTargeted).length, 8);
+      expect(parsed.packs.where((p) => !p.isTargeted).length, 7);
       // size/file addresses survive the parse for every row.
       for (var i = 0; i < 15; i++) {
-        expect(parsed[i].id, 'pack-$i');
-        expect(parsed[i].channelMessageId, 55 + i);
-        expect(parsed[i].sizeBytes, 1000 + i);
-        expect(parsed[i].count, 10 + i);
-        expect(parsed[i].recommended, i >= 7);
+        expect(parsed.packs[i].id, 'pack-$i');
+        expect(parsed.packs[i].channelMessageId, 55 + i);
+        expect(parsed.packs[i].sizeBytes, 1000 + i);
+        expect(parsed.packs[i].count, 10 + i);
+        expect(parsed.packs[i].recommended, i >= 7);
       }
+      expect(parsed.combined, isNull);
+    });
+
+    test('parses the optional combined field of a version-4 catalog', () {
+      const body =
+          '#filtersv1\n{"version":4,"updated":1700000000,"packs":['
+          '{"id":"p1","name":"One","edition":"targeted","risk":"低",'
+          '"riskCode":"low","count":2,"recommended":true,"file":64,"size":20},'
+          '{"id":"p2","name":"Two","edition":"broad","risk":"中",'
+          '"riskCode":"medium","count":1,"recommended":false,"file":65,"size":20}'
+          '],"combined":{"file":700,"size":1234,"count":3}}';
+      final parsed = FilterRuleChannelSource.parseCatalog(body);
+      expect(parsed, isNotNull);
+      expect(parsed!.packs.length, 2);
+      expect(parsed.combined, isNotNull);
+      expect(parsed.combined!.file, 700);
+      expect(parsed.combined!.size, 1234);
+      expect(parsed.combined!.count, 3);
+    });
+
+    test('rejects a malformed combined field and falls back to packs only', () {
+      const body =
+          '#filtersv1\n{"version":4,"packs":[{"id":"p1","name":"One",'
+          '"edition":"targeted","risk":"低","count":1,"recommended":true,'
+          '"file":64,"size":20}],"combined":{"file":-1}}';
+      final parsed = FilterRuleChannelSource.parseCatalog(body);
+      expect(parsed, isNotNull);
+      expect(parsed!.packs.length, 1);
+      expect(parsed.combined, isNull);
     });
 
     test('a real fixture row survives with its size and file id', () {
@@ -46,7 +75,8 @@ void main() {
           '#filtersv1\n{"version":1,"packs":[{"id":"targeted-vpn",'
           '"name":"机场类","edition":"targeted","risk":"低","count":33,'
           '"recommended":true,"file":64,"size":1521}]}';
-      final pack = FilterRuleChannelSource.parseCatalog(body)!.single;
+      final catalog = FilterRuleChannelSource.parseCatalog(body);
+      final pack = catalog!.packs.single;
       expect(pack.id, 'targeted-vpn');
       expect(pack.name, '机场类');
       expect(pack.edition, 'targeted');
@@ -124,16 +154,17 @@ void main() {
             return {'@type': 'ok'};
           }),
         );
-        final packs = await source.fetchCatalog();
-        expect(packs, isNotNull);
-        expect(packs!.single.id, 'targeted-vpn');
-        expect(packs.single.chatId, -3778471221);
-        expect(packs.single.channelMessageId, 64);
+        final catalog = await source.fetchCatalog();
+        expect(catalog, isNotNull);
+        expect(catalog!.packs.single.id, 'targeted-vpn');
+        expect(catalog.packs.single.chatId, -3778471221);
+        expect(catalog.packs.single.channelMessageId, 64);
         expect(
-          packs.single.sizeBytes,
+          catalog.packs.single.sizeBytes,
           1521,
           reason: 'the size must survive the chat-id stamp',
         );
+        expect(catalog.combined, isNull);
         expect(
           calls.map((c) => c['@type']),
           containsAll(['searchPublicChat', 'searchChatMessages']),

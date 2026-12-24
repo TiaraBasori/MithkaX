@@ -183,7 +183,7 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
       title: pack.name,
       subtitle: _meta(pack),
       value: _store.isEnabled(pack.id),
-      enabled: _store.isDownloaded(pack.id),
+      enabled: _store.isSwitchEnabled(pack.id),
       onChanged: (value) => _toggle(pack, value),
     );
   }
