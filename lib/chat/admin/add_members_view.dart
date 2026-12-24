@@ -119,7 +119,12 @@ class _AddMembersViewState extends State<AddMembersView> {
   );
 
   Widget _list() {
-    if (_loadFailed) return AppEmptyState.failed(onRetry: _loadContacts);
+    if (_loadFailed) {
+      return AppEmptyState.failed(
+        onRetry: _loadContacts,
+        actionKey: const ValueKey('add-members-load-retry'),
+      );
+    }
     if (_loading) {
       return const Center(child: AppActivityIndicator(size: 24));
     }
@@ -127,49 +132,6 @@ class _AddMembersViewState extends State<AddMembersView> {
       return const AppEmptyState(
         icon: HeroAppIcons.users,
         title: AppStringKeys.contactsNoContacts,
-      );
-    }
-    // A failed contact load is not an empty address book: offer a retry
-    // instead of the "no contacts" empty state.
-    if (_loadFailed) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              AppStrings.t(AppStringKeys.groupManagementLoadFailed),
-              style: TextStyle(
-                fontSize: 14,
-                color: context.colors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            GestureDetector(
-              key: const ValueKey('add-members-load-retry'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _loadContacts,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 8,
-                ),
-                child: Text(
-                  AppStrings.t(AppStringKeys.groupManagementRetry),
-                  style: TextStyle(fontSize: 15, color: AppTheme.brand),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    // An empty contact list is not a blank page: say so.
-    if (_contacts.isEmpty) {
-      return Center(
-        child: Text(
-          AppStrings.t(AppStringKeys.contactsNoContacts),
-          style: TextStyle(fontSize: 14, color: context.colors.textTertiary),
-        ),
       );
     }
     return ListView.builder(
