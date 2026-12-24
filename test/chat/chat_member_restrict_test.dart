@@ -317,7 +317,7 @@ void main() {
     await pumpView(tester);
     await tester.drag(find.text('Bob'), const Offset(120, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Set Name Tag'), findsNothing);
+    expect(find.text('Member tag'), findsNothing);
   });
 
   testWidgets('admin title action is present with can_manage_tags even without '
@@ -327,7 +327,7 @@ void main() {
     await pumpView(tester);
     await tester.drag(find.text('Bob'), const Offset(120, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Set Name Tag'), findsOneWidget);
+    expect(find.text('Member tag'), findsOneWidget);
   });
 
   testWidgets('restrict and remove are absent without can_restrict_members', (
@@ -378,7 +378,7 @@ void main() {
     await pumpView(tester);
     await tester.drag(find.text('User1'), const Offset(120, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Set Name Tag'), findsOneWidget);
+    expect(find.text('Member tag'), findsOneWidget);
   });
 
   testWidgets('destructive actions are absent on a non-editable admin', (
@@ -424,7 +424,7 @@ void main() {
     await pumpView(tester, mode: ChatMembersMode.administrators);
     await tester.drag(find.text('User1'), const Offset(-120, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Remove Admin'), findsNothing);
+    expect(find.text('Remove admin'), findsNothing);
   });
 
   testWidgets('demote is absent on a non-editable admin', (tester) async {
@@ -433,7 +433,7 @@ void main() {
     await pumpView(tester, mode: ChatMembersMode.administrators);
     await tester.drag(find.text('User43'), const Offset(-120, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Remove Admin'), findsNothing);
+    expect(find.text('Remove admin'), findsNothing);
   });
 
   testWidgets('demote is present on an editable admin', (tester) async {
@@ -442,7 +442,7 @@ void main() {
     await pumpView(tester, mode: ChatMembersMode.administrators);
     await tester.drag(find.text('User44'), const Offset(-120, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Remove Admin'), findsOneWidget);
+    expect(find.text('Remove admin'), findsOneWidget);
   });
 
   // --- Row-tap routing in the administrators list (report 3) ---------

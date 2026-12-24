@@ -55,7 +55,7 @@ void main() {
     tester,
   ) async {
     final theme = await _pump(tester, const ChatListAppearanceSettingsView());
-    final row = find.text('Open Last Folder on Launch');
+    final row = find.text('Open last folder on launch');
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     expect(theme.restoreLastFolderOnLaunch, isFalse);
@@ -70,14 +70,15 @@ void main() {
     tester,
   ) async {
     final theme = await _pump(tester, const ChatListAppearanceSettingsView());
-    final row = find.text('Round Unread Numbers');
+    final row = find.text('Cap unread count at 99+');
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     expect(theme.roundUnreadCounts, isTrue);
+    expect(theme.formatUnreadCount(4777), '4K');
 
     await tester.tap(row);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('99+').last);
+    await tester.tap(find.text('99+'));
     await tester.pumpAndSettle();
 
     expect(theme.formatUnreadCount(4777), '99+');

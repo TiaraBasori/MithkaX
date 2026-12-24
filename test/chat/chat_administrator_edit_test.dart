@@ -169,7 +169,7 @@ void main() {
     // The save action and the title row stay available for self even though
     // canEdit (can_promote_members) is false.
     expect(find.text('Save'), findsOneWidget);
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Boss');
@@ -206,7 +206,7 @@ void main() {
     );
 
     expect(find.text('Save'), findsNothing);
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsNothing);
     expect(savedStatuses, isEmpty);
@@ -262,7 +262,7 @@ void main() {
         'rights': {'@type': 'chatAdministratorRights'},
       },
     );
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsOneWidget);
     expect(find.text('Chief'), findsOneWidget);
@@ -287,7 +287,7 @@ void main() {
           'rights': {'@type': 'chatAdministratorRights'},
         },
       );
-      await tester.tap(find.text('Set Name Tag'));
+      await tester.tap(find.text('Member tag'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'New');
       await tester.tap(find.text('Save'));
@@ -340,7 +340,7 @@ void main() {
           .widgetList<SettingsRow>(find.byType(SettingsRow))
           .first;
       expect(titleRow.enabled, isFalse);
-      await tester.tap(find.text('Set Name Tag'));
+      await tester.tap(find.text('Member tag'));
       await tester.pumpAndSettle();
       expect(find.byType(EditFieldView), findsNothing);
 
@@ -374,7 +374,7 @@ void main() {
           .first;
       expect(titleRow.enabled, isFalse);
       expect(titleRow.onTap, isNull);
-      await tester.tap(find.text('Set Name Tag'));
+      await tester.tap(find.text('Member tag'));
       await tester.pumpAndSettle();
       expect(find.byType(EditFieldView), findsNothing);
 
@@ -400,7 +400,7 @@ void main() {
         'rights': {'@type': 'chatAdministratorRights'},
       },
     );
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'New');
     await tester.tap(find.text('Save'));
