@@ -445,11 +445,12 @@ void main() {
     expect(find.text('Remove Admin'), findsOneWidget);
   });
 
-  // --- Row-tap routing in the administrators list (reports 3 + 4) ---------
-  // The editor opens only for a member the actor can actually edit: their
-  // own row (self retitle needs no right), a tag the actor can manage, or
-  // rights on an editable admin. A non-editable other admin opens the same
-  // read-only profile the members list uses, never a dead editor.
+  // --- Row-tap routing in the administrators list (report 3) ---------
+  // The nameplate editor opens only when the actor can edit that member's
+  // tag: can_manage_tags, or their own row (a self retitle needs no
+  // right). can_promote_members edits rights, not the nameplate, so a
+  // promote-only admin gets the read-only profile — the same surface the
+  // members list uses — never an editor that only errors on save.
 
   testWidgets(
     'an admin without tag or promote rights opens their own editor row',
@@ -496,31 +497,52 @@ void main() {
     expect(profile.userId, 43);
   });
 
-  testWidgets('an editable-admin tap with promote rights opens the editor', (
-    tester,
-  ) async {
-    // can_promote_members on an editable admin: the editor opens for the
-    // rights switches even though the nameplate stays locked (report 4's
-    // exact actor rights).
-    membersOverride = [memberEntry(44, adminStatus())];
-    selfAdmin({'can_manage_tags': false, 'can_promote_members': true});
-    await pumpView(tester, mode: ChatMembersMode.administrators);
+  testWidgets(
+    'an editable-admin tap with only promote rights opens the profile',
+    (tester) async {
+      // Report (3): a plain admin (can_promote_members, no can_manage_tags)
+      // tapping another admin must not open the nameplate editor — rights
+      // editability is a different capability from the nameplate, and the
+      // old rule let the editor open and fail only on save.
+      membersOverride = [memberEntry(44, adminStatus())];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': true});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
 
-    await tester.tap(find.text('User44'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('User44'));
+      await tester.pumpAndSettle();
 
-    final editor = tester.widget<ChatAdministratorEditView>(
-      find.byType(ChatAdministratorEditView),
-    );
-    expect(editor.userId, 44);
-    expect(editor.canEdit, isTrue);
-    expect(editor.canManageTags, isFalse);
-    // The nameplate row stays locked for another admin.
-    final titleRow = tester
-        .widgetList<SettingsRow>(find.byType(SettingsRow))
-        .first;
-    expect(titleRow.enabled, isFalse);
-  });
+      expect(find.byType(ChatAdministratorEditView), findsNothing);
+      final profile = tester.widget<ProfileDetailView>(
+        find.byType(ProfileDetailView),
+      );
+      expect(profile.userId, 44);
+    },
+  );
+
+  testWidgets(
+    'the promote swipe action still opens the editor for a plain member',
+    (tester) async {
+      // The promote flow (granting admin rights to a plain member) is about
+      // rights, not an existing admin's nameplate; it keeps its own gate.
+      membersOverride = [
+        memberEntry(42, {'@type': 'chatMemberStatusMember'}),
+      ];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': true});
+      await pumpView(tester);
+
+      await tester.drag(find.text('Bob'), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Promote'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 42);
+      expect(editor.canEdit, isTrue);
+      expect(editor.canManageTags, isFalse);
+    },
+  );
 
   testWidgets(
     'a can_manage_tags admin opens the editor for any administrator',

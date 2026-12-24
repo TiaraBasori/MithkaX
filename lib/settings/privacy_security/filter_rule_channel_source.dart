@@ -16,6 +16,23 @@
 //  app-global store, the per-account TDLib cache copy is released with
 //  deleteFile — metadata data is cross-account, never per-account cache.
 //
+//  Download-cache rule (two kinds of download touch this channel):
+//  · OUR downloads — downloadPack, called by the rule-pack store and its
+//    views. They persist the artifact in the app-global store and then
+//    RELEASE the per-account TDLib cache copy, but only when no other
+//    transfer is active on the file (TDLib deleteFile cancels in-flight
+//    downloads).
+//  · The reader's downloads — the same documents tapped inside the metadata
+//    channel chat, handled by the generic chat media flow (not this class).
+//    Their TDLib cache copy is theirs: it is never deleted here, not even
+//    as a side effect of our automatic download finishing first.
+//
+//  A stuck transfer never freezes the ring at a full circle: byte progress
+//  stays capped below 1.0 until the copy lands, and the two dead shapes —
+//  "completed" with no local file, and a transfer that is neither active
+//  nor completed — fail the attempt after a few polls so the bounded retry
+//  logic (not a nine-minute spin) takes over.
+//
 
 import 'dart:async';
 import 'dart:convert';
@@ -270,6 +287,15 @@ class FilterRuleChannelSource {
   /// failed attempt is retried up to [maxDownloadAttempts] times with
   /// backoff — each retry re-runs getMessages, which refreshes an expired
   /// file reference.
+  ///
+  /// Two stuck shapes are cut short instead of freezing the ring at a full
+  /// circle for the rest of [pollBudget]: a download that claims to be
+  /// complete but whose local file never appears fails after
+  /// [doneCheckLimit] re-checks, and a transfer that reports neither
+  /// is_downloading_active nor is_downloading_completed for
+  /// [inactivePollLimit] consecutive polls fails immediately. Reported byte
+  /// progress also stays capped below 1.0 until the copy lands, so the
+  /// packs ring never renders a full circle for an unfinished pack.
   Future<int?> _downloadChannelDocument({
     required int chatId,
     required int messageId,
@@ -320,6 +346,26 @@ class FilterRuleChannelSource {
   /// Wall-clock window the getFile poll loop may span across all attempts.
   static const pollBudget = Duration(minutes: 9);
 
+  /// Reported byte progress is capped below 1.0 until the copy lands:
+  /// downloaded_prefix_size can legitimately reach the total (or a stale
+  /// poll can claim it) while is_downloading_completed is still false, and
+  /// a per-batch packs ring must never show a full circle for an unfinished
+  /// pack. Only the completing poll — the one whose copy actually landed —
+  /// reports 1.0.
+  static const _progressCap = 0.98;
+
+  /// Consecutive polls claiming a complete transfer (completed flag or full
+  /// prefix) whose local file still never materializes before the attempt
+  /// fails and the retry logic takes over: TDLib normally lands the file
+  /// within a poll or two, so a copy that keeps missing for ~10 s is a stuck
+  /// download, not a slow one.
+  static const doneCheckLimit = 5;
+
+  /// Consecutive polls reporting neither is_downloading_active nor
+  /// is_downloading_completed before the attempt fails: the transfer died
+  /// server-side, and waiting out [pollBudget] only freezes the ring.
+  static const inactivePollLimit = 3;
+
   /// One download attempt: getMessages → document → downloadFile → poll.
   /// Returns the copied byte length, or null when the attempt failed (the
   /// caller decides whether to retry).
@@ -331,6 +377,8 @@ class FilterRuleChannelSource {
     required Stopwatch budget,
     void Function(double progress)? onProgress,
   }) async {
+    var fullChecks = 0;
+    var stalePolls = 0;
     final tdMessageId = toTdlibMessageId(messageId);
     try {
       final messages = await _client.query({
@@ -416,21 +464,70 @@ class FilterRuleChannelSource {
         }
         final local = fileInfo.obj('local');
         final done = local?.boolean('is_downloading_completed') == true;
+        final active = local?.boolean('is_downloading_active') == true;
         final path = local?.str('path');
         final total = fileInfo.int64('size') ?? file?.int64('size') ?? 0;
         final downloaded = local?.int64('downloaded_prefix_size') ?? 0;
-        if (onProgress != null && total > 0) {
-          onProgress((downloaded / total).clamp(0.0, 1.0));
-        }
-        if (done && path != null && path.isNotEmpty) {
+        final pathReady = path != null && path.isNotEmpty;
+        if (done && pathReady) {
           final src = File(path);
           if (await src.exists()) {
             final dst = File(destPath);
             await dst.parent.create(recursive: true);
             await src.copy(destPath);
-            await _deleteTdlibCacheCopy(fileId);
+            await _releaseTdlibCacheCopy(fileId, active);
+            // 1.0 is reported ONLY here, on the poll whose copy actually
+            // landed — never from byte progress alone.
+            onProgress?.call(1.0);
             return await dst.length();
           }
+        }
+        // Byte progress can only ever be ILLUSORY full: the prefix can
+        // legitimately reach total before is_downloading_completed flips
+        // (or while the local path is still missing), and a poll answered
+        // for a superseded download keeps reporting the old prefix. The
+        // batch ring is a PACKS-done indicator — a pack must never render
+        // as a full circle from byte progress alone, so the reported
+        // fraction stays capped below 1.0 and only the completing poll
+        // above reaches 1.0.
+        if (onProgress != null && total > 0) {
+          onProgress((downloaded / total).clamp(0.0, 1.0) * _progressCap);
+        }
+        // Stuck shape 1: the transfer claims to be finished (completed
+        // flag or full prefix) but the local file never materializes — the
+        // copy block above just missed it. Re-check a bounded number of
+        // times (TDLib usually lands the path within a poll or two), then
+        // fail the attempt so the retry logic takes over, instead of
+        // reporting near-full progress for the rest of [pollBudget].
+        if (done || (total > 0 && downloaded >= total)) {
+          fullChecks++;
+        } else {
+          fullChecks = 0;
+        }
+        if (fullChecks >= doneCheckLimit) {
+          debugPrint(
+            '[filter_rule_channel_source] bail-early: done but no file '
+            'chatId=$chatId msgId=$messageId fileId=$fileId '
+            'checks=$fullChecks path=${path ?? ''} '
+            'prefix=$downloaded total=$total',
+          );
+          return null;
+        }
+        // Stuck shape 2: the transfer is not running — neither active nor
+        // completed — for several consecutive polls. The download died
+        // server-side; waiting out [pollBudget] only freezes the ring.
+        if (!active && !done) {
+          stalePolls++;
+        } else {
+          stalePolls = 0;
+        }
+        if (stalePolls >= inactivePollLimit) {
+          debugPrint(
+            '[filter_rule_channel_source] bail-early: transfer inactive '
+            'chatId=$chatId msgId=$messageId fileId=$fileId '
+            'consecutiveInactive=$stalePolls prefix=$downloaded total=$total',
+          );
+          return null;
         }
       }
       debugPrint(
@@ -451,12 +548,25 @@ class FilterRuleChannelSource {
     }
   }
 
-  /// Removes TDLib's per-account cache copy once the global app-support
+  /// Releases TDLib's per-account cache copy once the global app-support
   /// copy has landed: @mithka_metadata data is cross-account, persistent
-  /// state and must not squat in one account's file cache. A failure here is
-  /// logged and never fails the download — the persisted artifact is the
-  /// global copy.
-  Future<void> _deleteTdlibCacheCopy(int fileId) async {
+  /// state and must not squat in one account's file cache.
+  ///
+  /// deleteFile also CANCELS active downloads of the file, so the cleanup
+  /// only runs when nobody else is mid-transfer: the reader can be manually
+  /// downloading the same document through the chat view, and that transfer
+  /// is theirs — not ours to kill. While `is_downloading_active` holds, the
+  /// cache copy is skipped entirely (the next automatic download cleans it);
+  /// a failure is logged and never fails the download — the persisted
+  /// artifact is the global copy.
+  Future<void> _releaseTdlibCacheCopy(int fileId, bool active) async {
+    if (active) {
+      debugPrint(
+        '[filter_rule_channel_source] skipping TDLib cache release, '
+        'download still active elsewhere fileId=$fileId',
+      );
+      return;
+    }
     try {
       await _client.query({
         '@type': 'deleteFile',

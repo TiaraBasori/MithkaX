@@ -170,6 +170,8 @@ class _ProfileCommonGroupsViewState extends State<ProfileCommonGroupsView> {
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.profileCommonGroupsTitle),
       onBack: () => Navigator.of(context).pop(),
+      // A profile surface, not a settings page.
+      showCloudSyncEntry: false,
       child: _loading
           ? const Center(child: AppActivityIndicator(size: 24))
           : _failed

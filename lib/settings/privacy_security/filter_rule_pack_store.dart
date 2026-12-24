@@ -24,6 +24,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'filter_rule_channel_source.dart';
@@ -52,9 +53,13 @@ class FilterRulePackStore extends ChangeNotifier {
 
   /// Startup deferral: the cached-file reads, rule parsing and the first
   /// union push (which re-filters every chat preview through the listeners)
-  /// must not run on the pre-first-frame path. A short timer keeps this
-  /// testable without pumping frames; the work itself is async I/O plus
-  /// cache-backed compilation, so it never blocks a frame once it starts.
+  /// must not run on the pre-first-frame path, and the union's notify must
+  /// not land while the first chat-list frame is still painting: the reads
+  /// and the union hold until the process's first frame has completed. A
+  /// short timer keeps this testable without pumping frames; the work itself
+  /// is async I/O plus cache-backed compilation, so it never blocks a frame
+  /// once it starts. In a headless test loop no frame ever comes — the timer
+  /// alone decides there, preserving the old shape for tests.
   static const _startupDelay = Duration(milliseconds: 200);
 
   /// Pluggable channel source; production shares one instance so the channel
@@ -74,6 +79,9 @@ class FilterRulePackStore extends ChangeNotifier {
   bool _downloadingAll = false;
   double? _downloadProgress;
   Timer? _startupTimer;
+  bool _firstFramePassed = false;
+  Completer<void>? _firstFrameGate;
+  bool _isDisposed = false;
 
   Set<String> get enabledPackIds => Set.unmodifiable(_enabled);
   int get enabledCount => _enabled.length;
@@ -106,12 +114,36 @@ class FilterRulePackStore extends ChangeNotifier {
     _prefs = prefs;
     _enabled = (prefs.getStringList(_enabledKey) ?? const []).toSet();
     notifyListeners();
+    _observeFirstFrame();
     _startupTimer?.cancel();
     _startupTimer = Timer(_startupDelay, () => unawaited(_loadFromDisk()));
   }
 
+  /// The union's notify must not ride into the first chat-list paint: it
+  /// fans out to every preview refresh listener at once. Hold the first
+  /// union until the process's first frame has completed. A notify landing
+  /// after that point is a coalesced 50 ms-debounced pass, not a synchronous
+  /// walk in the middle of the startup frame burst. Headless tests never see
+  /// a frame: the timer alone decides there, so the deferral stays testable.
+  void _observeFirstFrame() {
+    if (_firstFramePassed || _firstFrameGate != null) return;
+    final gate = Completer<void>();
+    _firstFrameGate = gate;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _firstFramePassed = true;
+      _firstFrameGate = null;
+      gate.complete();
+    });
+  }
+
+  /// Completes once the process's first frame is behind us (or immediately
+  /// in a frameless test loop).
+  Future<void> get _firstFramePassedOrNever =>
+      _firstFrameGate?.future ?? Future<void>.value();
+
   @override
   void dispose() {
+    _isDisposed = true;
     _startupTimer?.cancel();
     super.dispose();
   }
@@ -205,6 +237,12 @@ class FilterRulePackStore extends ChangeNotifier {
   /// could not complete: the catalog is missing, or a pack still fails after
   /// the channel and batch retries. Packs that did download stay cached and
   /// usable — a partial batch is NOT reported as a total failure.
+  ///
+  /// The progress callback drives the master button's PACKS ring: per-pack
+  /// byte progress fills the current pack's slice, but it is capped below a
+  /// full slice until the pack actually completes, and the overall fraction
+  /// only reaches 1.0 on a fully-cached batch — byte progress alone can
+  /// claim a full ring for a pack whose copy never landed.
   Future<bool> downloadAllPacks({
     bool forceRefresh = false,
     void Function(double progress)? onProgress,
@@ -246,8 +284,13 @@ class FilterRulePackStore extends ChangeNotifier {
         );
         if (!downloaded) failed.add(pack);
         done++;
-        _downloadProgress = done / total;
-        onProgress?.call(done / total);
+        // The PACK step: the ring advances by whole packs. A failed pack
+        // steps it forward too (the batch moves on), but the fraction
+        // reaches 1.0 ONLY when the last pack of a fully successful batch
+        // completes — a failed pack keeps it below.
+        final packFraction = downloaded ? done / total : (done - 1) / total;
+        _downloadProgress = packFraction;
+        onProgress?.call(packFraction);
         notifyListeners();
       }
       // One retry round for the packs that failed the first pass: a
@@ -266,6 +309,14 @@ class FilterRulePackStore extends ChangeNotifier {
           );
         }
       }
+      // The retry round recovered zero or more packs: the ring follows the
+      // final cached state (per-packs progress is meaningless in a
+      // per-message retry sweep), and only a fully cached batch reaches
+      // 1.0.
+      final cached = total - failed.length;
+      _downloadProgress = cached / total;
+      onProgress?.call(cached / total);
+      notifyListeners();
       syncPackRules();
       return failed.isEmpty;
     } finally {
@@ -296,6 +347,8 @@ class FilterRulePackStore extends ChangeNotifier {
   /// without touching the network, read every cached rule file into the
   /// per-pack cache, then push the enabled union once.
   Future<void> _loadFromDisk() async {
+    await _firstFramePassedOrNever;
+    if (_isDisposed) return;
     if (!_catalogLoaded) {
       final cacheFile = await _catalogCacheFile();
       if (await cacheFile.exists()) {
@@ -395,12 +448,21 @@ class FilterRulePackStore extends ChangeNotifier {
       chatId: chatId,
       messageId: pack.channelMessageId,
       destPath: '${file.path}.tmp',
+      // Progress may arrive DURING the transfer only; the pack-complete
+      // report (1.0) comes from the caller's pack step once the copy has
+      // landed and been verified. A source that reports byte progress is
+      // fine — a source that reports 1.0 before the file exists would paint
+      // a full ring for a pack that never completes, so the forwarded
+      // callback stays clamped to the (already sub-1.0) byte channel.
       onProgress: onProgress,
     );
     if (bytes == null || bytes <= 0) return false;
     await file.parent.create(recursive: true);
     if (await file.exists()) await file.delete();
     await File('${file.path}.tmp').rename(file.path);
+    // The copy has landed and was renamed into place: the pack's own
+    // progress closes here, AFTER the artifact exists.
+    onProgress?.call(1.0);
     try {
       final rules = parseRules(await file.readAsString());
       _ruleCache[pack.id] = _PackRuleCache(

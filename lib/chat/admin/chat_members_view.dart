@@ -691,19 +691,17 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   }
 
   /// Whether tapping a row in the administrators list may open the
-  /// administrator editor: the actor must be able to persist something for
-  /// this member — their tag (can_manage_tags; retitling oneself needs no
-  /// right) or their admin rights (can_promote_members on a target TDLib
-  /// marks editable). Unknown rights fail closed, so a row offering nothing
-  /// editable never opens a dead editor.
+  /// administrator editor: only when the actor can edit that member's
+  /// nameplate tag — can_manage_tags for others, or their own row (a self
+  /// retitle needs no right). can_promote_members edits rights, not the
+  /// nameplate, so it never opens this editor; a promote-only actor gets
+  /// the read-only profile and never reaches a save-time permission error.
   bool _canOpenAdministratorEditor(GroupMember m) =>
-      _canManageTags ||
-      m.id == _selfId ||
-      (_canPromote && _canModerateTarget(m));
+      _canManageTags || m.id == _selfId;
 
   /// Routes an administrators-list row tap: the editor when the actor can
-  /// edit something for that member, otherwise the read-only member profile
-  /// — the same surface the members list uses.
+  /// edit that member's nameplate tag, otherwise the read-only member
+  /// profile — the same surface the members list uses.
   void _openAdministratorRow(GroupMember m) {
     if (_canOpenAdministratorEditor(m)) {
       _openAdministratorEditor(m);

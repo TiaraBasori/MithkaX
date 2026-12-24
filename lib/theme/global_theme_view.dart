@@ -184,6 +184,8 @@ class _GlobalThemeViewState extends State<GlobalThemeView> {
     return SettingsPageScaffold(
       title: AppStringKeys.globalThemeTitle,
       onBack: () => Navigator.of(previewContext).pop(),
+      // A theme picker, not a settings page.
+      showCloudSyncEntry: false,
       child: SettingsListView(
         children: [
           _brightnessPicker(),

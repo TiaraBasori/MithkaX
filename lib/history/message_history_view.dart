@@ -337,6 +337,8 @@ class _MessageHistoryViewState extends State<MessageHistoryView> {
           ? AppStringKeys.historyTitle.l10n(context)
           : _chatLabel(chatId),
       onBack: () => Navigator.of(context).pop(),
+      // A message-history surface, not a settings page.
+      showCloudSyncEntry: false,
       trailingIcon: HeroAppIcons.trash,
       // Unfiltered: the header clears everything. Filtered: it clears the
       // chat in view, which is the narrower clear the user is looking at.
@@ -588,6 +590,8 @@ class MessageHistoryExcludedChatsView extends StatelessWidget {
     return SettingsPageScaffold(
       title: AppStringKeys.historyExcludedTitle.l10n(context),
       onBack: () => Navigator.of(context).pop(),
+      // A message-history surface, not a settings page.
+      showCloudSyncEntry: false,
       child: ListenableBuilder(
         listenable: store,
         builder: (context, _) {

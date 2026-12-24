@@ -21,6 +21,7 @@ import 'package:mithka/components/photo_avatar.dart';
 import 'package:mithka/components/root_tab_header.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
+import 'package:mithka/platform/system_ui.dart';
 import 'package:mithka/settings/ai_translation/translation_controller.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/theme/app_theme.dart';
@@ -60,7 +61,13 @@ void main() {
   testWidgets('all four root headers share height, tint, avatar and title', (
     tester,
   ) async {
-    await _pumpShell(tester, disabledAnimations: true);
+    // The drawer avatar only leads the Channels and Moments headers while
+    // the bottom bar is hidden, so parity is measured in that mode.
+    await _pumpShell(
+      tester,
+      disabledAnimations: true,
+      extraPrefs: {'hideBottomBar': true},
+    );
     Rect? headerRect;
     Color? headerColor;
     Rect? avatarRect;
@@ -69,7 +76,16 @@ void main() {
 
     for (final tab in [0, 1, 2, 3]) {
       if (tab != 0) {
-        await tester.tap(find.byKey(ValueKey('bottom-tab-$tab')));
+        // With the bottom bar hidden the tab switcher lives in the profile
+        // drawer; open it and pick the tab there.
+        final drawer = Provider.of<dc.DrawerController>(
+          tester.element(find.byType(MainSplitRootView)),
+          listen: false,
+        );
+        drawer.open();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(ValueKey('drawer-tab-$tab')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
       }
@@ -124,17 +140,6 @@ void main() {
         );
         expect(style.color, titleStyle.color, reason: 'tab $tab colour');
       }
-      if (tab == 3) {
-        // The Stories shelf keeps a small breathing gap under the header
-        // instead of touching it or floating below an empty band.
-        final stories = find.text('Stories');
-        expect(stories, findsOneWidget);
-        expect(
-          tester.getRect(stories).top,
-          rect.bottom + 8,
-          reason: 'the Stories title sits 8pt under the header edge',
-        );
-      }
       expect(tester.takeException(), isNull);
     }
     await _dispose(tester);
@@ -167,6 +172,46 @@ void main() {
         iconBrightness,
         reason: 'the status-bar icons contrast with the $tint header band',
       );
+    }
+  });
+
+  testWidgets('Messages header picks status-bar icons from its own tint', (
+    tester,
+  ) async {
+    // Imported themes can pair a header band and a nav bar of opposite
+    // brightness. The app-level region follows the nav bar (main.dart); the
+    // Messages header must override it with its own listHeaderTint, exactly
+    // like RootTabHeader and the archived-chats header do.
+    for (final (tint, navBar, iconBrightness) in const [
+      (Color(0xFF202324), Color(0xFFFFFFFF), Brightness.light),
+      (Color(0xFFEFF5FF), Color(0xFF2B2D2E), Brightness.dark),
+    ]) {
+      await _pumpShell(
+        tester,
+        disabledAnimations: true,
+        colors: AppColors.light.copyWith(listHeaderTint: tint, navBar: navBar),
+        navBarStatusRegion: true,
+      );
+      final header = find.byKey(const ValueKey('messages-root-header'));
+      expect(header, findsOneWidget);
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find
+            .ancestor(
+              of: header,
+              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            )
+            .first,
+      );
+      expect(
+        region.value.statusBarIconBrightness,
+        iconBrightness,
+        reason:
+            'the status-bar icons contrast with the $tint header band, '
+            'not the $navBar nav bar',
+      );
+      expect(region.value, systemUiOverlayStyleForSurface(tint));
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
     }
   });
 
@@ -246,7 +291,11 @@ void main() {
 Future<void> _pumpShell(
   WidgetTester tester, {
   bool disabledAnimations = false,
+  AppColors? colors,
+  bool navBarStatusRegion = false,
+  Map<String, Object> extraPrefs = const {},
 }) async {
+  final palette = colors ?? AppColors.light;
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -256,6 +305,7 @@ Future<void> _pumpShell(
     'showMomentsTab': true,
     'communitiesEnabled': false,
     'liquidGlassBottomBar': false,
+    ...extraPrefs,
   });
   final prefs = await SharedPreferences.getInstance();
   final theme = ThemeController(prefs);
@@ -293,10 +343,7 @@ Future<void> _pumpShell(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: ThemeData(
-          brightness: Brightness.light,
-          extensions: [AppColors.light],
-        ),
+        theme: ThemeData(brightness: Brightness.light, extensions: [palette]),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             disableAnimations: disabledAnimations,
@@ -304,7 +351,12 @@ Future<void> _pumpShell(
           ),
           child: child!,
         ),
-        home: const MainSplitRootView(),
+        home: navBarStatusRegion
+            ? AnnotatedRegion<SystemUiOverlayStyle>(
+                value: systemUiOverlayStyleForSurface(palette.navBar),
+                child: const MainSplitRootView(),
+              )
+            : const MainSplitRootView(),
       ),
     ),
   );

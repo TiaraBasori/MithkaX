@@ -6,7 +6,9 @@
 //  plate out after the scroll stops (ChatActivity.showFloatingDateView /
 //  hideFloatingDateView). MithkaX had no such plate. The plates linger 1200
 //  ms after the scroll stops — the reference's 500 ms blink vanished before
-//  the eye landed — and fade in on entrance as well as out on exit.
+//  the eye landed — and fade in on entrance as well as out on exit, with the
+//  exit fade slower (240 ms) than the entrance (150 ms) so a leaving plate
+//  stays readable without dragging out.
 //
 
 import 'dart:async';
@@ -28,6 +30,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _chatId = 5150;
 const _peerId = 777;
+
+/// The opacity the plate is actually painted with mid-exit. The
+/// [AnimatedOpacity]'s own `opacity` field is only the TARGET (0 once the hide
+/// fired), so the in-flight value is read from the [FadeTransition] it builds.
+/// That widget's only child is the plate's AnimatedScale, so the descendant
+/// lookup lands on exactly one widget.
+double _plateOpacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('chat-floating-date-animation')),
+            // The plate's own fade wraps its AnimatedScale; the date
+            // switcher's cross-fade (also a FadeTransition) is deeper in
+            // and wraps a SlideTransition instead, so this picks exactly
+            // the plate's exit fade.
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is FadeTransition && widget.child is AnimatedScale,
+            ),
+          )
+          .first,
+    )
+    .opacity
+    .value;
 
 Map<String, dynamic> _message(int id) => {
   '@type': 'message',
@@ -211,6 +237,72 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
     },
   );
+
+  testWidgets('the exit fade is slower than the entrance but bounded', (
+    tester,
+  ) async {
+    await _pumpChat(tester);
+
+    final transcript = find.byType(CustomScrollView);
+    final gesture = await tester.startGesture(tester.getCenter(transcript));
+    await tester.pump(const Duration(milliseconds: 16));
+    await gesture.moveBy(const Offset(0, 90));
+    await tester.pump(const Duration(milliseconds: 16));
+    AnimatedOpacity plate() => tester.widget<AnimatedOpacity>(
+      find.byKey(const ValueKey('chat-floating-date-animation')),
+    );
+    for (var step = 0; step < 10 && plate().opacity != 1; step++) {
+      await gesture.moveBy(const Offset(0, 24));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(plate().opacity, 1, reason: 'the plate is up before the hide');
+
+    // Pause with the finger still down so the momentum decays to zero, then
+    // lift: the drag ends with no ballistic motion, so the only clock left is
+    // the 1200 ms linger.
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(plate().opacity, 1, reason: 'the plate is still up after the lift');
+
+    // Find the exact frame the hide fired on (the target flips to 0 and the
+    // exit fade starts inside that frame). Everything below is measured from
+    // THIS frame, so the linger's own scheduling cannot shift the sample.
+    var hideFired = false;
+    for (var elapsed = 0; elapsed < 4000 && !hideFired; elapsed += 10) {
+      await tester.pump(const Duration(milliseconds: 10));
+      hideFired = plate().opacity != 1;
+    }
+    expect(hideFired, isTrue, reason: 'the hide eventually fires');
+
+    // 100 ms of exit fade later (11 frames of 10 ms; the first restarts the
+    // fade's clock), the plate is still visibly on screen. With the old
+    // symmetric 150 ms exit the standard curve has already eaten ~95% of the
+    // opacity by then; the 240 ms exit keeps ~18%.
+    for (var step = 0; step < 11; step++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(
+      _plateOpacity(tester),
+      allOf(greaterThan(0.1), lessThan(0.9)),
+      reason:
+          '100 ms into the exit the plate is still visibly fading — slower '
+          'than the old 150 ms exit — but below 0.9, so the fade is actually '
+          'running, not stalled',
+    );
+
+    // The slower fade is still bounded: the whole exit completes by 300 ms
+    // after the hide fired, so the plate never lingers half-visible.
+    await tester.pump(const Duration(milliseconds: 190));
+    expect(
+      _plateOpacity(tester),
+      0,
+      reason: 'the exit fade completes within 300 ms of the hide',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
 
   testWidgets('a fresh scroll inside the linger window cancels the hide', (
     tester,

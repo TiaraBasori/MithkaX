@@ -317,6 +317,8 @@ class _ChatWallpaperViewState extends State<ChatWallpaperView> {
     return SettingsPageScaffold(
       title: AppStringKeys.chatWallpaperTitle,
       onBack: () => Navigator.of(context).pop(),
+      // A chat appearance page, not a settings page.
+      showCloudSyncEntry: false,
       bottomNavigationBar: _applyBar(),
       child: _loaded
           ? SettingsListView(

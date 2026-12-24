@@ -260,6 +260,8 @@ class _CommunityEditViewState extends State<CommunityEditView> {
     return SettingsPageScaffold(
       title: AppStringKeys.communityEditTitle.l10n(context),
       onBack: () => Navigator.of(context).pop(),
+      // A community editor flow, not a settings page.
+      showCloudSyncEntry: false,
       child: SettingsListView(
         children: [
           _avatarCard(),

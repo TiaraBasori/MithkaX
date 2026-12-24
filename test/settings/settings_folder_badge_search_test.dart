@@ -2,13 +2,21 @@
 //  settings_folder_badge_search_test.dart
 //
 //  The per-folder "hide muted unread badge" toggle lives inside a folder's
-//  editor, one row deeper than the Chat Folders page. Settings search must
-//  still find it — by its localized label in the user's language and by the
-//  English synonyms — and a hit must open the folder list, where the user
-//  taps the folder whose badge they want to change. The editor itself draws
-//  the toggle only for an existing folder: the preference is keyed by the
-//  folder id, so a folder being created has nothing to store yet.
+//  editor, one level deeper than the Chat Folders page. Settings search must
+//  find it — by its localized label in the user's language and by the English
+//  synonyms — and a hit must land where the toggle actually IS: the hit
+//  opens the folder management page and pushes the FIRST folder's editor, so
+//  the row is on screen immediately (one back returns to the list to pick a
+//  different folder). With no folder at all there is nothing to key the
+//  preference by, so the hit lands on the management page as before.
 //
+//  The deep link needs a TDLib-side folder snapshot, so these tests give the
+//  shared client a proxy transport that answers queries and routes
+//  `updateChatFolders` the way the real engine does.
+//
+
+import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -16,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
 import 'package:mithka/chats/folder_muted_badge_store.dart';
+import 'package:mithka/components/ui_components.dart' show AppSwitch;
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/pro/mithka_pro_service.dart';
 import 'package:mithka/settings/appearance/app_icon_controller.dart';
@@ -23,6 +32,7 @@ import 'package:mithka/settings/chat_folder_management_view.dart';
 import 'package:mithka/settings/chat_folder_service.dart';
 import 'package:mithka/settings/developer_mode_controller.dart';
 import 'package:mithka/settings/settings_view.dart';
+import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:provider/provider.dart';
@@ -33,19 +43,101 @@ const _hitKey = ValueKey(
   '-chatFolderManagementHideMutedUnreadBadge',
 );
 
+const _badgeRowKey = ValueKey('folder-hide-muted-unread-badge');
+
+String _badgeTitle() =>
+    AppStrings.t(AppStringKeys.chatFolderManagementHideMutedUnreadBadge);
+
+Map<String, dynamic> _folderInfo(int id, String title) => {
+  '@type': 'chatFolderInfo',
+  'id': id,
+  'title': title,
+  'is_shareable': false,
+};
+
+Map<String, dynamic> _folderRaw(int id, String title) => {
+  '@type': 'chatFolder',
+  'id': id,
+  'title': title,
+  'icon': const {'@type': 'chatFolderIcon', 'name': 'Custom'},
+};
+
+/// The fake account the transport registers: an ordinary non-Premium user
+/// whose identity the account store reads from its prefs cache.
+const _accountUserId = 33;
+
+/// The cached account identity the [AccountStore] reads, so the editor's
+/// account-scoped badge preference has a real user to key by — the same
+/// seeding other account-aware settings tests use.
+Map<String, Object> _accountPrefs() => {
+  'drachma.accountSummaries': jsonEncode([
+    AccountSummary(
+      slot: 0,
+      userId: _accountUserId,
+      name: 'Account',
+      phone: '+15550033',
+    ).toJson(),
+  ]),
+};
+
+/// Requests that exercise folder loading. The deep-linked management page
+/// calls `getChatFolder` per folder and `getRecommendedChatFolders`; the
+/// editor asks for nothing beyond these in this harness (no chats to resolve).
+Future<Map<String, dynamic>> _query(Map<String, dynamic> request) async {
+  switch (request['@type']) {
+    case 'getChatFolder':
+      final id = request['chat_folder_id'] as int;
+      return _folderRaw(id, 'Folder $id');
+    case 'getRecommendedChatFolders':
+      return {'@type': 'chatFolders', 'chat_folders': const <Object>[]};
+    default:
+      return {'@type': 'ok'};
+  }
+}
+
+void _configureTdClient() {
+  TdClient.shared.configureProxy(
+    TdClientProxyTransport(
+      accountSlot: 0,
+      accountUserId: _accountUserId,
+      query: _query,
+      send: (_) async {},
+      updates: const Stream.empty(),
+    ),
+  );
+}
+
+/// Pushes the account's folder snapshot into the shared client's cache and
+/// its active-account update stream, exactly as the real engine's router does
+/// for `updateChatFolders`.
+void _pushFolders(Iterable<Map<String, dynamic>> infos) {
+  TdClient.shared.routeUpdateForTesting({
+    '@type': 'updateChatFolders',
+    '@client_id': TdClient.shared.activeClientId,
+    'chat_folders': infos.toList(),
+    'main_chat_list_position': 0,
+  });
+}
+
+Future<void> _clearFolders() async {
+  TdClient.shared.clearChatFoldersForTesting();
+}
+
 Future<void> _pumpSearch(
   WidgetTester tester, {
   Locale locale = const Locale('en'),
 }) async {
   // Tall compact surface: the phone layout renders the `settings-search-entry`
   // rows (the desktop split pane uses different sidebar keys), and every
-  // index row mounts without scrolling.
+  // index row mounts without scrolling. Tall enough that the pushed editor
+  // mounts the unread-badge section near its end without scrolling.
   tester.view.physicalSize = const Size(420, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(_accountPrefs());
   final prefs = await SharedPreferences.getInstance();
+  FolderMutedBadgeStore.shared.initialize(prefs);
   final theme = ThemeController(prefs);
   final accounts = AccountStore(prefs);
   final auth = AuthManager();
@@ -126,7 +218,15 @@ Future<void> _pumpEditor(WidgetTester tester, {int? folderId}) async {
 }
 
 void main() {
-  setUp(FolderMutedBadgeStore.shared.clearForTesting);
+  setUpAll(_configureTdClient);
+  tearDownAll(() async {
+    await TdClient.shared.closeProxy();
+  });
+
+  setUp(() async {
+    FolderMutedBadgeStore.shared.clearForTesting();
+    await _clearFolders();
+  });
 
   group('settings search', () {
     testWidgets('an English synonym finds the per-folder toggle', (
@@ -147,7 +247,105 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a hit opens the folder list, not the editor row', (
+    testWidgets('the hit surfaces the per-folder hint as its subtitle', (
+      tester,
+    ) async {
+      await _pumpSearch(tester);
+      await _search(tester, 'muted');
+      expect(
+        find.descendant(
+          of: find.byKey(_hitKey),
+          matching: find.text(
+            AppStrings.t(
+              AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'a hit with folders lands on the first folder editor, where the row is',
+      (tester) async {
+        await _pumpSearch(tester);
+        // Phone-sized viewport: the badge section sits far below the fold, so
+        // the reveal scroll is what puts the row on screen.
+        tester.view.physicalSize = const Size(420, 844);
+        // Two folders: the deep link must pick the first deterministically.
+        _pushFolders([_folderInfo(7, 'Folder 7'), _folderInfo(8, 'Folder 8')]);
+        await _search(tester, 'muted');
+        await tester.tap(find.byKey(_hitKey));
+        await tester.pump();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        // The management page opened, and its deep link pushed the editor.
+        // The management view sits below the opaque editor route, so it is
+        // offstage: assert it without skipping offstage.
+        expect(
+          find.byType(ChatFolderManagementView, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(find.byType(ChatFolderEditorView), findsOneWidget);
+        // The toggle row IS rendered, for the FIRST folder (id 7)...
+        expect(find.byKey(_badgeRowKey), findsOneWidget);
+        expect(find.text(_badgeTitle()), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(_badgeRowKey),
+            matching: find.byType(AppSwitch),
+          ),
+          findsOneWidget,
+        );
+        // The reveal target (the toggle's label) scrolled the editor to the
+        // row: on this 844-tall viewport the section starts far below the
+        // fold, so a visible row means the scroll actually happened.
+        expect(tester.getTopLeft(find.byKey(_badgeRowKey)).dy, lessThan(844));
+        // ...and it is a live control, enabled for that folder.
+        expect(
+          FolderMutedBadgeStore.shared.hidesMutedUnread(_accountUserId, 7),
+          isFalse,
+        );
+        final switchFinder = find.descendant(
+          of: find.byKey(_badgeRowKey),
+          matching: find.byType(AppSwitch),
+        );
+        await tester.tap(switchFinder);
+        await tester.pump();
+        expect(
+          FolderMutedBadgeStore.shared.hidesMutedUnread(_accountUserId, 7),
+          isTrue,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('one back from the pushed editor returns to the folder list', (
+      tester,
+    ) async {
+      await _pumpSearch(tester);
+      _pushFolders([_folderInfo(7, 'Folder 7')]);
+      await _search(tester, 'muted');
+      await tester.tap(find.byKey(_hitKey));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatFolderEditorView), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('nav-header-back')));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatFolderEditorView), findsNothing);
+      expect(find.byKey(const ValueKey('folder-list')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a hit with no folders lands on the management page', (
       tester,
     ) async {
       await _pumpSearch(tester);
@@ -155,20 +353,15 @@ void main() {
       await tester.tap(find.byKey(_hitKey));
       await tester.pump();
       await tester.pumpAndSettle();
-      // The toggle lives inside a folder's editor: the hit lands on the
-      // folder list, where the user picks the folder to edit.
-      expect(find.byType(ChatFolderManagementView), findsOneWidget);
-      expect(find.byKey(const ValueKey('folder-list')), findsOneWidget);
-      expect(
-        find.text(
-          AppStrings.t(AppStringKeys.chatFolderManagementHideMutedUnreadBadge),
-        ),
-        findsNothing,
-      );
-      // Drain the load-failure toast (no TDLib client in this harness) so no
-      // timer outlives the test.
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
+
+      // No folder to edit: the page's empty state is the destination, not a
+      // dead editor and not a crash.
+      expect(find.byType(ChatFolderManagementView), findsOneWidget);
+      expect(find.byType(ChatFolderEditorView), findsNothing);
+      expect(find.byKey(_badgeRowKey), findsNothing);
+      expect(find.text(_badgeTitle()), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -176,12 +369,7 @@ void main() {
   group('folder editor', () {
     testWidgets('an existing folder shows the toggle', (tester) async {
       await _pumpEditor(tester, folderId: 7);
-      expect(
-        find.text(
-          AppStrings.t(AppStringKeys.chatFolderManagementHideMutedUnreadBadge),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(_badgeTitle()), findsOneWidget);
       expect(
         find.text(
           AppStrings.t(
@@ -195,12 +383,7 @@ void main() {
 
     testWidgets('a folder being created does not', (tester) async {
       await _pumpEditor(tester);
-      expect(
-        find.text(
-          AppStrings.t(AppStringKeys.chatFolderManagementHideMutedUnreadBadge),
-        ),
-        findsNothing,
-      );
+      expect(find.text(_badgeTitle()), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

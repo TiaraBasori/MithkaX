@@ -112,6 +112,24 @@ abstract final class AppPerformanceMetrics {
     _mostCoalescedUpdates = 0;
   }
 
+  /// Startup observability: how many chat previews the off-isolate prewarm
+  /// covered (the bulk of the pass) and how many still ran the full matcher
+  /// synchronously on the UI isolate. Durations and counts only.
+  static void chatListPreviewPrewarm({
+    required int prewarmedTexts,
+    required int syncEvaluations,
+  }) {
+    if (!sentryEnabled) return;
+    Sentry.metrics.gauge(
+      'mithka.ui.chat_list.preview_prewarm.texts',
+      prewarmedTexts,
+    );
+    Sentry.metrics.gauge(
+      'mithka.ui.chat_list.preview_prewarm.sync_evaluations',
+      syncEvaluations,
+    );
+  }
+
   static void animatedAvatarPlayerStarted() =>
       _animatedAvatarMetrics.playerStarted();
 

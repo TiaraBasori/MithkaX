@@ -403,9 +403,14 @@ class _TopicChannelsViewState extends State<TopicChannelsView> {
           else
             RootTabHeader(
               key: const ValueKey('channels-root-header'),
-              leading: const DrawerAvatar(),
+              leading: context.watch<ThemeController>().hideBottomBar
+                  ? const DrawerAvatar()
+                  : null,
               title: AppStrings.t(AppStringKeys.tabChannels),
               trailing: RootTabHeaderAction(
+                semanticLabel: AppStrings.t(
+                  AppStringKeys.channelsFilterUnmuted,
+                ),
                 icon: _nonMutedOnly
                     ? HeroAppIcons.solidBell
                     : HeroAppIcons.bellSlash,
@@ -435,15 +440,19 @@ class _TopicChannelsViewState extends State<TopicChannelsView> {
   }
 
   Widget _channelFilterAction(AppColors c) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _toggleNonMutedOnly,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: AppIcon(
-          _nonMutedOnly ? HeroAppIcons.solidBell : HeroAppIcons.bellSlash,
-          size: 22,
-          color: _nonMutedOnly ? AppTheme.brand : c.textPrimary,
+    return Semantics(
+      button: true,
+      label: AppStrings.t(AppStringKeys.channelsFilterUnmuted),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleNonMutedOnly,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: AppIcon(
+            _nonMutedOnly ? HeroAppIcons.solidBell : HeroAppIcons.bellSlash,
+            size: 22,
+            color: _nonMutedOnly ? AppTheme.brand : c.textPrimary,
+          ),
         ),
       ),
     );

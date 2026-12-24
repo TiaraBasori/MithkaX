@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_channel_source.dart';
@@ -76,10 +77,25 @@ void main() {
     } catch (_) {}
   });
 
-  /// The startup sync is deferred past the first frame (a short timer);
-  /// plain tests drive it by waiting the deferral out on the real loop.
+  /// The startup sync is deferred past the first frame (a short timer plus
+  /// a frame gate). Plain tests never pump a frame, so the gate stays closed
+  /// forever and the timer alone decides — exactly the old shape. Tests that
+  /// want the device shape drive one frame with [pumpOneFrame].
   Future<void> settleStartup() =>
       Future<void>.delayed(const Duration(milliseconds: 300));
+
+  /// Drives one real scheduler frame (schedule/begin/draw) so the frame gate
+  /// in `initialize` opens the way it does on a device.
+  Future<void> pumpOneFrame() async {
+    final binding = SchedulerBinding.instance;
+    binding.scheduleFrame();
+    binding.handleBeginFrame(const Duration(milliseconds: 16));
+    binding.handleDrawFrame();
+    // endOfFrame hangs in a plain test after the first manual frame was
+    // consumed (it re-arms scheduleFrame); waiting it out is not needed —
+    // the postFrameCallbacks have already run synchronously in
+    // handleDrawFrame.
+  }
 
   test('defaults to no enabled packs and no pack rules', () async {
     await settleStartup();
@@ -205,11 +221,60 @@ void main() {
       isEmpty,
       reason: 'initialize must not read/compile on the startup path',
     );
+    await pumpOneFrame();
     await settleStartup();
     expect(restarted.isEnabled('targeted-vpn'), isTrue);
     expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
     restarted.dispose();
   });
+
+  test(
+    'the startup union does not notify before the first frame has passed',
+    () async {
+      await store.loadCatalog();
+      await store.downloadAllPacks();
+      await store.setPackEnabled('targeted-vpn', true);
+
+      // A fresh process: the union's notify fans out to every preview
+      // listener at once. It must not land while the first chat-list frame
+      // is still pending — only after the frame has completed.
+      KeywordBlocker.shared.setPackRules(const []);
+      var notified = false;
+      void onNotify() => notified = true;
+      KeywordBlocker.shared.addListener(onNotify);
+      addTearDown(() => KeywordBlocker.shared.removeListener(onNotify));
+
+      final restarted = FilterRulePackStore()..debugChannelSource = source;
+      restarted.initialize(prefs);
+
+      // The deferred timer fires (the 200 ms startup delay elapses) while
+      // the FIRST FRAME is still pending — the exact overlap a cold start
+      // has when the chat list is still painting its first rows. The union
+      // must hold until the frame has completed.
+      final binding = SchedulerBinding.instance;
+      var frameDone = false;
+      binding.addPostFrameCallback((_) => frameDone = true);
+      binding.scheduleFrame();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(
+        KeywordBlocker.shared.packRules,
+        isEmpty,
+        reason:
+            'the startup timer elapsed but the first frame is still '
+            'pending; the union must hold until the frame completes',
+      );
+      expect(frameDone, isFalse);
+
+      // Completing the frame opens the gate; the owed sync then lands.
+      binding.handleBeginFrame(const Duration(milliseconds: 16));
+      binding.handleDrawFrame();
+      expect(frameDone, isTrue);
+      await settleStartup();
+      expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
+      expect(notified, isTrue);
+      restarted.dispose();
+    },
+  );
 
   test('initialize re-derives pack rules from cached files', () async {
     await store.loadCatalog();
@@ -221,6 +286,7 @@ void main() {
     KeywordBlocker.shared.setPackRules(const []);
     final restarted = FilterRulePackStore()..debugChannelSource = source;
     restarted.initialize(prefs);
+    await pumpOneFrame();
     await settleStartup();
 
     expect(restarted.isEnabled('targeted-vpn'), isTrue);
@@ -281,9 +347,12 @@ void main() {
       final downloadAll = store.downloadAllPacks();
 
       // Wait for the vpn pack (first in the catalog) to land while the
-      // gambling pack is held in flight.
+      // gambling pack is held in flight. Poll the STORE, not the fake's
+      // request log: the log records the request before the copy/parse
+      // completes, and on a slow shared runner that gap is real (this test
+      // flaked there exactly that way while passing dozens of local runs).
       var waited = 0;
-      while (!source.downloads.contains(64) && waited < 100) {
+      while (!store.isDownloaded('targeted-vpn') && waited < 300) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
         waited++;
       }
@@ -401,6 +470,57 @@ void main() {
     // in the batch retry round — never an unbounded loop.
     expect(source.downloads, [64, 68, 68]);
   });
+
+  test('a pack frozen at full byte progress never fills the ring and the '
+      'batch moves on', () async {
+    // Regression (report C): a pack whose byte progress hits 1.0 while
+    // its copy never lands must not paint a full ring, and must not hold
+    // the batch hostage — the next pack still downloads, the batch ends
+    // with a partial-failure report, and only a fully cached batch ever
+    // reaches overall 1.0.
+    await store.loadCatalog();
+    source.stuckFullPrefix.add(68);
+    final progressed = <double>[];
+    final result = await store.downloadAllPacks(onProgress: progressed.add);
+    expect(result, isFalse, reason: 'the frozen pack never lands');
+    // The batch moved on: the pack after the stuck one still downloaded
+    // (and the stuck one was re-requested in the batch retry round).
+    expect(source.downloads, [64, 68, 68]);
+    expect(store.isDownloaded('targeted-vpn'), isTrue);
+    expect(store.isDownloaded('targeted-gambling'), isFalse);
+    // The ring never reaches a full circle: the stuck pack's byte
+    // progress is capped below a full slice, its pack step reports the
+    // (done/total) fraction — never 1.0 — and the final retry-round step
+    // reports the cached fraction 1/2.
+    expect(
+      progressed.where((p) => p >= 1.0),
+      isEmpty,
+      reason:
+          'overall progress must stay below 1.0 while a pack is '
+          'frozen and unfetched',
+    );
+    expect(progressed, isNotEmpty);
+    expect(progressed.last, 0.5, reason: 'the final cached fraction');
+    expect(store.downloadProgress, isNull, reason: 'cleared after batch');
+  });
+
+  test('a recovered retry round fills the ring to exactly 1.0', () async {
+    // The complement of the frozen-pack case: when the retry round DOES
+    // recover every pack, the ring closes to 1.0 — via the final cached
+    // step, never via byte progress alone.
+    await store.loadCatalog();
+    source.failFirstAttempts.add(64);
+    source.failFirstAttempts.add(68);
+    final progressed = <double>[];
+    expect(await store.downloadAllPacks(onProgress: progressed.add), isTrue);
+    expect(store.allPacksDownloaded, isTrue);
+    expect(
+      progressed.where((p) => p >= 1.0),
+      hasLength(1),
+      reason: 'exactly one full-circle report — the batch-complete step',
+    );
+    expect(progressed.last, 1.0);
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an
@@ -418,6 +538,11 @@ class _FakeSource implements FilterRuleChannelSource {
   /// network blip): the retry round must recover them.
   final Set<int> failFirstAttempts = {};
   final Map<int, int> attempts = {};
+
+  /// Message ids that freeze at full byte progress without ever landing a
+  /// file (the stuck shape from report C): every poll reports prefix ==
+  /// total, the pack never completes.
+  final Set<int> stuckFullPrefix = {};
   bool online = true;
 
   @override
@@ -441,6 +566,12 @@ class _FakeSource implements FilterRuleChannelSource {
     downloads.add(messageId);
     if (body == null) return null;
     if (failFirstAttempts.contains(messageId) && attempt == 1) return null;
+    if (stuckFullPrefix.contains(messageId)) {
+      // The stuck shape: byte progress reports full forever, but the copy
+      // never lands and the attempt (correctly) fails.
+      onProgress?.call(0.98);
+      return null;
+    }
     final gate = gates[messageId];
     if (gate != null) await gate.future;
     final file = File(destPath);

@@ -879,6 +879,8 @@ class _AppLockCredentialSetupViewState
     return SettingsPageScaffold(
       title: methodName,
       onBack: () => Navigator.of(context).pop(),
+      // A credential-entry flow, not a settings page.
+      showCloudSyncEntry: false,
       child: SafeArea(
         top: false,
         child: _CredentialChallenge(
@@ -903,6 +905,8 @@ class AppLockCredentialVerificationView extends StatelessWidget {
     return SettingsPageScaffold(
       title: AppStringKeys.appLockVerifyTitle,
       onBack: () => Navigator.of(context).pop(false),
+      // A credential-entry flow, not a settings page.
+      showCloudSyncEntry: false,
       child: SafeArea(
         top: false,
         child: _CredentialChallenge(

@@ -21,6 +21,7 @@ import '../platform/ohos_support.dart';
 import 'appearance/app_icon_controller.dart';
 import 'appearance/appearance_view.dart';
 import 'chat_folder_management_view.dart';
+import 'cloud_sync/cloud_sync_settings_view.dart';
 import 'privacy_security/auto_delete_view.dart';
 
 /// Platform gates shared with the pages that render the rows: a search hit
@@ -39,6 +40,7 @@ class SettingsSearchEntry {
     required this.destinationId,
     this.searchTerms = const [],
     this.open,
+    this.hintKey,
     this.available,
   });
 
@@ -57,6 +59,11 @@ class SettingsSearchEntry {
   /// top-level destination itself (e.g. the chat-view appearance controls).
   final Widget Function()? open;
 
+  /// Optional subtitle for the result row: the setting's own explanatory hint,
+  /// so a row whose scope is narrower than the page it lives on (a per-folder
+  /// preference) says so before the user opens it.
+  final String? hintKey;
+
   /// When set, the hit is only offered on platforms where the host page
   /// actually draws the row. Mirrors the host page's own platform condition.
   final bool Function(TargetPlatform platform)? available;
@@ -65,7 +72,9 @@ class SettingsSearchEntry {
 Widget _chatViewAppearance() => const ChatViewAppearanceSettingsView();
 Widget _chatListAppearance() => const ChatListAppearanceSettingsView();
 Widget _autoDelete() => const AutoDeleteView();
-Widget _chatFolderManagement() => const ChatFolderManagementView();
+Widget _chatFolderManagement() =>
+    const ChatFolderManagementView(openFirstFolderEditor: true);
+Widget _cloudSync() => const CloudSyncSettingsView();
 
 const List<SettingsSearchEntry> kSettingsSearchEntries = [
   // ── 聊天行为 ──────────────────────────────────────────────────────────
@@ -204,9 +213,10 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
   ),
 
   // ── 聊天 › 文件夹 ─────────────────────────────────────────────────────
-  // The toggle lives inside a folder's editor, a row deeper than the page
-  // this hit opens: it lands on the folder list, where the user taps the
-  // folder to edit.
+  // The toggle lives inside a folder's editor, one row deeper than the page
+  // this hit opens: the hit lands on the folder list and pushes the first
+  // folder's editor, so the row is on screen immediately; one back returns
+  // to the list to pick a different folder.
   SettingsSearchEntry(
     titleKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadge,
     destinationId: 'telegram-chat-folders',
@@ -218,6 +228,7 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
       'unread badge',
       'mute',
     ],
+    hintKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
     open: _chatFolderManagement,
   ),
 
@@ -572,11 +583,23 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     searchTerms: ['accounts', 'notifications from'],
   ),
 
-  // ── 设置云同步 ────────────────────────────────────────────────────────
+  // ── 设置云同步 ─────────────────────────────────────────────────────────
+  // The page is no longer a hub row: every settings page's header cloud icon
+  // is the entry. Search still finds the setting and opens the page directly,
+  // anchored under data & storage (the group that used to host the row).
   SettingsSearchEntry(
     titleKey: AppStringKeys.cloudSyncAuto,
-    destinationId: 'mithka-cloud-sync',
-    searchTerms: ['cloud sync', 'auto sync', 'settings backup', 'sync'],
+    destinationId: 'mithka-data-storage',
+    searchTerms: [
+      'cloud sync',
+      'auto sync',
+      'settings backup',
+      'backup settings',
+      'restore settings',
+      'sync settings',
+      'sync',
+    ],
+    open: _cloudSync,
   ),
 
   // ── 高级 ──────────────────────────────────────────────────────────────

@@ -243,6 +243,8 @@ class _BotInfoEditViewState extends State<BotInfoEditView> {
       title: AppStrings.t(AppStringKeys.botInfoEditTitle),
       onBack: () => Navigator.of(context).pop(),
       showBackButton: widget.showBackButton,
+      // A profile editor flow, not a settings page.
+      showCloudSyncEntry: false,
       child: _loading
           ? const Center(child: AppActivityIndicator(size: 24))
           : SettingsListView(

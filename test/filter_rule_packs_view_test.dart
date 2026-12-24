@@ -225,6 +225,15 @@ void main() {
       containsAll([64, 68, 72]),
       reason: 'one button downloads every pack',
     );
+    // Poll for the batch to finish instead of a fixed settle budget: on a
+    // slow shared CI runner the 60-round budget can expire mid-chain (the
+    // same shape flaked twice there while passing dozens of local runs).
+    for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
     expect(store.allPacksDownloaded, isTrue);
     expect(find.text('Update'), findsOneWidget);
     expect(find.text('Download'), findsNothing);
@@ -272,7 +281,12 @@ void main() {
     await pumpView(tester);
     await tester.tap(find.text('Download'));
     await tester.pump();
-    await settleIo(tester);
+    for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
     expect(store.allPacksDownloaded, isTrue);
     await tester.tap(packRow('targeted-vpn'));
     await tester.pump();
@@ -299,12 +313,33 @@ void main() {
 
     await tester.tap(find.text('Update'));
     await tester.pump();
-    await settleIo(tester);
+    // Poll: the update pass re-fetches the catalog and re-downloads one pack
+    // through real file I/O; a fixed settle budget can expire mid-chain on a
+    // slow shared runner.
+    for (
+      var i = 0;
+      i < 300 && source.downloads.length < downloadsBefore + 1;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    await settleIo(tester, rounds: 8);
     expect(
       source.downloads.sublist(downloadsBefore),
       [68],
       reason: 'only the size-mismatched pack is re-downloaded',
     );
+    // The re-downloaded pack's parse is real file I/O too: poll the cached
+    // state before asserting the batch is whole again.
+    for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
     expect(store.isEnabled('targeted-vpn'), isTrue);
     expect(store.enabledPackIds, {'targeted-vpn'});
     expect(store.allPacksDownloaded, isTrue);
@@ -345,7 +380,16 @@ void main() {
     expect(source.downloads, [64]);
 
     gate.complete();
-    await settleIo(tester);
+    // A bounded wait for the batch to finish: on a slow shared CI runner the
+    // fixed 60-round settle budget can expire mid-chain (the same file has
+    // flaked there twice while passing dozens of local runs). Poll the store
+    // until the packs land or the generous budget runs out, then assert.
+    for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
     expect(store.allPacksDownloaded, isTrue);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Update'), findsOneWidget);

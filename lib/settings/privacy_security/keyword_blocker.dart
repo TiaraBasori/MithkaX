@@ -83,8 +83,9 @@ class KeywordBlocker extends ChangeNotifier {
 
   /// Test probe: matches() evaluations that ran the full matcher (memo
   /// misses) on this isolate. Bulk off-isolate prewarming keeps this bounded
-  /// during a large-transcript rule toggle.
-  @visibleForTesting
+  /// during a large-transcript rule toggle and the chat-list preview pass;
+  /// the chat-list prewarm reads the same counter for its performance
+  /// metric, so the getter is visible outside tests as well.
   int get debugMatchEvaluations => _matchEvaluations;
 
   /// Test probe: matches() calls answered from the memo.

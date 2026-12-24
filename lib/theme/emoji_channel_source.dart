@@ -14,6 +14,17 @@
 //  app-global store, the per-account TDLib cache copy is released with
 //  deleteFile — metadata data is cross-account, never per-account cache.
 //
+//  Download-cache rule (two kinds of download touch this channel):
+//  · OUR downloads — downloadFont / downloadArchive / downloadPreview, called
+//    by the catalog and the picker. They persist the artifact in the
+//    app-global store (emoji_fonts_v3) and then RELEASE the per-account
+//    TDLib cache copy, but only when no other transfer is active on the file
+//    (TDLib deleteFile cancels in-flight downloads).
+//  · The reader's downloads — the same documents tapped inside the metadata
+//    channel chat, handled by the generic chat media flow (not these
+//    classes). Their TDLib cache copy is theirs: it is never deleted here,
+//    not even as a side effect of our automatic download finishing first.
+//
 
 import 'dart:async';
 import 'dart:convert';
@@ -399,6 +410,7 @@ class EmojiChannelSource {
         }
         final local = fileInfo.obj('local');
         final done = local?.boolean('is_downloading_completed') == true;
+        final active = local?.boolean('is_downloading_active') == true;
         final path = local?.str('path');
         // Same poll doubles as the progress signal: prefix bytes over the
         // file's total size. 45 MB packs otherwise sit behind a spinner with
@@ -420,7 +432,7 @@ class EmojiChannelSource {
             final dst = File(destPath);
             await dst.parent.create(recursive: true);
             await src.copy(destPath);
-            await _deleteTdlibCacheCopy(fileId);
+            await _releaseTdlibCacheCopy(fileId, active);
             return await dst.length();
           }
         }
@@ -442,12 +454,25 @@ class EmojiChannelSource {
     }
   }
 
-  /// Removes TDLib's per-account cache copy once the global app-support
+  /// Releases TDLib's per-account cache copy once the global app-support
   /// copy has landed: @mithka_metadata data is cross-account, persistent
-  /// state and must not squat in one account's file cache. A failure here is
-  /// logged and never fails the download — the persisted artifact is the
-  /// global copy.
-  Future<void> _deleteTdlibCacheCopy(int fileId) async {
+  /// state and must not squat in one account's file cache.
+  ///
+  /// deleteFile also CANCELS active downloads of the file, so the cleanup
+  /// only runs when nobody else is mid-transfer: the reader can be manually
+  /// downloading the same document through the chat view, and that transfer
+  /// is theirs — not ours to kill. While `is_downloading_active` holds, the
+  /// cache copy is skipped entirely (the next automatic download cleans it);
+  /// a failure is logged and never fails the download — the persisted
+  /// artifact is the global copy.
+  Future<void> _releaseTdlibCacheCopy(int fileId, bool active) async {
+    if (active) {
+      debugPrint(
+        '[emoji_channel_source] skipping TDLib cache release, download '
+        'still active elsewhere fileId=$fileId',
+      );
+      return;
+    }
     try {
       await _client.query({
         '@type': 'deleteFile',

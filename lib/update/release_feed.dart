@@ -17,9 +17,13 @@ const releaseFeedUserAgent = 'mithka-update-checker';
 const _owner = 'TiaraBasori';
 const _repo = 'MithkaX';
 
+/// The `owner/repo` pair the updater reads, also used to build release asset
+/// URLs (macOS ZIP updates verify the exact download prefix).
+const updateRepository = '$_owner/$_repo';
+
 /// Where a user is sent when an in-place update is not something this install
 /// can do for them.
-const releasesPageUrl = 'https://github.com/$_owner/$_repo/releases';
+const releasesPageUrl = 'https://github.com/$updateRepository/releases';
 
 /// One downloadable file attached to a release.
 class ReleaseAsset {

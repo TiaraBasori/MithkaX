@@ -45,6 +45,21 @@ class FilterPreviewResolver extends ChangeNotifier {
   final Map<(int, int, int), FilterPreviewFallback?> _cache = {};
   final Set<(int, int, int)> _inFlight = {};
 
+  // Startup floods one resolve per filtered chat with no bound, and the
+  // TDLib request flood itself competes with the launch queries. Resolves
+  // now queue behind a small concurrency cap; a slot frees as each window
+  // lands, and the queue drains FIFO.
+  static const _maxConcurrentLoads = 4;
+  final List<
+    ({
+      (int, int, int) key,
+      bool isChannel,
+      Future<Map<String, dynamic>> Function(Map<String, dynamic> request) query,
+    })
+  >
+  _loadQueue = [];
+  int _loadSlotsInUse = 0;
+
   // The (accountSlot, chatId) keys whose cached windows changed since the
   // previous notification, published with each notify so listeners refresh
   // only the affected chats instead of walking every chat per resolved
@@ -79,11 +94,18 @@ class FilterPreviewResolver extends ChangeNotifier {
   void resetForTesting() {
     _cache.clear();
     _inFlight.clear();
+    _loadQueue.clear();
+    _loadSlotsInUse = 0;
     _pendingChangedChats.clear();
     _pendingAllChatsChanged = false;
     _lastChangedChats = const {};
     _lastAllChatsChanged = false;
   }
+
+  /// Test probe: how many history loads are executing right now (bounded by
+  /// the concurrency cap).
+  @visibleForTesting
+  int get debugInFlightLoads => _loadSlotsInUse;
 
   /// The cached fallback, or null when unresolved or none was found; use
   /// [isResolved] to tell those two apart.
@@ -111,7 +133,25 @@ class FilterPreviewResolver extends ChangeNotifier {
     if (lastMessageId == 0) return;
     final key = (accountSlot ?? _noSlot, chatId, lastMessageId);
     if (_cache.containsKey(key) || !_inFlight.add(key)) return;
-    unawaited(_load(key, isChannel: isChannel, query: query));
+    _loadQueue.add((key: key, isChannel: isChannel, query: query));
+    _pumpLoadQueue();
+  }
+
+  void _pumpLoadQueue() {
+    while (_loadSlotsInUse < _maxConcurrentLoads && _loadQueue.isNotEmpty) {
+      final entry = _loadQueue.removeAt(0);
+      _loadSlotsInUse++;
+      unawaited(
+        _load(
+          entry.key,
+          isChannel: entry.isChannel,
+          query: entry.query,
+        ).whenComplete(() {
+          _loadSlotsInUse--;
+          _pumpLoadQueue();
+        }),
+      );
+    }
   }
 
   Future<void> _load(

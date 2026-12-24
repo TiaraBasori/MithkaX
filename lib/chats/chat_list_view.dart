@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/app_haptics.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +49,7 @@ import '../components/toast.dart';
 import '../components/ui_components.dart';
 import '../contacts/add_people_view.dart';
 import '../contacts/create_group_view.dart';
+import '../platform/system_ui.dart';
 import '../profile/emoji_status_picker.dart';
 import '../security/local_app_lock_controller.dart';
 import '../settings/chat_folder_management_view.dart';
@@ -1572,7 +1574,7 @@ class _ChatListViewState extends State<ChatListView>
     _pendingScrollAttempts = 0;
     // Jump inside the folder the reader is in. Forcing the All folder here
     // would also forget the remembered one (selectAllFilter clears it), and
-    // the reference client toggles within the open folder too.
+    // The reference client toggles within the open folder too.
     _model.loadMore();
     _tryScrollToFirstUnread();
   }
@@ -1953,7 +1955,7 @@ class _ChatListViewState extends State<ChatListView>
     _applyFolderDragTravel(0);
   }
 
-  /// exteraless's flick threshold in logical pixels per second for the
+  /// The reference client's flick threshold in logical pixels per second for the
   /// current orientation.
   double get _folderFlickVelocity {
     final size = MediaQuery.sizeOf(context);
@@ -2239,11 +2241,14 @@ class _ChatListViewState extends State<ChatListView>
         if (!addInFolderTabs) _addButton(anchorMenu: duoHeader),
       ],
     );
-    Widget regularHeader() => Container(
-      key: const ValueKey('messages-root-header'),
-      color: c.listHeaderTint,
-      padding: headerChromePaddingOf(context),
-      child: Padding(padding: rowPadding, child: row),
+    Widget regularHeader() => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemUiOverlayStyleForSurface(c.listHeaderTint),
+      child: Container(
+        key: const ValueKey('messages-root-header'),
+        color: c.listHeaderTint,
+        padding: headerChromePaddingOf(context),
+        child: Padding(padding: rowPadding, child: row),
+      ),
     );
     if (!duoHeader) return regularHeader();
 
@@ -2276,13 +2281,16 @@ class _ChatListViewState extends State<ChatListView>
             if (constraints.maxWidth - padding.horizontal < minimumWidth) {
               return regularHeader();
             }
-            return ColoredBox(
-              key: const ValueKey('messages-root-header'),
-              color: c.listHeaderTint,
-              child: TopClusterRow(
-                slot: slot,
-                bottomGap: rowPadding.bottom,
-                child: Padding(padding: padding, child: row),
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: systemUiOverlayStyleForSurface(c.listHeaderTint),
+              child: ColoredBox(
+                key: const ValueKey('messages-root-header'),
+                color: c.listHeaderTint,
+                child: TopClusterRow(
+                  slot: slot,
+                  bottomGap: rowPadding.bottom,
+                  child: Padding(padding: padding, child: row),
+                ),
               ),
             );
           },
@@ -2385,9 +2393,9 @@ class _ChatListViewState extends State<ChatListView>
     },
   );
 
-  /// The edit-mode header (exteraless's dialog action mode bar): close button,
+  /// The edit-mode header (the reference client's dialog action mode bar): close button,
   /// selection count, direct commands — pin, mute, archive, delete — and the
-  /// overflow column exteraless keeps the rest of the dialog actions in.
+  /// overflow column the reference client keeps the rest of the dialog actions in.
   ///
   /// The bar itself is [ChatSelectionHeader], shared with the archive page so
   /// both lists enter the same control height and draw the same 24px glyphs.
@@ -3495,10 +3503,10 @@ class _ChatListViewState extends State<ChatListView>
     setState(() {});
   }
 
-  /// The drag ended: drop the proxy back onto the row (exteraless's recover
+  /// The drag ended: drop the proxy back onto the row (the reference client's recover
   /// animation — ItemTouchHelper animates the lifted view to its final slot
   /// and only then clears it), then apply the accumulated slot moves to the
-  /// model as one reorder and push the pinned order once, the way exteraless
+  /// model as one reorder and push the pinned order once, the way the reference client
   /// commits reorderPinnedDialogs when the action-mode drag finishes.
   void _commitPinnedOrder({int? chatId}) {
     final id = chatId ?? _draggedChatId;
@@ -3526,7 +3534,7 @@ class _ChatListViewState extends State<ChatListView>
     _model.reorderPinnedChat(chatId: id, targetChatId: band[target].id);
   }
 
-  /// The lifted row's pixels, following the finger above the list. the reference client
+  /// The lifted row's pixels, following the finger above the list. The reference client
   /// renders this through ItemTouchHelper: elevation raises the dragged cell
   /// over its siblings and its translation tracks the finger — Flutter's
   /// ListView has no child Z order, so the proxy draws in this Stack above
