@@ -14,7 +14,6 @@ import 'package:mithka/l10n/app_localizations.dart';
 
 import '../../chat/group_scheduled_deletion.dart';
 import '../../components/app_icons.dart';
-import '../../components/empty_state.dart';
 import '../../components/error_toast.dart';
 import '../../components/ui_components.dart';
 import '../../tdlib/json_helpers.dart';
@@ -48,7 +47,6 @@ class _AutoDeleteViewState extends State<AutoDeleteView> {
   /// Null while the current value is unknown, so a failed load never reads Off.
   int? _selected;
   bool _loading = true;
-  bool _loadFailed = false;
   bool _everLoaded = false;
 
   @override
@@ -75,21 +73,13 @@ class _AutoDeleteViewState extends State<AutoDeleteView> {
     } catch (error) {
       if (mounted) {
         if (!_everLoaded) {
-          setState(() => _loadFailed = true);
+          setState(() => _loading = false);
           return;
         }
         showErrorToast(context, error);
       }
     }
     if (mounted) setState(() => _loading = false);
-  }
-
-  void _retryLoad() {
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
-    unawaited(_load());
   }
 
   Future<void> _set(int seconds) async {
@@ -127,8 +117,6 @@ class _AutoDeleteViewState extends State<AutoDeleteView> {
       onBack: () => Navigator.of(context).pop(),
       child: _loading
           ? const Center(child: AppActivityIndicator(size: 24))
-          : _loadFailed
-          ? AppEmptyState.failed(onRetry: _retryLoad)
           : SettingsListView(
               children: [
                 SettingsSection(
