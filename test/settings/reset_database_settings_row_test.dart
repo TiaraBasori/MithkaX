@@ -70,13 +70,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     // The confirm card promises the exit before the wipe runs.
     expect(find.textContaining('应用会完全退出'), findsOneWidget);
-    await tester.tap(
-      find.text(
-        AppStringKeys.settingsResetAction.l10n(
-          tester.element(find.byType(ResetDatabaseSettingsRow)),
-        ),
-      ),
-    );
+    // Tap the dialog's confirm button (keyed app-confirm-accept), not the
+    // row's title text, which shares the same "重置数据库" label.
+    await tester.tap(find.byKey(const ValueKey('app-confirm-accept')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
