@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/admin/group_administration_view.dart';
 import 'package:mithka/chat/admin/group_management_view.dart';
 import 'package:mithka/components/app_icons.dart';
+import 'package:mithka/components/ui_components.dart' show AppSwitch;
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/profile_account/edit_field_view.dart';
 import 'package:mithka/tdlib/td_client.dart';
@@ -147,10 +148,27 @@ void main() {
   );
 
   // The admin switch rows only make the toggle itself tappable.
-  Finder switchToggle(String title) => find.descendant(
+  //
+  // The refactored view renders each switch through [_AdminSwitchRow]
+  // ([SettingsSwitchRow]): the title text lives in the row and the [AppSwitch]
+  // is the trailing control. When the page lacks the matching right,
+  // `onChanged` is `null`, so neither the row surface nor the switch answers
+  // to taps — the row still renders, it is just inert.
+  Finder switchRow(String title) => find.descendant(
     of: find.ancestor(of: find.text(title), matching: find.byType(Row)).first,
-    matching: find.byType(GestureDetector),
+    matching: find.byType(AppSwitch),
   );
+
+  /// Tap the switch of the row titled [title] by position.
+  ///
+  /// A finder-based `tap` on this switch resolves to a stale off-screen render
+  /// object (the same pitfall worked around in
+  /// group_management_permissions_test), so the rect where the switch
+  /// actually paints is used instead.
+  Future<void> tapSwitch(WidgetTester tester, String title) async {
+    final rect = tester.getRect(switchRow(title).first);
+    await tester.tapAt(rect.center);
+  }
 
   testWidgets('advanced controls stay inert without the matching rights', (
     tester,
@@ -163,7 +181,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsNothing);
 
-    await tester.tap(switchToggle('Protect content'), warnIfMissed: false);
+    final protectContent = switchRow('Protect content');
+    expect(
+      tester.widget<AppSwitch>(protectContent.first).enabled,
+      isFalse,
+      reason:
+          'without can_change_info and can_delete_messages the switch is disabled',
+    );
+    await tapSwitch(tester, 'Protect content');
     await tester.pumpAndSettle();
     expect(
       requests.where((r) => r['@type'] == 'toggleChatHasProtectedContent'),
@@ -193,7 +218,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
 
-    await tester.tap(switchToggle('Protect content'));
+    await tapSwitch(tester, 'Protect content');
     await tester.pumpAndSettle();
     expect(
       requests.where((r) => r['@type'] == 'toggleChatHasProtectedContent'),
