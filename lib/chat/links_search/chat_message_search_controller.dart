@@ -62,19 +62,18 @@ List<InlineSpan> chatSearchHighlightSpans({
 }
 
 /// The tri-state answer of a day probe: whether a local day holds any
-/// message, as a single `getChatMessageByDate` anchor can prove it.
+/// message, as reported by `getChatMessageCalendar`.
 enum DateDayProbe {
-  /// The anchor settled on a message inside the day: the day has messages.
+  /// The calendar lists a message for the day: the day has messages.
   hasMessages,
 
-  /// The anchor settled on a message from before the day: the day provably
-  /// has no messages.
+  /// The calendar covered the day and lists no message for it: the day
+  /// provably has no messages.
   empty,
 
-  /// The anchor could not settle — an error (NOT_FOUND included, as TDLib
-  /// answers for any date it cannot yet resolve), a non-message answer, or a
-  /// closed session. Not proof of anything, never cached as final, and
-  /// always re-probeable.
+  /// The calendar has not answered yet (still loading), the day is older than
+  /// the range it covered, or the query failed. Not proof of anything, never
+  /// cached as final, and always re-probeable.
   unresolved,
 }
 
@@ -86,21 +85,17 @@ enum DateDayProbe {
 ///   disposal, a newer pick, a results restart). The answer was abandoned, so
 ///   the caller must neither land nor toast.
 /// - [emptyDay] is true only when the picked day provably has no messages:
-///   its day-boundary anchor settled outside the day — the only empty-day
-///   proof this lookup has. NOT_FOUND and any other error are not proof, so
-///   they never set it. It is never used for a history walk that failed or
-///   stopped early.
-/// - [message], when non-null, is the first message of the picked day as
-///   proven by a complete backward walk (see
-///   [ChatMessageSearchController.messageAtDate]). When the walk exhausted
-///   its stall budget for a day the predicate already proved has messages,
-///   [message] is the day's ANCHOR — its latest message — so the jump still
-///   lands inside the day instead of failing; [anchorFallback] reports that.
+///   the calendar covered the day and lists no message for it. A query error
+///   is not proof, so it never sets [emptyDay].
+/// - [message], when non-null, is the calendar's representative (first)
+///   message of the picked day, which the jump scrolls TDLib to directly.
+///   TDLib loads history around a known message id, so this resolves even for
+///   very old dates. [anchorFallback] is always `false`: the calendar-driven
+///   lookup has no anchor fallback.
 ///
-/// When [current] is true, [emptyDay] is false and [message] is null, the walk
-/// could not prove which message began the day — a transport failure, a page
-/// that stopped moving backwards, or a page that kept returning the boundary
-/// message. That is "unresolved": the caller says so rather than claiming the
+/// When [current] is true, [emptyDay] is false and [message] is null, the
+/// calendar has not resolved the day yet or the day is older than the range it
+/// covered. That is "unresolved": the caller says so rather than claiming the
 /// day is empty or presenting a mid-day message as its first.
 typedef DateLookupResult = ({
   bool current,
@@ -108,29 +103,6 @@ typedef DateLookupResult = ({
   ChatMessage? message,
   bool anchorFallback,
 });
-
-/// One step of the backward history walk. Only
-/// [ChatMessageSearchController.messageAtDate] constructs these.
-enum _DateHistoryStep {
-  /// The page lay entirely inside the picked day and moved the cursor to an
-  /// older message: keep walking.
-  advanced,
-
-  /// The page proved what lies before it: it reached a message older than the
-  /// picked day, came back empty, or reached the smallest possible server
-  /// message id — the only signs that nothing older exists. The earliest
-  /// in-day message seen is provably the day's first.
-  proved,
-
-  /// The page neither reached the day boundary nor produced a strictly older
-  /// message: it returned only newer ids (ignoring the inclusive upper bound),
-  /// nothing usable, or the cursor's own message alone. TDLib chooses its own
-  /// page length, so a short page proves nothing about what lies before it:
-  /// the cursor is retried a bounded number of times with a delay between
-  /// retries, then the walk falls back to the anchor message instead of
-  /// reading the short page as the beginning of the day.
-  stalled,
-}
 
 /// The kinds of message an in-chat search can narrow to.
 ///
@@ -210,13 +182,32 @@ class ChatMessageSearchController extends ChangeNotifier {
     TdClient? client,
     this.onActivateResult,
     this.autoActivateFirstResult = true,
-  }) : _client = client ?? TdClient.shared;
+
+    /// The forum or saved-messages topic this search is scoped to, if any.
+    /// `null` for a plain chat, for which the calendar covers every topic.
+    int? topicId,
+
+    /// Whether [topicId] identifies a saved-messages topic rather than a
+    /// forum topic. `getChatMessageCalendar` cannot topic-filter a forum
+    /// topic (TDLib answers 400 "Unsupported for the specified topic type"),
+    /// so a forum topic falls back to the chat-wide calendar; a
+    /// saved-messages topic is passed through as `messageTopicSavedMessages`.
+    bool isSavedMessagesTopic = false,
+  }) : _client = client ?? TdClient.shared,
+       _topicId = topicId,
+       _isSavedMessagesTopic = isSavedMessagesTopic;
 
   static const Duration _debounceDelay = Duration(milliseconds: 280);
   static const int _pageSize = 40;
 
   final int chatId;
   final TdClient _client;
+
+  /// The forum or saved-messages topic this search is scoped to, if any.
+  final int? _topicId;
+
+  /// Whether [_topicId] is a saved-messages topic.
+  final bool _isSavedMessagesTopic;
 
   /// Called whenever the cursor lands on a hit.
   ///
@@ -244,16 +235,31 @@ class ChatMessageSearchController extends ChangeNotifier {
   /// invalidation) abandons the older one so a stale response never lands.
   int _datePickId = 0;
 
-  /// Per-day probe answers for the date-jump picker, keyed by the day's
-  /// local-midnight epoch seconds. Only SETTLED answers are cached — a proven
-  /// `hasMessages` or a proven `empty`. An unresolved answer (error, 404
-  /// included, a non-message response, a closed session) is never cached, so
-  /// a later probe can retry it after TDLib finishes loading that region.
-  final Map<int, bool> _dateHasMessages = {};
+  /// The `getChatMessageCalendar` result for this session, keyed by the
+  /// day's local-midnight epoch seconds. Each entry maps to that day's
+  /// representative (first) message, which the jump scrolls to directly.
+  /// `null` until the calendar query has settled; once settled, days present
+  /// provably hold messages and days absent (within the covered range)
+  /// provably hold none. One server query resolves the whole sheet instead
+  /// of a per-day `getChatMessageByDate` probe that can never settle on old
+  /// history TDLib has not loaded yet.
+  Map<int, ChatMessage>? _calendarByDay;
 
-  /// In-flight day probes, so the picker's probe round, its re-probe round and
-  /// a concurrent confirm share one query per day instead of stacking them.
-  final Map<int, Future<DateDayProbe>> _dateProbesInFlight = {};
+  /// The oldest day (local-midnight epoch seconds) the loaded calendar
+  /// covers, or `null` until the query settles. Days older than this are not
+  /// covered by the authoritative answer and stay retryable.
+  int? _calendarMinDate;
+
+  /// The single in-flight calendar query, shared by every day probe so the
+  /// sheet issues exactly one `getChatMessageCalendar` instead of a per-day
+  /// storm. Kept after it settles so repeat probes reuse the cached answer;
+  /// cleared on [close] so a reopened sheet refetches.
+  Future<void>? _calendarLoad;
+
+  /// Whether the calendar query failed (transport error or a TDLib rejection
+  /// such as an unsupported filter/topic). Kept distinct from a settled
+  /// empty calendar so a failed load stays retryable.
+  bool _calendarLoadFailed = false;
 
   /// Monotonic session counter bumped by [open] and [close], so a picker sheet
   /// or lookup started in an older session is dropped after close/reopen.
@@ -414,8 +420,10 @@ class ChatMessageSearchController extends ChangeNotifier {
     _loadingMore = false;
     _filter = ChatSearchFilter.all;
     _committedSender = null;
-    _dateHasMessages.clear();
-    _dateProbesInFlight.clear();
+    _calendarByDay = null;
+    _calendarMinDate = null;
+    _calendarLoad = null;
+    _calendarLoadFailed = false;
     textController.clear();
     focusNode.unfocus();
     notifyListeners();
@@ -462,106 +470,130 @@ class ChatMessageSearchController extends ChangeNotifier {
         DateTime(date.year, date.month, date.day).millisecondsSinceEpoch ~/
         1000;
     if (_disposed || !_active) return DateDayProbe.unresolved;
-    final cached = _dateHasMessages[dayStart];
-    if (cached != null) {
-      return cached ? DateDayProbe.hasMessages : DateDayProbe.empty;
+    await _loadCalendar();
+    if (_disposed || !_active) return DateDayProbe.unresolved;
+    // A failed calendar load stays retryable: it is not an emptiness proof.
+    if (_calendarLoadFailed) return DateDayProbe.unresolved;
+    final byDay = _calendarByDay;
+    if (byDay == null) return DateDayProbe.unresolved;
+    final message = byDay[dayStart];
+    if (message != null) return DateDayProbe.hasMessages;
+    // The calendar covered this day and lists no message for it: provably
+    // empty. Days older than the covered range stay unresolved so they can
+    // be retried when the calendar is extended (e.g. on a month change).
+    if (_calendarMinDate != null && dayStart >= _calendarMinDate!) {
+      return DateDayProbe.empty;
     }
-    final pending = _dateProbesInFlight[dayStart];
-    if (pending != null) return pending;
-    final probe = _registerDateProbe(dayStart, _probeDayMessages(dayStart));
-    _dateProbesInFlight[dayStart] = probe;
-    return probe;
+    return DateDayProbe.unresolved;
   }
 
-  /// Marks [probe] as the in-flight query for [dayStart] and returns it, so
-  /// the awaiting caller still sees the value while the map owns the future.
-  Future<DateDayProbe> _registerDateProbe(
-    int dayStart,
-    Future<DateDayProbe> probe,
-  ) => probe;
+  /// The `MessageTopic` payload for `getChatMessageCalendar`'s `topic_id`.
+  ///
+  /// TDLib semantics (verified against the pinned TDLib source):
+  /// - `null` (no topic) returns the calendar for every topic of the chat —
+  ///   the correct payload for a plain chat, and the fallback for a forum
+  ///   topic, because TDLib rejects a `messageTopicForum`/`messageTopicThread`
+  ///   `topic_id` with 400 "Unsupported for the specified topic type".
+  /// - A saved-messages topic is passed through as
+  ///   `messageTopicSavedMessages`, which TDLib accepts for this function.
+  Map<String, dynamic>? _calendarTopicId() {
+    if (_topicId == null) return null;
+    if (_isSavedMessagesTopic) {
+      return <String, dynamic>{
+        '@type': 'messageTopicSavedMessages',
+        'saved_messages_topic_id': _topicId,
+      };
+    }
+    // Forum topics are not topic-filterable in getChatMessageCalendar; fall
+    // back to the chat-wide calendar rather than sending a payload TDLib
+    // rejects.
+    return null;
+  }
 
-  Future<DateDayProbe> _probeDayMessages(int dayStart) async {
-    final dayEnd = dayStart + 86400;
-    DateDayProbe answer;
+  /// Starts (or joins) the single `getChatMessageCalendar` query for this
+  /// session. Every day probe of the sheet awaits this shared future, so the
+  /// picker issues exactly one server query instead of one per day.
+  Future<void> _loadCalendar() {
+    final existing = _calendarLoad;
+    if (existing != null) return existing;
+    return _calendarLoad = _fetchCalendar();
+  }
+
+  /// Fetches the message calendar once and caches it: the days that hold
+  /// messages, each mapped to its representative (first) message, plus the
+  /// oldest day covered. A failed load leaves `_calendarByDay` null and sets
+  /// `_calendarLoadFailed` so probes stay unresolved and retryable instead
+  /// of caching a failure as an empty day.
+  Future<void> _fetchCalendar() async {
+    _calendarByDay = null;
+    _calendarMinDate = null;
+    _calendarLoadFailed = false;
     try {
-      final response = await _client.query({
-        '@type': 'getChatMessageByDate',
+      final response = await _client.query(<String, dynamic>{
+        '@type': 'getChatMessageCalendar',
         'chat_id': chatId,
-        'date': dayEnd - 1,
+        'topic_id': _calendarTopicId(),
+        'filter': <String, dynamic>{'@type': 'searchMessagesFilterEmpty'},
+        'from_message_id':
+            0, // from the last message, backwards through history
       });
-      // The anchor is the latest message at or before the day's last second:
-      // inside the day means the day has messages; before the day means the
-      // day provably has none. A non-message answer proves nothing.
-      final parsed = TDParse.message(response);
-      answer = parsed == null
-          ? DateDayProbe.unresolved
-          : (parsed.date >= dayStart
-                ? DateDayProbe.hasMessages
-                : DateDayProbe.empty);
+      if (_disposed || !_active) return;
+      final days = response.objects('days');
+      final byDay = <int, ChatMessage>{};
+      int? minDate;
+      if (days != null) {
+        for (final day in days) {
+          final messageMap = day.obj('message');
+          final message = messageMap == null
+              ? null
+              : TDParse.message(messageMap);
+          if (message == null || message.date <= 0) continue;
+          // The server splits days by its utc_time_offset; normalize the
+          // representative message's date to the local midnight that the
+          // picker uses, so a day key matches the picker's day key.
+          final dayStart = DateTime.fromMillisecondsSinceEpoch(
+            message.date * 1000,
+          );
+          final normalized = DateTime(
+            dayStart.year,
+            dayStart.month,
+            dayStart.day,
+          );
+          final epoch = normalized.millisecondsSinceEpoch ~/ 1000;
+          final existing = byDay[epoch];
+          if (existing == null || message.date < existing.date) {
+            byDay[epoch] = message;
+          }
+          if (minDate == null || epoch < minDate) minDate = epoch;
+        }
+      }
+      _calendarByDay = byDay;
+      _calendarMinDate = minDate;
     } catch (_) {
-      // NOT_FOUND proves nothing: TDLib answers it both for days that
-      // provably hold nothing and for any date it cannot settle a message at
-      // or before — history not loaded, a channel difference in flight, a
-      // page of only unusable messages. The answer stays unresolved, is
-      // never cached, and the picker retries it.
-      answer = DateDayProbe.unresolved;
+      // A transport error or a TDLib rejection (e.g. an unsupported
+      // filter/topic) is not an emptiness proof: keep the load retryable.
+      _calendarLoadFailed = true;
     }
-    // The removed entry's future is the very probe completing here; it is
-    // ignored rather than awaited — this method already returned its value.
-    _dateProbesInFlight.remove(dayStart)?.ignore();
-    if (answer != DateDayProbe.unresolved && !_disposed && _active) {
-      _dateHasMessages[dayStart] = answer == DateDayProbe.hasMessages;
-    }
-    return answer;
   }
 
   /// The first message sent on [date] (local-time day bounds `[dayStart, dayEnd)`),
-  /// as far as the history walk could prove it.
+  /// as reported by `getChatMessageCalendar`.
   ///
-  /// This is the `date:` jump. TDLib's `getChatMessageByDate` answers "the
-  /// latest message sent no later than the timestamp", so `dayEnd - 1` (the
-  /// last second of [date], `23:59:59` local) is queried first:
-  /// - If the anchor is outside `[dayStart, dayEnd)` (e.g. an older message
-  ///   from a previous day, or a `dayEnd` next-midnight message), the picked
-  ///   day has no messages and [DateLookupResult.emptyDay] is set. A success
-  ///   response that is not a message is unresolved, not evidence of an
-  ///   empty day, and so is an errored query — NOT_FOUND included: TDLib
-  ///   answers it for any date it cannot settle a message at or before,
-  ///   which an earlier day whose history is not loaded can be.
-  /// - Otherwise `getChatHistory` pages backwards from the anchor while
-  ///   messages remain in `[dayStart, dayEnd)`, tracking the earliest message
-  ///   on [date] so a multi-message day lands on its first message rather than
-  ///   its last.
+  /// This is the `date:` jump. Instead of anchoring with `getChatMessageByDate`
+  /// and walking `getChatHistory` backwards — which cannot settle an anchor in
+  /// old history TDLib has not loaded — it consults the single
+  /// `getChatMessageCalendar` result (see [_loadCalendar]). The server says
+  /// exactly which days hold messages and gives each day a representative
+  /// (first) message, so the jump scrolls TDLib to that known message id,
+  /// which loads history around it reliably even for very old dates.
   ///
-  /// `getChatHistory`'s `from_message_id` is an inclusive upper bound, its
-  /// `offset` must be non-positive (TDLib answers a positive offset with
-  /// `400 Parameter offset must be non-positive`), and the id itself must be a
-  /// real TDLib message id: server ids are packed as `server_id << 20`, and
-  /// `MessageId::is_valid` rejects every other low-bit pattern, so a derived id
-  /// such as `anchor.id - 1` — which sets the low type bits — is answered with
-  /// `400 Invalid value of parameter from_message_id specified`. The walk
-  /// therefore never does arithmetic on ids: its cursor is always an id TDLib
-  /// itself returned, starting at the anchor and then following each page's
-  /// oldest message, with `offset` kept at `0`. The page echoes the cursor's
-  /// own message (inclusive upper bound); that echo is skipped when scoring.
-  ///
-  /// The walk must prove that nothing earlier in the day exists: it succeeds
-  /// only on a message older than the day, an empty history page, or the
-  /// smallest possible server message id. A short cursor-only page is not
-  /// proof of exhaustion. A page that returns only
-  /// newer messages (ignoring the inclusive bound), a page with no usable
-  /// message, or a transport error leaves the day unresolved:
-  /// [DateLookupResult.message] is null and [DateLookupResult.emptyDay] is
-  /// false. A short page that does move backwards proves nothing about what
-  /// lies before it — TDLib chooses its own page length — so the walk
-  /// continues from its oldest message. There is deliberately no fixed page
-  /// budget: a busy day is walked to its actual first message, and a cut-off
-  /// walk is reported as unresolved instead of returning a mid-day message.
-  /// The one deliberate exception is the stall budget (see
-  /// [DateLookupResult.anchorFallback]): a day whose in-range anchor proved it
-  /// has messages never fails closed when the walk exhausts its retries — it
-  /// lands on the anchor instead, because the day is exactly where the user
-  /// asked to go.
+  /// - If the calendar lists a message for the day, that message is the day's
+  ///   first message and the jump lands on it.
+  /// - If the calendar covered the day and lists no message for it, the day
+  ///   provably has none ([DateLookupResult.emptyDay]).
+  /// - If the calendar has not answered yet, the day is older than the range
+  ///   it covered, or the query failed, the lookup is unresolved: the caller
+  ///   reports a failed jump rather than claiming the day is empty.
   ///
   /// `current` is false when the lookup was superseded — closed search
   /// session, disposal, a results restart, or a newer pick — and the caller
@@ -580,9 +612,6 @@ class ChatMessageSearchController extends ChangeNotifier {
     final dayStart =
         DateTime(date.year, date.month, date.day).millisecondsSinceEpoch ~/
         1000;
-    final dayEnd =
-        DateTime(date.year, date.month, date.day + 1).millisecondsSinceEpoch ~/
-        1000;
     final pick = ++_datePickId;
     final runIdAtStart = _runId;
     final sessionAtStart = _sessionId;
@@ -592,8 +621,6 @@ class ChatMessageSearchController extends ChangeNotifier {
         _sessionId == sessionAtStart &&
         pick == _datePickId &&
         _runId == runIdAtStart;
-    bool inPickedDay(ChatMessage message) =>
-        message.date >= dayStart && message.date < dayEnd;
     DateLookupResult superseded() =>
         (current: false, emptyDay: false, message: null, anchorFallback: false);
     DateLookupResult unresolved() =>
@@ -606,180 +633,27 @@ class ChatMessageSearchController extends ChangeNotifier {
       message: message,
       anchorFallback: false,
     );
-    // The predicate proved this day has messages, so the jump must not fail
-    // closed: the anchor (the day's latest message) is returned and
-    // [DateLookupResult.anchorFallback] reports the compromise.
-    DateLookupResult anchored(ChatMessage anchor) =>
-        (current: true, emptyDay: false, message: anchor, anchorFallback: true);
 
-    final ChatMessage anchor;
-    try {
-      final response = await _client.query({
-        '@type': 'getChatMessageByDate',
-        'chat_id': chatId,
-        'date': dayEnd - 1,
-      });
-      if (!isStillCurrent()) return superseded();
-      final parsed = TDParse.message(response);
-      if (parsed == null) {
-        // A success response that is not a message proves nothing about the
-        // day; only the day-boundary anchor itself can prove it empty.
-        return unresolved();
-      }
-      if (!inPickedDay(parsed)) {
-        // The anchor is outside the picked day: that day provably has no
-        // messages, which is different from a failed walk.
-        return emptyDay();
-      }
-      anchor = parsed;
-    } catch (_) {
-      if (!isStillCurrent()) return superseded();
-      // TDLib answers NOT_FOUND for any date it cannot settle a message at or
-      // before: a genuinely empty region, but also an earlier day whose
-      // history is not loaded, a channel difference still in flight, or a
-      // page of only unusable messages — `getChatMessageByDate` resolves
-      // those to a null message, which the client sees as error 404.
-      // NOT_FOUND therefore proves nothing about the day: the lookup is
-      // unresolved, so the caller says the jump failed instead of claiming
-      // the day is empty. Only the settled day-boundary anchor above proves
-      // an empty day.
-      return unresolved();
+    await _loadCalendar();
+    if (!isStillCurrent()) return superseded();
+    // A failed calendar load is not an emptiness proof.
+    if (_calendarLoadFailed) return unresolved();
+    final byDay = _calendarByDay;
+    if (byDay == null) return unresolved();
+    final message = byDay[dayStart];
+    if (message != null) {
+      // The calendar's representative message is this day's first message:
+      // scroll TDLib to that known message id. TDLib loads history around it,
+      // so this resolves even for very old dates that `getChatMessageByDate`
+      // could never anchor without first loading that history.
+      return found(message);
     }
-
-    var earliest = anchor;
-    // The cursor is always a message id TDLib returned — the anchor first,
-    // then each page's oldest message. Server ids are packed as
-    // `server_id << 20`; deriving an id (`anchor.id - 1`) would set the low
-    // type bits and TDLib rejects it with `400 Invalid value of parameter
-    // from_message_id specified`. `from_message_id` is inclusive, so the page
-    // starts with the cursor's own message; `offset` stays 0 (it must be
-    // non-positive).
-    var cursor = anchor.id;
-    // A page that does not move the cursor backwards is retried this many
-    // times in total before the walk gives up on proving the day's first
-    // message: TDLib may return fewer messages than requested — even only
-    // the cursor's own message — while it loads the older ones in the
-    // background, and old history can need several load rounds before a page
-    // starts moving. Each retry waits [stallRetryDelay] so the TDLib load has
-    // time to land instead of burning the budget in a tight loop; when the
-    // budget is finally exhausted the walk falls back to the anchor (see
-    // [DateLookupResult.anchorFallback]) rather than failing the jump for a
-    // day the in-range anchor already proved has messages.
-    var attempts = 0;
-    const maxAttemptsPerCursor = 16;
-    const stallRetryDelay = Duration(milliseconds: 120);
-    // The smallest server message id: no chat can hold an older message, so
-    // a page that returns it proves nothing precedes it.
-    const firstServerMessageId = 1 << 20;
-    const pageLimit = 100;
-    // Walk backwards until the day boundary is proven: a message older than
-    // the picked day, an empty page, or the smallest server message id —
-    // the only signs that nothing older exists. A short or cursor-only page
-    // proves nothing: TDLib chooses the page length for performance.
-    // `earliest` is reported only after such proof.
-    while (cursor > 0) {
-      final Map<String, dynamic> history;
-      try {
-        history = await _client.query({
-          '@type': 'getChatHistory',
-          'chat_id': chatId,
-          'from_message_id': cursor,
-          'offset': 0,
-          'limit': pageLimit,
-          'only_local': false,
-        });
-      } catch (_) {
-        // Transport failure mid-walk: the day boundary was never proven.
-        if (!isStillCurrent()) return superseded();
-        return unresolved();
-      }
-      if (!isStillCurrent()) return superseded();
-      final rawMessages = history.objects('messages');
-      if (rawMessages == null) {
-        // A response without a message list is malformed, not proof that the
-        // chat's history ended here.
-        return unresolved();
-      }
-      if (rawMessages.isEmpty) {
-        // Nothing at or before the cursor exists — the walk is complete.
-        return found(earliest);
-      }
-      // The page is newest→oldest and bounded by the cursor. Only ids
-      // strictly below it are older messages; the cursor's own message was
-      // already scored (the anchor on the first page, the previous page's
-      // oldest after that).
-      int? oldestOlderId;
-      int? oldestAnyId;
-      var reachedBeforeDay = false;
-      for (final raw in rawMessages) {
-        final msg = TDParse.message(raw);
-        if (msg == null) continue;
-        if (oldestAnyId == null || msg.id < oldestAnyId) {
-          oldestAnyId = msg.id;
-        }
-        if (msg.id == cursor) continue;
-        if (msg.id > cursor) continue; // ignores the inclusive bound
-        if (oldestOlderId == null || msg.id < oldestOlderId) {
-          oldestOlderId = msg.id;
-        }
-        if (msg.date < dayStart) {
-          reachedBeforeDay = true;
-          continue;
-        }
-        if (inPickedDay(msg)) {
-          if (msg.date < earliest.date ||
-              (msg.date == earliest.date && msg.id < earliest.id)) {
-            earliest = msg;
-          }
-        }
-      }
-      final step =
-          reachedBeforeDay ||
-              // Server message ids start at 1: reaching it means nothing
-              // older can exist in this chat, whatever the page length.
-              oldestAnyId == firstServerMessageId
-          ? _DateHistoryStep.proved
-          : oldestOlderId == null
-          // Nothing strictly older came back. TDLib chooses its own page
-          // length for performance, so neither a short page nor an echoed
-          // cursor proves that the chat's history ends there: the same cursor
-          // is retried a bounded number of times, and if the page still does
-          // not move backwards the walk fails closed instead of presenting a
-          // mid-day message as the day's first.
-          ? _DateHistoryStep.stalled
-          : _DateHistoryStep.advanced;
-      switch (step) {
-        case _DateHistoryStep.proved:
-          return found(earliest);
-        case _DateHistoryStep.stalled:
-          attempts++;
-          if (attempts < maxAttemptsPerCursor) {
-            // Await the TDLib load behind the stall instead of hammering the
-            // same cursor in a tight loop: the delay is what turns retries
-            // into load rounds.
-            await Future<void>.delayed(stallRetryDelay);
-            if (!isStillCurrent()) return superseded();
-            continue;
-          }
-          // The budget is exhausted. The day was proven to have messages —
-          // the anchor sits inside it — so failing closed would only
-          // produce a "jump failed" toast for a day the user was told they
-          // could jump to. Landing on the anchor (the day's latest message)
-          // is the correct compromise: the jump stays inside the picked day,
-          // and the fallback is reported rather than mistaken for a proven
-          // first message.
-          debugPrint(
-            'chat date jump: day ${DateTime.fromMillisecondsSinceEpoch(dayStart * 1000).toIso8601String()} walk stalled after '
-            '$maxAttemptsPerCursor attempts at the same cursor; '
-            'landing on the day anchor message',
-          );
-          return anchored(anchor);
-        case _DateHistoryStep.advanced:
-          cursor = oldestOlderId!;
-          attempts = 0;
-      }
+    // The calendar covered this day and lists no message for it: provably
+    // empty. Days older than the range the calendar covered stay unresolved
+    // instead of being mistaken for empty days.
+    if (_calendarMinDate != null && dayStart >= _calendarMinDate!) {
+      return emptyDay();
     }
-    // The cursor left the id space without an end-of-history page.
     return unresolved();
   }
 

@@ -1488,6 +1488,11 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     _search = ChatMessageSearchController(
       chatId: widget.chatId,
       onActivateResult: _openSearchResult,
+      // The date-jump calendar scopes to the current forum topic, or to every
+      // topic of a plain chat. Forum topics fall back to the chat-wide
+      // calendar because TDLib cannot topic-filter getChatMessageCalendar.
+      topicId: widget.forumTopicId,
+      isSavedMessagesTopic: _vm.isSavedMessages,
     )..addListener(_onSearchChanged);
     _vm.addListener(_onModel);
     _vm.addListener(_publishTopicList);
