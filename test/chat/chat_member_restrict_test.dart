@@ -8,6 +8,7 @@ import 'package:mithka/chat/admin/chat_members_view.dart';
 import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/profile/profile_detail_view.dart';
+import 'package:mithka/settings/profile_account/edit_field_view.dart';
 import 'package:mithka/tdlib/td_client.dart';
 import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
@@ -541,6 +542,34 @@ void main() {
       expect(editor.userId, 42);
       expect(editor.canEdit, isTrue);
       expect(editor.canManageTags, isFalse);
+    },
+  );
+
+  testWidgets(
+    'promote-only actor opens the rights editor with no nameplate row',
+    (tester) async {
+      // A can_promote_members-only actor may grant rights, but must reach no
+      // nameplate surface for another member: the title row is absent, not
+      // merely disabled, so there is nothing to edit and nothing to save.
+      membersOverride = [
+        memberEntry(42, {'@type': 'chatMemberStatusMember'}),
+      ];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': true});
+      await pumpView(tester);
+
+      await tester.drag(find.text('Bob'), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Promote'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 42);
+      expect(editor.canEdit, isTrue);
+      expect(editor.canManageTags, isFalse);
+      expect(find.text('Member tag'), findsNothing);
+      expect(find.byType(EditFieldView), findsNothing);
     },
   );
 
