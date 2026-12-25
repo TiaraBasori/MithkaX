@@ -4389,6 +4389,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsResetDatabase">重設數據庫</string>
     <string name="settingsResetDatabaseMessage">刪除本機訊息數據庫並重新從伺服器同步？媒體快取、表情符號包、搜尋記錄、草稿和已儲存的下載也會一併清除。設定和登入狀態會保留。</string>
     <string name="settingsResetDatabaseExitHint">重設完成後 App 會完全關閉，重新開啓即可。</string>
+    <string name="settingsResetAction">重設數據庫</string>
     <string name="autoDownloadChatTypesTitle">自動下載範圍</string>
     <string name="autoDownloadChatTypesDetail">僅勾選的聊天類型會自動下載媒體。</string>
     <string name="autoDownloadChatContacts">聯絡人</string>
@@ -4586,4 +4587,19 @@ Shall we meet in the garden tomorrow?
     <plurals name="messageGiveawayWinners">
         <item quantity="other">{count} 位中獎者</item>
     </plurals>
+    <string name="roleBadgeMember">成員</string>
+    <string name="scheduledMessagesDesktopHint">點選「傳送」旁的箭頭即可排程訊息。</string>
+    <string name="stickerAddToFavorites">加入收藏</string>
+    <string name="stickerMaskChin">下巴</string>
+    <string name="stickerMaskEyes">眼睛</string>
+    <string name="stickerMaskForehead">額頭</string>
+    <string name="stickerMaskMouth">嘴巴</string>
+    <string name="storePurchaseComplete">購買完成</string>
+    <string name="storePurchaseFailed">無法完成購買。</string>
+    <string name="storePurchaseRetryNote">如果已經扣款，重試只會確認這筆付款，不會重複扣款。</string>
+    <string name="storePurchaseWaiting">正在等待 App Store…</string>
+    <string name="storyAreaEditorDesktopHint">拖曳可移動，捲動可調整大小，按住 Shift 捲動可旋轉。</string>
+    <string name="supporterBuyOnPhone">Supporter 透過 App Store 和 Google Play 販售，因此只能在手機上的 Mithka 應用程式購買。</string>
+    <string name="telegramMiniAppBiometricPromptSubtitle">迷你應用程式要求驗證你的身分。</string>
+    <string name="telegramMiniAppBiometricPromptTitle">驗證你的身分</string>
 </resources>

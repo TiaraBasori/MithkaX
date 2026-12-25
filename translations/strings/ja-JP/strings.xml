@@ -4416,6 +4416,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsResetDatabase">データベースをリセット</string>
     <string name="settingsResetDatabaseMessage">ローカルのメッセージデータベースを削除し、サーバーから再同期しますか？メディアキャッシュ、絵文字セット、検索履歴、下書き、保存済みのダウンロードも削除されます。設定とログイン状態は保持されます。</string>
     <string name="settingsResetDatabaseExitHint">リセットが完了するとアプリは完全に終了します。もう一度起動してください。</string>
+    <string name="settingsResetAction">データベースをリセット</string>
     <string name="autoDownloadChatTypesTitle">自動ダウンロードする場所</string>
     <string name="autoDownloadChatTypesDetail">チェックした種類のチャットだけがメディアを自動で取得します。</string>
     <string name="autoDownloadChatContacts">連絡先</string>

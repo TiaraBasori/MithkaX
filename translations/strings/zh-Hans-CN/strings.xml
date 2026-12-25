@@ -1156,8 +1156,8 @@
     <string name="chatListLeaveAndDeleteGroupConfirmation">退出“{value1}”，并从你的 Telegram 账号中删除其聊天记录？所有设备都会同步。</string>
     <string name="chatListLocalPinEnabled">无限置顶聊天</string>
     <string name="chatListLocalPinLimitReached">仅本机生效，可置顶超过 {value1} 个聊天。</string>
-    <string name="advancedUnlimitedFavorites">无限收藏贴纸</string>
-    <string name="advancedUnlimitedFavoritesAbout">收藏超过 Telegram 数量上限的贴纸，多出的部分只保存在本设备，不会同步。</string>
+    <string name="advancedUnlimitedFavorites">无限收藏表情</string>
+    <string name="advancedUnlimitedFavoritesAbout">收藏超过 Telegram 数量上限的表情，多出的部分只保存在本设备，不会同步。</string>
     <string name="chatListMarkUnread">标为未读</string>
     <string name="chatListMarkAllRead">全部标为已读</string>
     <string name="chatListRemoveFromFolder">从文件夹移除</string>
@@ -4398,8 +4398,8 @@ Shall we meet in the garden tomorrow?
     <string name="topicTabsMoveToBottom">标签栏移到底部</string>
     <string name="topicTabsMoveToSide">标签栏移到侧边</string>
     <string name="topicTabsMoveToTop">标签栏移到顶部</string>
-    <string name="stickerSizeTitle">贴纸与 GIF 大小</string>
-    <string name="stickerSizeNote">聊天中的贴纸和 GIF 共用一个大小。拖动滑块即可预览。</string>
+    <string name="stickerSizeTitle">表情与 GIF 大小</string>
+    <string name="stickerSizeNote">聊天中的表情和 GIF 共用一个大小。拖动滑块即可预览。</string>
     <string name="stickerSizeSmall">小</string>
     <string name="stickerSizeLarge">大</string>
     <string name="stickerSizeReset">重置</string>
@@ -4416,6 +4416,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsResetDatabase">重置数据库</string>
     <string name="settingsResetDatabaseMessage">删除本地消息数据库并重新从服务器同步？媒体缓存、表情包、搜索记录、草稿和已保存的下载也会一并清除。设置和登录状态会保留。</string>
     <string name="settingsResetDatabaseExitHint">重置完成后应用会完全退出，重新打开即可。</string>
+    <string name="settingsResetAction">重置数据库</string>
     <string name="autoDownloadChatTypesTitle">自动下载范围</string>
     <string name="autoDownloadChatTypesDetail">仅勾选的聊天类型会自动下载媒体。</string>
     <string name="autoDownloadChatContacts">联系人</string>
