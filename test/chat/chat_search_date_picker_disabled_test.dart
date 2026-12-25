@@ -32,24 +32,6 @@ Map<String, dynamic> _message({required int date}) => {
   },
 };
 
-/// A `messageCalendarDay` for one representative message of a day.
-Map<String, dynamic> _calendarDay({required int date}) {
-  return <String, dynamic>{
-    '@type': 'messageCalendarDay',
-    'total_count': 1,
-    'message': _message(date: date),
-  };
-}
-
-/// A `messageCalendar` listing the given days.
-Map<String, dynamic> _calendar(List<Map<String, dynamic>> days) {
-  return <String, dynamic>{
-    '@type': 'messageCalendar',
-    'total_count': days.length,
-    'days': days,
-  };
-}
-
 /// The picker's re-probe cadence, mirrored so a test can pump exactly one
 /// (or a few) retry round(s).
 const _probeRetryDelay = Duration(milliseconds: 350);
@@ -444,85 +426,89 @@ void main() {
       controller.open();
       requests = [];
 
-      final day16 = DateTime(2024, 6, 16);
-      final day17 = DateTime(2024, 6, 17);
-      final day16MsgDate =
-          DateTime(2024, 6, 16, 12).millisecondsSinceEpoch ~/ 1000;
-
-      // Settled hasMessages: cached, no re-query.
+      // Settled empty: cached.
       handler = (request) async {
-        if (request['@type'] == 'getChatMessageCalendar') {
-          return _calendar([_calendarDay(date: day16MsgDate)]);
-        }
         if (request['@type'] == 'getChatMessageByDate') {
-          throw StateError(
-            'date jump must not probe per day with '
-            'getChatMessageByDate',
+          return _message(
+            date: DateTime(2024, 6, 14, 12).millisecondsSinceEpoch ~/ 1000,
           );
         }
         return const {'@type': 'ok'};
       };
       expect(
-        await controller.probeDayMessages(day16),
-        DateDayProbe.hasMessages,
-      );
-      requests.clear();
-      expect(
-        await controller.probeDayMessages(day16),
-        DateDayProbe.hasMessages,
-      );
-      expect(
-        requests.where((r) => r['@type'] == 'getChatMessageCalendar').length,
-        0,
-        reason: 'settled answers are cached, not re-queried',
+        await controller.probeDayMessages(DateTime(2024, 6, 15)),
+        DateDayProbe.empty,
       );
 
-      // Settled empty: day17 is within the calendar range but omitted, so it
-      // provably has no messages. Served from the calendar cache.
-      expect(await controller.probeDayMessages(day17), DateDayProbe.empty);
-      expect(
-        requests.where((r) => r['@type'] == 'getChatMessageCalendar').length,
-        0,
-      );
-
-      // A failed calendar query is unresolved and retried within the session,
-      // but the single calendar query is not re-issued on every re-probe.
-      controller.close();
-      controller.open();
-      requests = [];
+      // Settled hasMessages: cached, and the same day as above stays empty.
       handler = (request) async {
-        if (request['@type'] == 'getChatMessageCalendar') {
+        if (request['@type'] == 'getChatMessageByDate') {
+          return _message(
+            date: DateTime(2024, 6, 16, 12).millisecondsSinceEpoch ~/ 1000,
+          );
+        }
+        return const {'@type': 'ok'};
+      };
+      expect(
+        await controller.probeDayMessages(DateTime(2024, 6, 16)),
+        DateDayProbe.hasMessages,
+      );
+
+      // Unresolved (404): never cached, so a re-probe re-queries.
+      handler = (request) async {
+        if (request['@type'] == 'getChatMessageByDate') {
           throw TdError(<String, dynamic>{
             '@type': 'error',
             'code': 404,
             'message': 'Not Found',
           });
         }
-        if (request['@type'] == 'getChatMessageByDate') {
-          throw StateError(
-            'date jump must not probe per day with '
-            'getChatMessageByDate',
-          );
-        }
         return const {'@type': 'ok'};
       };
-      expect(await controller.probeDayMessages(day16), DateDayProbe.unresolved);
       expect(
-        requests.where((r) => r['@type'] == 'getChatMessageCalendar').length,
-        1,
+        await controller.probeDayMessages(DateTime(2024, 6, 17)),
+        DateDayProbe.unresolved,
       );
       requests.clear();
-      expect(await controller.probeDayMessages(day16), DateDayProbe.unresolved);
       expect(
-        requests.where((r) => r['@type'] == 'getChatMessageCalendar').length,
-        0,
-        reason: 'one calendar query per session; a failed load is cached',
+        await controller.probeDayMessages(DateTime(2024, 6, 17)),
+        DateDayProbe.unresolved,
+      );
+      expect(
+        requests.where((r) => r['@type'] == 'getChatMessageByDate').length,
+        1,
+        reason: 'unresolved answers are retried, never cached',
+      );
+
+      // A non-message success answer is unresolved too, not empty.
+      handler = (request) async => const {'@type': 'ok'};
+      expect(
+        await controller.probeDayMessages(DateTime(2024, 6, 18)),
+        DateDayProbe.unresolved,
+      );
+
+      // The settled days keep their cached answers without re-querying.
+      requests.clear();
+      expect(
+        await controller.probeDayMessages(DateTime(2024, 6, 15)),
+        DateDayProbe.empty,
+      );
+      expect(
+        await controller.probeDayMessages(DateTime(2024, 6, 16)),
+        DateDayProbe.hasMessages,
+      );
+      expect(
+        requests.where((r) => r['@type'] == 'getChatMessageByDate'),
+        isEmpty,
       );
 
       // A closed session answers unresolved without querying.
       controller.close();
       requests.clear();
-      expect(await controller.probeDayMessages(day16), DateDayProbe.unresolved);
+      expect(
+        await controller.probeDayMessages(DateTime(2024, 6, 15)),
+        DateDayProbe.unresolved,
+      );
       expect(requests, isEmpty);
     },
   );
