@@ -245,6 +245,33 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('each settings section is a first-class index entry', (
+      tester,
+    ) async {
+      await _pump(tester, const SettingsView());
+      // Chat folders remain a first-class destination: it hosts the global
+      // hide-muted-unread-badge switch, not a buried submenu.
+      expect(
+        find.byKey(
+          const ValueKey('settings-destination-telegram-chat-folders'),
+        ),
+        findsOneWidget,
+      );
+      // Notifications and content filters are their own sections, not merged
+      // into privacy or data & storage.
+      expect(
+        find.byKey(const ValueKey('settings-destination-notifications')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const ValueKey('settings-destination-mithka-content-filters'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('single entry per setting', () {

@@ -333,6 +333,64 @@ void main() {
     });
   });
 
+  group('global switch persistence', () {
+    testWidgets('toggling the switch remembers the choice in SharedPreferences',
+        (tester) async {
+      await _pumpSearch(tester);
+      await _search(tester, 'muted');
+      await tester.tap(find.byKey(_hitKey));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'mithka.folderBadge.hideMutedUnreadGlobal.v1';
+      final switchFinder = find.descendant(
+        of: find.byKey(_badgeRowKey),
+        matching: find.byType(AppSwitch),
+      );
+
+      // Nothing persisted yet: muted chats count in every folder badge.
+      expect(prefs.getBool(key), isNull);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+      expect(tester.widget<AppSwitch>(switchFinder).value, isFalse);
+
+      // Switch on: the choice is remembered app-wide.
+      await tester.tap(switchFinder);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppSwitch>(switchFinder).value, isTrue);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isTrue);
+      expect(prefs.getBool(key), isTrue);
+
+      // Switch off: the key is removed and the default (false) returns.
+      await tester.tap(switchFinder);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppSwitch>(switchFinder).value, isFalse);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+      expect(prefs.getBool(key), isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the store reads the persisted choice back on init', (
+      tester,
+    ) async {
+      await _pumpSearch(tester);
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'mithka.folderBadge.hideMutedUnreadGlobal.v1';
+
+      await prefs.setBool(key, true);
+      FolderMutedBadgeStore.shared.initialize(prefs);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isTrue);
+
+      await prefs.remove(key);
+      FolderMutedBadgeStore.shared.initialize(prefs);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+    });
+  });
+
   group('folder editor', () {
     testWidgets('an existing folder no longer shows the toggle', (
       tester,
