@@ -6062,6 +6062,7 @@ abstract final class AppStringKeys {
   static const videoPlayerWaitingForFile = 'videoPlayerWaitingForFile';
   static const videoTrimFailed = 'videoTrimFailed';
   static const voiceNotePreviewVoiceMessage = 'voiceNotePreviewVoiceMessage';
+  static const vipBadgeLabel = 'vipBadgeLabel';
 
   /// Counted (`AppStrings.plural`): `{count}` views.
 }
