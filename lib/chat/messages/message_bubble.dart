@@ -2126,17 +2126,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     );
   }
 
-  /// The avatar only needs a recognizer when a caller actually wants the taps;
-  /// previews and tests pass neither.
-  /// The author's name for screen readers, unless the bubble already shows it.
-  String? _speaker(bool outgoing) {
-    if (outgoing && !message.senderIsChat) {
-      return widget.bubble.meName.l10n(context);
-    }
-    if (!widget.bubble.isGroup) return widget.bubble.peerTitle;
-    return widget.bubble.showSenderName ? null : message.senderName;
-  }
-
   Widget _avatarTapTarget(PhotoAvatar avatar, {required bool withLongPress}) {
     final onTap = widget.bubble.onAvatarTap;
     final onLongPress = withLongPress ? widget.bubble.onAvatarLongPress : null;

@@ -17,7 +17,6 @@ import 'package:mithka/theme/app_motion.dart';
 import 'package:mithka/theme/app_theme.dart';
 import '../app/bottom_bar_layout.dart';
 import '../platform/adaptive_platform.dart';
-import 'desktop_affordances.dart';
 
 /// One command in an anchored popup menu.
 ///

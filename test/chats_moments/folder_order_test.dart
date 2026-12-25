@@ -483,7 +483,7 @@ void main() {
       ],
       'main_chat_list_position': 0,
     });
-    await model.ingestRawChatForTesting(unreadChat(11, folderId: 7));
+    await model.ingestRawChatForTesting(unreadChat(11));
     await model.ingestRawChatForTesting(unreadChat(12, folderId: 8));
     await Future<void>.delayed(const Duration(milliseconds: 120));
     expect(folderFilter(model, 7).unreadChatCount, 1);

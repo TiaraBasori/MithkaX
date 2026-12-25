@@ -405,7 +405,7 @@ void main() {
     final parsed = FilterRuleChannelSource.parseCatalogBody(body);
     expect(parsed, isNotNull);
     expect(parsed!.packs.length, 2);
-    expect(parsed!.packs[0].id, 'targeted-vpn');
+    expect(parsed.packs[0].id, 'targeted-vpn');
     expect(parsed.packs[0].riskCode, 'low');
     expect(parsed.packs[0].risk, '低');
     expect(parsed.packs[0].edition, 'targeted');
@@ -524,7 +524,7 @@ void main() {
   });
 
   group('combined single-file download (#filtersv1 with `combined`)', () {
-    Future<SharedPreferences> _freshPrefs() async {
+    Future<SharedPreferences> freshPrefs() async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       KeywordBlocker.shared.initialize(prefs);
@@ -532,7 +532,7 @@ void main() {
       return prefs;
     }
 
-    Future<({_FakeSource source, FilterRulePackStore store})> _combinedStore(
+    Future<({_FakeSource source, FilterRulePackStore store})> combinedStore(
       SharedPreferences prefs, {
       required List<FilterRulePack> packs,
       required Map<int, String> rules,
@@ -542,7 +542,7 @@ void main() {
       final store = FilterRulePackStore()..debugChannelSource = source;
       store.initialize(prefs);
       await store.loadCatalog();
-      addTearDown(() => store.dispose());
+      addTearDown(store.dispose);
       return (source: source, store: store);
     }
 
@@ -592,8 +592,8 @@ void main() {
             chatId: -100,
           ),
         ];
-        final prefs = await _freshPrefs();
-        final (:store, :source) = await _combinedStore(
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
           prefs,
           packs: packs,
           rules: {100: combinedBody},
@@ -714,8 +714,8 @@ void main() {
             chatId: -100,
           ),
         ];
-        final prefs = await _freshPrefs();
-        final (:store, :source) = await _combinedStore(
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
           prefs,
           packs: packs,
           rules: {100: combinedBody},
@@ -771,8 +771,8 @@ void main() {
           ),
         ];
         // No rule body for the combined document id: every attempt fails.
-        final prefs = await _freshPrefs();
-        final (:store, :source) = await _combinedStore(
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
           prefs,
           packs: packs,
           rules: {},
@@ -832,8 +832,8 @@ void main() {
             chatId: -100,
           ),
         ];
-        final prefs = await _freshPrefs();
-        final (:store, :source) = await _combinedStore(
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
           prefs,
           packs: packs,
           rules: {100: combinedV1},

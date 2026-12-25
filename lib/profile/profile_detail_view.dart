@@ -50,7 +50,6 @@ import '../moments/story_management_view.dart';
 import '../moments/story_viewer_view.dart';
 import '../platform/adaptive_platform.dart';
 import '../platform/ohos_support.dart';
-import '../settings/local_premium.dart';
 import '../settings/privacy_security/blocked_user_service.dart';
 import '../settings/profile_account/edit_field_view.dart';
 import '../settings/profile_account/edit_profile_view.dart';
@@ -110,7 +109,6 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
   int _dc = 0;
   Offset? _idMenuTapPos;
   bool _isOnline = false;
-  bool _isPremium = false;
   int _emojiStatusId = 0;
   int _accentColorId = -1;
   int _profileAccentColorId = -1;
@@ -206,7 +204,6 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
     _profileAccentColorId = user.integer('profile_accent_color_id') ?? -1;
     _profileIconId = user.int64('profile_background_custom_emoji_id') ?? 0;
     _emojiStatusId = TDParse.emojiStatusCustomEmojiId(user.obj('emoji_status'));
-    _isPremium = user.boolean('is_premium') ?? false;
   }
 
   Future<void> _load() async {
@@ -242,11 +239,6 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
           _isOnline = TDParse.isUserOnline(user);
           // Our own profile overlays the self-build local-premium switch;
           // other users keep the raw server value.
-          _isPremium = _isMe
-              ? LocalPremium.shared.premiumForMe(
-                  user.boolean('is_premium') ?? false,
-                )
-              : user.boolean('is_premium') ?? false;
           _isContact = _isMe || (user.boolean('is_contact') ?? false);
           _isBot = TDParse.isBotUser(user);
           _isDeleted = TDParse.isDeletedUser(user);

@@ -360,7 +360,7 @@ class _ChatFolderManagementViewState extends State<ChatFolderManagementView> {
                   children: [
                     ListenableBuilder(
                       listenable: FolderMutedBadgeStore.shared,
-                      builder: (_, __) => SettingsSwitchRow(
+                      builder: (_, _) => SettingsSwitchRow(
                         key: const ValueKey(
                           'folder-global-hide-muted-unread-badge',
                         ),

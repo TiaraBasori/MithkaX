@@ -50,7 +50,6 @@ class _GroupAdvancedAdministrationViewState
   final _service = GroupAdministrationService();
   bool _loading = true;
   bool _loadFailed = false;
-  bool _everLoaded = false;
   bool _isChannel = false;
   bool _protectedContent = false;
   bool _hiddenMembers = false;
@@ -140,7 +139,6 @@ class _GroupAdvancedAdministrationViewState
         _isPublic = activeUsernames is List && activeUsernames.isNotEmpty;
         _loading = false;
       });
-      _everLoaded = true;
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -181,14 +179,6 @@ class _GroupAdvancedAdministrationViewState
     } catch (_) {
       // Rights unknown: the controls stay disabled (fail closed).
     }
-  }
-
-  void _retryLoad() {
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
-    unawaited(_load());
   }
 
   Future<void> _loadFullInfo() async {
@@ -1062,8 +1052,6 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
   List<int> _ids = const [];
   bool _loading = true;
   bool _failed = false;
-  bool _everLoaded = false;
-  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -1096,7 +1084,6 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
           _loading = false;
         });
       }
-      _everLoaded = true;
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -1111,14 +1098,6 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
         ),
       );
     }
-  }
-
-  void _retryLoad() {
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
-    unawaited(_load());
   }
 
   Future<void> _select(int id) async {
@@ -1665,8 +1644,6 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
   final Map<int, String> _names = {};
   bool _loading = true;
   bool _failed = false;
-  bool _everLoaded = false;
-  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -1703,7 +1680,6 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
           _loading = false;
         });
       }
-      _everLoaded = true;
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -1718,14 +1694,6 @@ class _InviteLinkAnalyticsViewState extends State<InviteLinkAnalyticsView> {
         ),
       );
     }
-  }
-
-  void _retryLoad() {
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
-    unawaited(_load());
   }
 
   @override
@@ -2083,8 +2051,6 @@ class _ForumTopicsAdministrationViewState
   List<Map<String, dynamic>> _topics = const [];
   bool _loading = true;
   bool _failed = false;
-  bool _everLoaded = false;
-  bool _loadFailed = false;
 
   /// Topic mutations (create/edit/delete/pin/reorder) all require the
   /// can_manage_topics administrator right; the list itself stays readable
@@ -2130,7 +2096,6 @@ class _ForumTopicsAdministrationViewState
           _loading = false;
         });
       }
-      _everLoaded = true;
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -2145,14 +2110,6 @@ class _ForumTopicsAdministrationViewState
         ),
       );
     }
-  }
-
-  void _retryLoad() {
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
-    unawaited(_load());
   }
 
   Future<_ForumTopicDraft?> _askTopic(
