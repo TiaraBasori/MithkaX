@@ -127,7 +127,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('open')));
       await tester.pump();
-      await tester.tap(find.text('Open settings'));
+      await tester.tap(find.text('Open Settings'));
       await tester.pump();
       await tester.pumpWidget(const SizedBox());
       permission.complete(true);
@@ -227,55 +227,59 @@ void main() {
     expect(opened.single.type, apkMime);
   });
 
-  testWidgets('a grant that settles late still opens the installer', (
-    tester,
-  ) async {
-    const channel = MethodChannel('mithka/open_file');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async => 'unsupported');
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
-    final gate = _LateGrantGate();
-    installPackagesGateway = gate;
-    await tester.pumpWidget(
-      _app((context) {
-        unawaited(openDownloadedFile(context, '/tmp/cache/review.apk'));
-      }),
-    );
-    await tester.tap(find.byKey(const ValueKey('open')));
-    await tester.pump();
-    await tester.tap(find.text('Open settings'));
-    await tester.pump();
-    // The request future resolved false before the settings activity's result
-    // was readable; the short re-read is what finds the grant.
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 500));
+  testWidgets(
+    'a grant that settles late still opens the installer',
+    (tester) async {
+      const channel = MethodChannel('mithka/open_file');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async => 'unsupported');
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      final gate = _LateGrantGate();
+      installPackagesGateway = gate;
+      await tester.pumpWidget(
+        _app((context) {
+          unawaited(openDownloadedFile(context, '/tmp/cache/review.apk'));
+        }),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pump();
+      await tester.tap(find.text('Open Settings'));
+      await tester.pump();
+      // The request future resolved false before the settings activity's result
+      // was readable; the short re-read is what finds the grant.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(gate.requests, 1);
-    expect(opened, hasLength(1));
-    expect(opened.single.type, apkMime);
-  });
+      expect(gate.requests, 1);
+      expect(opened, hasLength(1));
+      expect(opened.single.type, apkMime);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
-  testWidgets('an .apk whose permission stays denied never opens', (
-    tester,
-  ) async {
-    final gate = _Gate(status: Future.value(false));
-    installPackagesGateway = gate;
-    await tester.pumpWidget(
-      _app((context) {
-        unawaited(openDownloadedFile(context, '/tmp/cache/review.apk'));
-      }),
-    );
-    await tester.tap(find.byKey(const ValueKey('open')));
-    await tester.pump();
-    await tester.tap(find.text('Open settings'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(gate.requests, 1);
-    expect(opened, isEmpty);
-  });
+  testWidgets(
+    'an .apk whose permission stays denied never opens',
+    (tester) async {
+      final gate = _Gate(status: Future.value(false));
+      installPackagesGateway = gate;
+      await tester.pumpWidget(
+        _app((context) {
+          unawaited(openDownloadedFile(context, '/tmp/cache/review.apk'));
+        }),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pump();
+      await tester.tap(find.text('Open Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(gate.requests, 1);
+      expect(opened, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }
 
 /// Reports the grant only after the request future has already returned
