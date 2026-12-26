@@ -41,7 +41,6 @@ class ChatSearchHeaderBar extends StatelessWidget {
     this.showDivider = true,
     this.showSteppers = false,
     this.onJumpToMessage,
-    this.immediateDateJump = false,
     this.onDateJump,
   });
 
@@ -61,9 +60,6 @@ class ChatSearchHeaderBar extends StatelessWidget {
   /// untouched — so the landing is the caller's plain scroll, not
   /// [ChatMessageSearchController.onActivateResult].
   final ValueChanged<ChatMessage>? onJumpToMessage;
-
-  /// Picks and jumps in one day tap rather than requiring a second OK tap.
-  final bool immediateDateJump;
 
   /// Owns the date lookup, waiting feedback, landing and failure reporting.
   /// When null, the header keeps its standalone lookup + [onJumpToMessage]
@@ -131,7 +127,6 @@ class ChatSearchHeaderBar extends StatelessWidget {
         _ChatSearchDateJump(
           controller: controller,
           onJumpToMessage: onJumpToMessage,
-          immediateDateJump: immediateDateJump,
           onDateJump: onDateJump,
         ),
       ],
@@ -150,13 +145,11 @@ class _ChatSearchDateJump extends StatelessWidget {
   const _ChatSearchDateJump({
     required this.controller,
     required this.onJumpToMessage,
-    required this.immediateDateJump,
     required this.onDateJump,
   });
 
   final ChatMessageSearchController controller;
   final ValueChanged<ChatMessage>? onJumpToMessage;
-  final bool immediateDateJump;
   final Future<void> Function(DateTime date)? onDateJump;
 
   Future<void> _pick(BuildContext context) async {
@@ -169,8 +162,7 @@ class _ChatSearchDateJump extends StatelessWidget {
       initialDate: now,
       firstDate: DateTime(2009, 8),
       lastDate: now,
-      closeOnSelect: immediateDateJump,
-      allowUnprovenDays: immediateDateJump,
+      allowUnprovenDays: true,
       selectableDayPredicate: (day) async {
         // `hasMessages` proves the day holds messages; `empty` proves it holds
         // none. `unresolved` (404, history not loaded, any error) proves

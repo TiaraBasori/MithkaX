@@ -5114,7 +5114,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     showSteppers: showSteppers,
     onClose: _closeSearch,
     onJumpToMessage: _jumpToDateMessage,
-    immediateDateJump: true,
     onDateJump: _jumpToDate,
   );
 

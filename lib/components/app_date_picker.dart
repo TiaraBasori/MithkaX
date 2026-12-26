@@ -27,9 +27,8 @@ import 'app_interactive_surface.dart';
 /// is reopened (or the month is revisited). Omitting the predicate keeps
 /// every in-range day live.
 ///
-/// [closeOnSelect] pops immediately on an enabled day tap instead of waiting
-/// for the OK action. [allowUnprovenDays] keeps days without a settled
-/// rejection tappable (only proven-rejected and out-of-range days stay inert).
+/// [allowUnprovenDays] keeps days without a settled rejection tappable (only
+/// proven-rejected and out-of-range days stay inert).
 Future<DateTime?> showAppDatePicker(
   BuildContext context, {
   required String title,
@@ -37,7 +36,6 @@ Future<DateTime?> showAppDatePicker(
   DateTime? firstDate,
   DateTime? lastDate,
   Future<AppDateDayProbe> Function(DateTime date)? selectableDayPredicate,
-  bool closeOnSelect = false,
   bool allowUnprovenDays = false,
 }) {
   final now = DateTime.now();
@@ -54,7 +52,6 @@ Future<DateTime?> showAppDatePicker(
       firstDate: firstDate ?? DateTime(2009, 8),
       lastDate: lastDate ?? now,
       selectableDayPredicate: selectableDayPredicate,
-      closeOnSelect: closeOnSelect,
       allowUnprovenDays: allowUnprovenDays,
     ),
   );
@@ -82,7 +79,6 @@ class _AppDatePickerDialog extends StatefulWidget {
     required this.firstDate,
     required this.lastDate,
     this.selectableDayPredicate,
-    this.closeOnSelect = false,
     this.allowUnprovenDays = false,
   });
 
@@ -91,7 +87,6 @@ class _AppDatePickerDialog extends StatefulWidget {
   final DateTime firstDate;
   final DateTime lastDate;
   final Future<AppDateDayProbe> Function(DateTime date)? selectableDayPredicate;
-  final bool closeOnSelect;
   final bool allowUnprovenDays;
 
   @override
@@ -278,9 +273,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
   Future<void> _confirm() async {
     final target = _validSelectedDate;
     if (target == null) return;
-    // The day is proven selectable (only proven days can be selected), so the
-    // confirm never waits on the network: it pops immediately. A selection
-    // cannot move to an unproven day, because unproven days are inert.
+    // Popping never waits on the network; the lookup runs after the pick.
     if (!mounted) return;
     Navigator.of(context).pop(target);
   }
@@ -399,15 +392,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: enabled
-                ? () {
-                    if (widget.closeOnSelect) {
-                      Navigator.of(context).pop(date);
-                    } else {
-                      setState(() => _selectedDate = date);
-                    }
-                  }
-                : null,
+            onTap: enabled ? () => setState(() => _selectedDate = date) : null,
             child: SizedBox.square(
               dimension: 34,
               child: Center(

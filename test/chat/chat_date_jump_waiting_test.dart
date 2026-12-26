@@ -294,7 +294,7 @@ void main() {
   });
 
   testWidgets(
-    'one tap on a 40-day-old date shows waiting during lookup and lands',
+    'selecting a 40-day-old date waits for confirm then shows lookup waiting and lands',
     (tester) async {
       final now = DateTime.now();
       final targetDate = DateTime(now.year, now.month, now.day - 40);
@@ -332,9 +332,26 @@ void main() {
 
       await tester.tap(find.text('${targetDate.day}'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Selecting a day only updates the sheet: lookup and jump wait for OK.
+      expect(
+        find.byKey(const ValueKey('appDatePickerConfirm')),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<Text>(find.text('${targetDate.day}')).style?.color,
+        const Color(0xFFFFFFFF),
+      );
+      expect(lookupRequests, 0);
+      expect(find.byKey(_jumpWaitKey), findsNothing);
+      expect(bubbleOf(morningId), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 650));
 
-      // One tap closed the sheet and started messageAtDate; no OK tap needed.
+      // OK closed the sheet and started messageAtDate under the shared wait.
       expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsNothing);
       expect(lookupRequests, greaterThanOrEqualTo(1));
       expect(gate.isCompleted, isFalse);
@@ -386,6 +403,12 @@ void main() {
 
     await tester.tap(find.text('${targetDate.day}'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsOneWidget);
+    expect(find.byKey(_jumpWaitKey), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 650));
     expect(find.byKey(_jumpWaitKey), findsOneWidget);
 
@@ -434,8 +457,14 @@ void main() {
       return Future<Map<String, dynamic>>.value(morning);
     };
 
-    inLookup = true;
     await tester.tap(find.text('${targetDate.day}'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsOneWidget);
+    expect(find.byKey(_jumpWaitKey), findsNothing);
+
+    inLookup = true;
+    await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 650));
     expect(find.byKey(_jumpWaitKey), findsOneWidget);
@@ -499,6 +528,11 @@ void main() {
     byDateHandler = (_) => staleGate.future;
     await tester.tap(find.text('10'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsOneWidget);
+    expect(find.byKey(_jumpWaitKey), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 650));
     expect(find.byKey(_jumpWaitKey), findsOneWidget);
 
@@ -511,6 +545,10 @@ void main() {
     final currentGate = Completer<Map<String, dynamic>>();
     byDateHandler = (_) => currentGate.future;
     await tester.tap(find.text('15'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 650));
     expect(find.byKey(_jumpWaitKey), findsOneWidget);
@@ -585,6 +623,10 @@ void main() {
 
     expect(find.byKey(const ValueKey('appDatePickerConfirm')), findsOneWidget);
     expect(picked, isNull);
+    expect(
+      tester.widget<Text>(find.text('15')).style?.color,
+      const Color(0xFFFFFFFF),
+    );
 
     await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
     await tester.pump();
