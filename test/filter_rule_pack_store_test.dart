@@ -868,6 +868,281 @@ void main() {
       },
     );
   });
+
+  group('legacy state and the combined catalog (upgrade path)', () {
+    Future<SharedPreferences> freshStorePrefs() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      KeywordBlocker.shared.initialize(prefs);
+      KeywordBlocker.shared.setPackRules(const []);
+      return prefs;
+    }
+
+    Future<Directory> legacyCacheDir() async {
+      final dir = Directory(
+        '${temporary.path}/${FilterRulePackStore.cacheDirectoryName}',
+      );
+      await dir.create(recursive: true);
+      return dir;
+    }
+
+    test(
+      'a stale per-pack file for a legacy enabled id is not activated without '
+      'the combined file',
+      () async {
+        const vpnBody = '# 机场类\nre:vpn|airport\n';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 2,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+        ];
+        final prefs = await freshStorePrefs();
+        // A stale per-pack rule file left over from a previous version sits on
+        // disk next to where combined.txt will live. The id is NOT in the v4
+        // combined catalog and NOT in the user's saved enabled set.
+        final dir = await legacyCacheDir();
+        await File(
+          '${dir.path}/legacy-pack.txt',
+        ).writeAsString('re:legacy-stale\n', flush: true);
+
+        final source = _FakeSource(packs, {
+          100: '$vpnBody# 黑产赌博类\nre:casino\n',
+        }, combined: const FilterRuleCombined(file: 100, size: 0, count: 2));
+        final store = FilterRulePackStore()..debugChannelSource = source;
+        store.initialize(prefs);
+        await store.loadCatalog();
+        await pumpOneFrame();
+        await settleStartup();
+
+        // The stale per-pack file must not make the legacy id "downloaded" nor
+        // inject its stale rules into KeywordBlocker.
+        expect(store.isDownloaded('legacy-pack'), isFalse);
+        expect(
+          KeywordBlocker.shared.packRules,
+          isNot(contains('re:legacy-stale')),
+          reason:
+              'a stale per-pack file must not inject rules into the blocker',
+        );
+        // Toggling it on must fail closed: it is not a combined-catalog pack,
+        // so no combined download is triggered for it.
+        expect(await store.setPackEnabled('legacy-pack', true), isFalse);
+        expect(store.isEnabled('legacy-pack'), isFalse);
+        expect(
+          source.downloads,
+          isEmpty,
+          reason: 'no combined download for a pack not in the catalog',
+        );
+        store.dispose();
+      },
+    );
+
+    test(
+      'a legacy enabled id matching a current pack is applied from the combined '
+      'cache on restart, without re-downloading',
+      () async {
+        const vpnBody = '# 机场类\nre:vpn|airport\n';
+        const gamblingBody = '# 黑产赌博类\nre:casino\n';
+        const combinedBody = '$vpnBody$gamblingBody';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 2,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+          const FilterRulePack(
+            id: 'targeted-gambling',
+            name: '黑产赌博类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 1,
+            recommended: true,
+            channelMessageId: 68,
+            sizeBytes: gamblingBody.length,
+            chatId: -100,
+          ),
+        ];
+        final prefs = await freshStorePrefs();
+        // The user had this pack enabled in a previous version.
+        await prefs.setStringList('filterRulePacks.enabled', ['targeted-vpn']);
+
+        final source = _FakeSource(
+          packs,
+          {100: combinedBody},
+          combined: FilterRuleCombined(
+            file: 100,
+            size: utf8.encode(combinedBody).length,
+            count: 2,
+          ),
+        );
+        final store = FilterRulePackStore()..debugChannelSource = source;
+        store.initialize(prefs);
+        await store.loadCatalog();
+        expect(await store.downloadAllPacks(), isTrue);
+        expect(store.isDownloaded('targeted-vpn'), isTrue);
+        expect(source.downloads, [100]);
+
+        // Simulate a restart: the persisted enabled id is restored and its
+        // rules are re-derived from the cached combined file, no re-download.
+        KeywordBlocker.shared.setPackRules(const []);
+        final restarted = FilterRulePackStore()..debugChannelSource = source;
+        restarted.initialize(prefs);
+        await restarted.loadCatalog();
+        await settleStartup();
+        expect(restarted.isEnabled('targeted-vpn'), isTrue);
+        expect(restarted.isDownloaded('targeted-vpn'), isTrue);
+        expect(KeywordBlocker.shared.packRules, contains('re:vpn|airport'));
+        expect(
+          source.downloads,
+          [100],
+          reason: 'restart re-derives from cache, no re-download',
+        );
+        restarted.dispose();
+        store.dispose();
+      },
+    );
+
+    test('combined catalog restores combinedReady from on-disk cache when the '
+        'channel is unreachable', () async {
+      const vpnBody = '# 机场类\nre:vpn|airport\n';
+      const gamblingBody = '# 黑产赌博类\nre:casino\n';
+      const combinedBody = '$vpnBody$gamblingBody';
+      final packs = [
+        const FilterRulePack(
+          id: 'targeted-vpn',
+          name: '机场类',
+          edition: 'targeted',
+          risk: '低',
+          riskCode: 'low',
+          count: 2,
+          recommended: true,
+          channelMessageId: 64,
+          sizeBytes: vpnBody.length,
+          chatId: -100,
+        ),
+        const FilterRulePack(
+          id: 'targeted-gambling',
+          name: '黑产赌博类',
+          edition: 'targeted',
+          risk: '低',
+          riskCode: 'low',
+          count: 1,
+          recommended: true,
+          channelMessageId: 68,
+          sizeBytes: gamblingBody.length,
+          chatId: -100,
+        ),
+      ];
+      final prefs = await freshStorePrefs();
+      // The user had both packs enabled in a previous version.
+      await prefs.setStringList('filterRulePacks.enabled', [
+        'targeted-vpn',
+        'targeted-gambling',
+      ]);
+      final source = _FakeSource(
+        packs,
+        {100: combinedBody},
+        combined: FilterRuleCombined(
+          file: 100,
+          size: utf8.encode(combinedBody).length,
+          count: 2,
+        ),
+      );
+      final store = FilterRulePackStore()..debugChannelSource = source;
+      store.initialize(prefs);
+      await store.loadCatalog();
+      expect(await store.downloadAllPacks(), isTrue);
+      expect(store.combinedReady, isTrue);
+      expect(
+        KeywordBlocker.shared.packRules,
+        containsAll(['re:vpn|airport', 're:casino']),
+      );
+
+      // Channel goes offline; a restart must restore combined state from the
+      // on-disk cache (including the persisted enabled union) without
+      // reaching the network.
+      source.online = false;
+      final restarted = FilterRulePackStore()..debugChannelSource = source;
+      restarted.initialize(prefs);
+      await restarted.loadCatalog(forceRefresh: true);
+      await settleStartup();
+      expect(restarted.combinedReady, isTrue);
+      expect(restarted.isDownloaded('targeted-vpn'), isTrue);
+      expect(restarted.isDownloaded('targeted-gambling'), isTrue);
+      expect(source.downloads, [100], reason: 'no re-download from cache');
+      expect(
+        KeywordBlocker.shared.packRules,
+        containsAll(['re:vpn|airport', 're:casino']),
+      );
+      restarted.dispose();
+      store.dispose();
+    });
+
+    test('combined byte-size mismatch fails closed and does not cache a partial '
+        'combined file', () async {
+      const vpnBody = '# 机场类\nre:vpn|airport\n';
+      final packs = [
+        const FilterRulePack(
+          id: 'targeted-vpn',
+          name: '机场类',
+          edition: 'targeted',
+          risk: '低',
+          riskCode: 'low',
+          count: 2,
+          recommended: true,
+          channelMessageId: 64,
+          sizeBytes: vpnBody.length,
+          chatId: -100,
+        ),
+      ];
+      final prefs = await freshStorePrefs();
+      // combined.size (9999) does not match the actual body length.
+      final source = _FakeSource(packs, {
+        100: vpnBody,
+      }, combined: const FilterRuleCombined(file: 100, size: 9999, count: 2));
+      final store = FilterRulePackStore()..debugChannelSource = source;
+      store.initialize(prefs);
+      await store.loadCatalog();
+
+      expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
+      expect(store.isEnabled('targeted-vpn'), isFalse);
+      expect(store.combinedReady, isFalse);
+
+      final combinedFile = File(
+        '${temporary.path}/${FilterRulePackStore.cacheDirectoryName}/combined.txt',
+      );
+      expect(await combinedFile.exists(), isFalse);
+      store.dispose();
+    });
+
+    test(
+      'parseCombinedBody tolerates CRLF line endings and trailing whitespace',
+      () {
+        const body =
+            '# 机场类\r\nre:vpn|airport  \r\n\r\n# 黑产赌博类 \r\nre:casino\r\n';
+        final sections = FilterRulePackStore.parseCombinedBody(body);
+        expect(sections.length, 2);
+        expect(sections['机场类'], ['re:vpn|airport']);
+        expect(sections['黑产赌博类'], ['re:casino']);
+      },
+    );
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an

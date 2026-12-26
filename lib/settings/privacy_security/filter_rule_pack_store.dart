@@ -258,6 +258,11 @@ class FilterRulePackStore extends ChangeNotifier {
   Future<bool> setPackEnabled(String id, bool enabled) async {
     if (enabled) {
       if (_enabled.contains(id)) return true;
+      // A pack that isn't in the current catalog (removed pack, or a legacy
+      // enabled id that no longer exists) can never be enabled: fail closed
+      // instead of downloading the combined file for a pack that will never
+      // have a section in it.
+      if (!_packs.any((pack) => pack.id == id)) return false;
       if (!isDownloaded(id)) {
         if (!_usingCombined) return false;
         final ok = await _ensureCombinedDownloaded();
@@ -419,21 +424,30 @@ class FilterRulePackStore extends ChangeNotifier {
         }
       }
     }
-    await _refreshCacheFromDisk();
-    // Enabled ids the catalog does not know (older catalog, removed pack)
-    // still load by existence alone, matching the no-size verification rule.
-    final dir = await _cacheDir();
-    for (final id in _enabled) {
-      if (_ruleCache.containsKey(id)) continue;
-      final file = File('${dir.path}/$id.txt');
-      if (!await file.exists()) continue;
-      try {
-        final rules = parseRules(await file.readAsString());
-        _ruleCache[id] = _PackRuleCache(rules: rules, catalogSize: null);
-      } catch (_) {
-        continue;
+    // With a combined catalog, combined.txt is the sole source of truth and
+    // per-pack files are irrelevant. A stale legacy per-pack file sitting next
+    // to combined.txt must not make a pack "downloaded" or inject its stale
+    // rules into KeywordBlocker — only legacy (per-pack) catalogs load cached
+    // rule files by existence. This runs before _refreshCacheFromDisk so the
+    // authoritative combined pass (which clears stale legacy entries) always
+    // has the last word, even if this load races with loadCatalog.
+    if (!_usingCombined) {
+      final dir = await _cacheDir();
+      for (final id in _enabled) {
+        if (_usingCombined) break;
+        if (_ruleCache.containsKey(id)) continue;
+        final file = File('${dir.path}/$id.txt');
+        if (!await file.exists()) continue;
+        try {
+          final rules = parseRules(await file.readAsString());
+          if (_usingCombined) continue;
+          _ruleCache[id] = _PackRuleCache(rules: rules, catalogSize: null);
+        } catch (_) {
+          continue;
+        }
       }
     }
+    await _refreshCacheFromDisk();
     syncPackRules();
     notifyListeners();
   }
@@ -454,22 +468,28 @@ class FilterRulePackStore extends ChangeNotifier {
       if (await _verifyCombinedFile(combinedFile)) {
         try {
           final sections = parseCombinedBody(await combinedFile.readAsString());
+          // combined.txt is the sole source of truth: rebuild the per-pack
+          // cache from its sections only, dropping any stale legacy per-pack
+          // entries (e.g. from a previous version) that sit next to it.
+          final next = <String, _PackRuleCache>{};
           for (final pack in _packs) {
             final sectionRules = sections[pack.name];
             if (sectionRules == null) continue;
-            _ruleCache[pack.id] = _PackRuleCache(
+            next[pack.id] = _PackRuleCache(
               rules: sectionRules,
               catalogSize: _combined!.size,
             );
           }
+          _ruleCache.clear();
+          _ruleCache.addAll(next);
           _combinedReady = true;
         } catch (_) {
+          _ruleCache.clear();
           _combinedReady = false;
-          _markCombinedStale();
         }
       } else {
+        _ruleCache.clear();
         _combinedReady = false;
-        _markCombinedStale();
       }
       return;
     }
@@ -563,13 +583,6 @@ class FilterRulePackStore extends ChangeNotifier {
     return true;
   }
 
-  void _markCombinedStale() {
-    for (final pack in _packs) {
-      final entry = _ruleCache[pack.id];
-      if (entry != null) entry.stale = true;
-    }
-  }
-
   /// The combined copy is valid when its byte length matches the catalog's
   /// `combined.size`. A missing file or a size mismatch means re-download.
   Future<bool> _verifyCombinedFile(File file) async {
@@ -642,14 +655,19 @@ class FilterRulePackStore extends ChangeNotifier {
     await File('${file.path}.tmp').rename(file.path);
     try {
       final sections = parseCombinedBody(await file.readAsString());
+      // combined.txt is the sole source of truth: rebuild the per-pack cache
+      // from its sections only, dropping any stale legacy per-pack entries.
+      final next = <String, _PackRuleCache>{};
       for (final pack in _packs) {
         final sectionRules = sections[pack.name];
         if (sectionRules == null) continue;
-        _ruleCache[pack.id] = _PackRuleCache(
+        next[pack.id] = _PackRuleCache(
           rules: sectionRules,
           catalogSize: combined.size,
         );
       }
+      _ruleCache.clear();
+      _ruleCache.addAll(next);
     } catch (_) {
       return false;
     }
