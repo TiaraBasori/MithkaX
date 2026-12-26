@@ -182,17 +182,16 @@ void main() {
     (tester) async {
       await _pumpChatList(tester, updates);
 
-      // The avatar row and the folder strip share one tinted block: the
-      // strip is no taller than its content (no blank band between the
-      // avatar row and the tabs), and the strip's top edge sits flush under
-      // the avatar row's own tinted container.
+      // The avatar row and the folder strip share one tinted block, and the
+      // painted strip spans the full 44pt lane down to its bottom divider.
       final stripRect = tester.getRect(
         find.byKey(const ValueKey('chat-folder-tabs')),
       );
       final visualStrip = tester.getRect(
         find.byKey(const ValueKey('chat-folder-tabs-visual')),
       );
-      expect(visualStrip.height, lessThan(40));
+      expect(visualStrip.height, greaterThanOrEqualTo(44));
+      expect(visualStrip.bottom, moreOrLessEquals(stripRect.bottom));
       expect(stripRect.top, visualStrip.top);
       final headerRect = tester.getRect(
         find.byKey(const ValueKey('chat-list-header-avatar-hit')),

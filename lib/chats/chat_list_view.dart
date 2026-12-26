@@ -2599,18 +2599,16 @@ class _ChatListViewState extends State<ChatListView>
     final content = withAddButton
         ? _tabsWithAddButton(tabs, visualHeight)
         : tabs;
-    // Only the visual strip carries the header wash and its divider; the
-    // extra hit height below stays transparent.
+    // The whole 44pt lane is one painted tab-bar surface: one header wash
+    // and one hairline divider at its bottom edge, with no transparent tail
+    // or second divider between the tabs and the search bar below. Tab
+    // labels and capsules stay top-aligned in the 38pt visual row.
     return SizedBox(
       key: const ValueKey('chat-folder-tabs-lane'),
       height: hitHeight,
       child: Stack(
         children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: visualHeight,
+          Positioned.fill(
             child: DecoratedBox(
               key: const ValueKey('chat-folder-tabs-visual'),
               decoration: decoration,
@@ -2624,8 +2622,8 @@ class _ChatListViewState extends State<ChatListView>
 
   // Keep the button outside the scroll viewport so swiping to a distant
   // folder brings its label fully into view. Center the 44pt target on the
-  // visual strip's axis (its labels sit on that midline); the extra hit
-  // height below stays transparent.
+  // visual strip's axis (its labels sit on that midline); its bottom stays
+  // well clear of the search pill's tap target below the lane.
   Widget _tabsWithAddButton(Widget tabs, double visualHeight) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Row(
@@ -2780,39 +2778,26 @@ class _ChatListViewState extends State<ChatListView>
 
   // The pill's geometry lives with the pill: the archive draws the same one,
   // so measuring here would let the two screens drift.
-  /// The folder strip's hit lane is taller than its painted strip; the search
-  /// slot tucks under that transparent extension so the visual gap from the
-  /// strip and the rows below stay where the 38pt strip put them.
-  double get _folderTabStripOverlap {
-    if (widget.desktopSidebar || _foldersInSideRail) return 0;
+  /// Whether the folder tab strip renders directly above the search slot.
+  bool get _showsFolderTabStrip {
     final theme = context.read<ThemeController>();
-    if (theme.chatFolderDisplayMode != ChatFolderDisplayMode.tabs ||
-        _model.filters.length < 2) {
-      return 0;
-    }
-    return AppMetric.rowExtentFor(
-          context,
-          base: 44,
-          lines: const [AppTextSize.callout],
-        ) -
-        AppMetric.rowExtentFor(
-          context,
-          base: 38,
-          lines: const [AppTextSize.callout],
-        );
+    return !widget.desktopSidebar &&
+        !_foldersInSideRail &&
+        theme.chatFolderDisplayMode == ChatFolderDisplayMode.tabs &&
+        _model.filters.length > 1;
   }
 
-  double _searchSlotExtent() =>
-      ChatListSearchMetrics.slotExtent(
-        context,
-        desktopSidebar: widget.desktopSidebar,
-      ) -
-      _folderTabStripOverlap;
+  double _searchSlotExtent() => _showsFolderTabStrip
+      ? ChatListSearchMetrics.underTabsSlotExtent(context)
+      : ChatListSearchMetrics.slotExtent(
+          context,
+          desktopSidebar: widget.desktopSidebar,
+        );
 
   Widget _searchPill() {
     if (!widget.desktopSidebar) {
       return ChatListSearchPill(
-        topOverlap: _folderTabStripOverlap,
+        underFolderTabs: _showsFolderTabStrip,
         onTap: () => Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const SearchView())),
