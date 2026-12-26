@@ -1485,11 +1485,14 @@
     <string name="cloudSyncDeleteConfirmTitle">클라우드 백업을 삭제할까요?</string>
     <string name="cloudSyncDeleteFailed">클라우드 백업을 삭제하지 못했습니다</string>
     <string name="cloudSyncDeleteSuccess">클라우드 백업을 삭제했습니다</string>
+    <string name="cloudSyncErrorCopied">복사됨</string>
     <string name="cloudSyncErrorCorrupt">클라우드 백업이 손상되어 복원하지 않았습니다</string>
     <string name="cloudSyncErrorNetwork">Telegram 클라우드 저장소에 연결할 수 없습니다</string>
     <string name="cloudSyncErrorNoAccount">먼저 Telegram 계정에 로그인하세요</string>
     <string name="cloudSyncErrorNoBackup">클라우드에 백업이 없습니다</string>
+    <string name="cloudSyncErrorServerRejected">Telegram이 설정 클라우드 요청을 거부했습니다</string>
     <string name="cloudSyncErrorTooLarge">백업이 클라우드 저장소 용량 제한을 초과했습니다</string>
+    <string name="cloudSyncErrorUserNotFound">이 계정에서 설정 클라우드 봇을 해결할 수 없습니다</string>
     <string name="cloudSyncFailed">동기화 실패</string>
     <string name="cloudSyncIncludeAiApiKey">AI API 키 포함</string>
     <string name="cloudSyncIncludeAiApiKeyHint">기본값은 꺼짐. 명시적으로 동의한 경우에만 포함됩니다</string>

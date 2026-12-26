@@ -1485,11 +1485,14 @@
     <string name="cloudSyncDeleteConfirmTitle">クラウドのバックアップを削除しますか？</string>
     <string name="cloudSyncDeleteFailed">クラウドのバックアップを削除できませんでした</string>
     <string name="cloudSyncDeleteSuccess">クラウドのバックアップを削除しました</string>
+    <string name="cloudSyncErrorCopied">コピーしました</string>
     <string name="cloudSyncErrorCorrupt">クラウドのバックアップが破損しているため復元しませんでした</string>
     <string name="cloudSyncErrorNetwork">Telegram のクラウドストレージに接続できませんでした</string>
     <string name="cloudSyncErrorNoAccount">先に Telegram アカウントにログインしてください</string>
     <string name="cloudSyncErrorNoBackup">クラウドにバックアップがありません</string>
+    <string name="cloudSyncErrorServerRejected">Telegram が設定のクラウドリクエストを拒否しました</string>
     <string name="cloudSyncErrorTooLarge">バックアップがクラウドストレージの上限を超えています</string>
+    <string name="cloudSyncErrorUserNotFound">このアカウントでは設定のクラウドボットを解決できませんでした</string>
     <string name="cloudSyncFailed">同期に失敗しました</string>
     <string name="cloudSyncIncludeAiApiKey">AI APIキーを含める</string>
     <string name="cloudSyncIncludeAiApiKeyHint">デフォルトはオフ。明示的に許可した場合のみ含まれます</string>

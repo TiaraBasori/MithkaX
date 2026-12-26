@@ -19,6 +19,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/messages/quick_reaction_choice.dart';
+import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/ai_translation/ai_settings_controller.dart';
@@ -917,6 +918,68 @@ void main() {
   });
 
   group('sync content page', () {
+    testWidgets('renders the concrete failure reason with a copyable diagnostic', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final theme = ThemeController(prefs);
+      addTearDown(theme.dispose);
+      // The shared TDLib client has no account slot: the initial cloud-date
+      // fetch fails with "no client" and the page must render the concrete
+      // reason inline, not just toast it.
+      SettingsCloudSync.shared.initialize(prefs);
+      SettingsCloudSync.shared.ensureThemeAttached(theme);
+      addTearDown(SettingsCloudSync.shared.detachTheme);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ThemeController>.value(
+          value: theme,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: ThemeData(extensions: [AppColors.light]),
+            home: const CloudSyncSettingsView(showBackButton: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The initial fetch fails: the error row renders the localized
+      // headline and the concrete reason inline, not just in a toast.
+      expect(
+        find.byKey(const ValueKey('cloud-sync-last-error')),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.data != null &&
+              widget.data!.contains('No TDLib client for account slot 0'),
+        ),
+        findsOneWidget,
+      );
+      // The copyable diagnostic affordance is present.
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && widget.icon == HeroAppIcons.clipboard,
+        ),
+        findsOneWidget,
+      );
+
+      // The clipboard icon is the copyable diagnostic affordance: tapping the
+      // row copies the headline and detail so a user without adb can paste the
+      // exact failure into a report. // Let the toasts' close timers expire before teardown.
+      await tester.pump(const Duration(milliseconds: 1500));
+    });
+
     testWidgets('renders both opt-in toggles off with the warning', (
       tester,
     ) async {
@@ -1114,7 +1177,7 @@ void main() {
     );
 
     test(
-      'a permanently unreachable bot surfaces the localized network error',
+      'a permanently unreachable bot surfaces the resolution error, not network',
       () async {
         final env = await openAccount();
         final theme = openTheme(env.prefs);
@@ -1127,7 +1190,7 @@ void main() {
             isA<CloudStorageException>().having(
               (e) => e.messageKey,
               'messageKey',
-              'cloudSyncErrorNetwork',
+              'cloudSyncErrorUserNotFound',
             ),
           ),
         );
@@ -1140,6 +1203,96 @@ void main() {
           env.fake.calls.where((c) => c.method == 'saveStorageValue'),
           isEmpty,
         );
+      },
+    );
+
+    test(
+      'a server-side rejection maps to server-rejected with the server reason',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final storage = CloudStorageClient(client: env.client);
+        final controller = SettingsCloudSync(
+          client: env.client,
+          storage: storage,
+        );
+        controller.initialize(env.prefs);
+        controller.attachTheme(theme);
+        addTearDown(controller.dispose);
+        // A 400 that is not a user-resolution failure: the server declined the
+        // request with its own reason.
+        env.fake.failCustomRequestsFor(
+          env.clientId,
+          message: 'Web app is not available',
+        );
+
+        await expectLater(
+          controller.syncToCloud(),
+          throwsA(
+            isA<CloudStorageException>()
+                .having(
+                  (e) => e.messageKey,
+                  'messageKey',
+                  'cloudSyncErrorServerRejected',
+                )
+                .having(
+                  (e) => e.detail,
+                  'detail',
+                  contains('code=400 message=Web app is not available'),
+                ),
+          ),
+        );
+        // Not a warm-up race: no retry, one attempt, no writes.
+        final customs = env.fake.requests
+            .where((r) => r['@type'] == 'sendWebAppCustomRequest')
+            .length;
+        expect(customs, 1);
+        expect(
+          storage.lastTransportError,
+          isA<TdError>()
+              .having((e) => e.code, 'code', 400)
+              .having((e) => e.message, 'message', 'Web app is not available'),
+        );
+        expect(
+          env.fake.calls.where((c) => c.method == 'saveStorageValue'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'warm-up chain resolves searchPublicChat then getUser before the first custom request',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+
+        await controller.syncToCloud();
+
+        expect(controller.localSyncedDate, isNotNull);
+        final clientRequests = env.fake.requests
+            .where((r) => r['@client_id'] == env.clientId)
+            .toList();
+        final resolves = clientRequests
+            .where((r) => r['@type'] == 'searchPublicChat')
+            .length;
+        final gets = clientRequests
+            .where((r) => r['@type'] == 'getUser')
+            .length;
+        expect(resolves, 1);
+        expect(gets, 1);
+        final firstSearch = clientRequests.indexWhere(
+          (r) => r['@type'] == 'searchPublicChat',
+        );
+        final getUser = clientRequests.indexWhere(
+          (r) => r['@type'] == 'getUser',
+        );
+        final firstCustom = clientRequests.indexWhere(
+          (r) => r['@type'] == 'sendWebAppCustomRequest',
+        );
+        expect(firstSearch, greaterThanOrEqualTo(0));
+        expect(getUser, greaterThan(firstSearch));
+        expect(firstCustom, greaterThan(getUser));
       },
     );
 
@@ -1389,9 +1542,9 @@ class _CloudStorageFake {
   /// user has not reached that client's cache yet.
   final Set<int> _rejectOnceClients = {};
 
-  /// Clients whose EVERY sendWebAppCustomRequest fails: a bot the account
-  /// cannot reach at all.
-  final Set<int> _failingClients = {};
+  /// Clients whose EVERY sendWebAppCustomRequest fails, with the server's own
+  /// code and message: a bot the account cannot reach at all.
+  final Map<int, ({int code, String message})> _failingClients = {};
 
   /// Overrides the id searchPublicChat returns. By default it returns the
   /// bot user id; a test can set a different (chat) id to prove the custom
@@ -1406,7 +1559,13 @@ class _CloudStorageFake {
   void rejectNextCustomRequest(int clientId) =>
       _rejectOnceClients.add(clientId);
 
-  void failCustomRequestsFor(int clientId) => _failingClients.add(clientId);
+  void failCustomRequestsFor(
+    int clientId, {
+    int code = 400,
+    String message = 'User not found',
+  }) {
+    _failingClients[clientId] = (code: code, message: message);
+  }
 
   Map<String, String> storeFor(int clientId) =>
       stores.putIfAbsent(clientId, () => {});
@@ -1437,10 +1596,15 @@ class _CloudStorageFake {
       };
     }
     if (type == 'sendWebAppCustomRequest') {
+      final failing = _failingClients[clientId];
       if (_rejectOnceClients.remove(clientId) ||
-          _failingClients.contains(clientId) ||
+          failing != null ||
           !_botResolvedClients.contains(clientId)) {
-        return {'@type': 'error', 'code': 400, 'message': 'User not found'};
+        return {
+          '@type': 'error',
+          'code': failing?.code ?? 400,
+          'message': failing?.message ?? 'User not found',
+        };
       }
       final method = request['method'] as String;
       final params =

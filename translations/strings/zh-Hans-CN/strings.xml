@@ -1485,11 +1485,14 @@
     <string name="cloudSyncDeleteConfirmTitle">删除云端备份？</string>
     <string name="cloudSyncDeleteFailed">删除云端备份失败</string>
     <string name="cloudSyncDeleteSuccess">已删除云端备份</string>
+    <string name="cloudSyncErrorCopied">已复制</string>
     <string name="cloudSyncErrorCorrupt">云端备份已损坏，未恢复</string>
     <string name="cloudSyncErrorNetwork">无法连接 Telegram 云存储</string>
     <string name="cloudSyncErrorNoAccount">请先登录 Telegram 账号</string>
     <string name="cloudSyncErrorNoBackup">云端没有备份</string>
+    <string name="cloudSyncErrorServerRejected">Telegram 拒绝了设置云端请求</string>
     <string name="cloudSyncErrorTooLarge">备份超出云存储容量限制</string>
+    <string name="cloudSyncErrorUserNotFound">无法在此账号上解析设置云端机器人</string>
     <string name="cloudSyncFailed">同步失败</string>
     <string name="cloudSyncIncludeAiApiKey">包含 AI API 密钥</string>
     <string name="cloudSyncIncludeAiApiKeyHint">默认关闭；仅在你明确选择开启后才会同步</string>

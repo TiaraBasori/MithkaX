@@ -2082,11 +2082,14 @@ abstract final class AppStringKeys {
   static const cloudSyncDeleteConfirmTitle = 'cloudSyncDeleteConfirmTitle';
   static const cloudSyncDeleteFailed = 'cloudSyncDeleteFailed';
   static const cloudSyncDeleteSuccess = 'cloudSyncDeleteSuccess';
+  static const cloudSyncErrorCopied = 'cloudSyncErrorCopied';
   static const cloudSyncErrorCorrupt = 'cloudSyncErrorCorrupt';
   static const cloudSyncErrorNetwork = 'cloudSyncErrorNetwork';
   static const cloudSyncErrorNoAccount = 'cloudSyncErrorNoAccount';
   static const cloudSyncErrorNoBackup = 'cloudSyncErrorNoBackup';
+  static const cloudSyncErrorServerRejected = 'cloudSyncErrorServerRejected';
   static const cloudSyncErrorTooLarge = 'cloudSyncErrorTooLarge';
+  static const cloudSyncErrorUserNotFound = 'cloudSyncErrorUserNotFound';
   static const cloudSyncFailed = 'cloudSyncFailed';
   static const cloudSyncIncludeAiApiKey = 'cloudSyncIncludeAiApiKey';
   static const cloudSyncIncludeAiApiKeyHint = 'cloudSyncIncludeAiApiKeyHint';

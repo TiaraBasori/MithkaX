@@ -1492,11 +1492,14 @@
     <string name="cloudSyncDeleteConfirmTitle">¿Eliminar la copia de la nube?</string>
     <string name="cloudSyncDeleteFailed">No se pudo eliminar la copia de la nube</string>
     <string name="cloudSyncDeleteSuccess">Copia de la nube eliminada</string>
+    <string name="cloudSyncErrorCopied">Copiado</string>
     <string name="cloudSyncErrorCorrupt">La copia de la nube está dañada y no se restauró</string>
     <string name="cloudSyncErrorNetwork">No se pudo conectar con el almacenamiento en la nube de Telegram</string>
     <string name="cloudSyncErrorNoAccount">Inicia sesión primero en una cuenta de Telegram</string>
     <string name="cloudSyncErrorNoBackup">No se encontró ninguna copia en la nube</string>
+    <string name="cloudSyncErrorServerRejected">Telegram rechazó la solicitud de sincronización de la nube</string>
     <string name="cloudSyncErrorTooLarge">La copia supera el límite del almacenamiento en la nube</string>
+    <string name="cloudSyncErrorUserNotFound">No se pudo resolver el bot de la nube de configuración en esta cuenta</string>
     <string name="cloudSyncFailed">Error de sincronización</string>
     <string name="cloudSyncIncludeAiApiKey">Incluir clave de API de IA</string>
     <string name="cloudSyncIncludeAiApiKeyHint">Desactivado de forma predeterminada; se activa solo con tu consentimiento explícito</string>

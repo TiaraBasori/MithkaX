@@ -99,16 +99,23 @@ class CloudStorageClient {
   /// request, with one bounded retry for a genuine first-call race.
   Future<int> _botId(int slot) async {
     if (!_warmedSlots.contains(slot)) {
-      // Best-effort warm-up: try to load the namespace bot into this client's
-      // user cache so get_input_user doesn't race on the first custom request.
+      // Best-effort warm-up: load the namespace bot into this client's user
+      // cache so get_input_user doesn't race on the first custom request.
       // searchPublicChat resolves a chat (a different id space) and may not
       // resolve a bot username at all; even when it answers it need not have
-      // loaded the user with an access hash. A failed warm-up must NOT abort
-      // the flow, so errors here are swallowed and the request still goes out
-      // with the known botUserId.
+      // loaded the user with an access hash. After it answers, force-resolve
+      // the bot user with getUser so TDLib pushes the user (with its access
+      // hash) into this client's cache and get_input_user can build a usable
+      // input user. A failed warm-up must NOT abort the flow, so errors here
+      // are swallowed and the request still goes out with the known botUserId.
       try {
         await _client.queryForSlot(
           {'@type': 'searchPublicChat', 'username': botUsername},
+          slot,
+          timeout: const Duration(seconds: 10),
+        );
+        await _client.queryForSlot(
+          {'@type': 'getUser', 'user_id': botUserId},
           slot,
           timeout: const Duration(seconds: 10),
         );
@@ -206,6 +213,28 @@ class CloudStorageClient {
         '[cloud_sync] transport failed: code=${error.code} '
         'message=${error.message}',
       );
+      final message = error.message.toLowerCase();
+      final unresolved =
+          message.contains('user not found') ||
+          message.contains('have no access to the user');
+      if (unresolved) {
+        // TDLib's get_input_user failed because the bot user is not in this
+        // client's cache or has no usable access hash: a resolution failure,
+        // not a transport problem.
+        throw CloudStorageException(
+          'cloudSyncErrorUserNotFound',
+          detail: 'code=${error.code} message=${error.message}',
+        );
+      }
+      if (error.code == 400) {
+        // bots_invokeWebViewCustomMethod server rejections propagate
+        // unchanged; carry the server's own reason in the detail.
+        throw CloudStorageException(
+          'cloudSyncErrorServerRejected',
+          detail: 'code=${error.code} message=${error.message}',
+        );
+      }
+      // Genuine transport failures.
       throw CloudStorageException(
         'cloudSyncErrorNetwork',
         detail: 'code=${error.code} message=${error.message}',

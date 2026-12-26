@@ -1492,11 +1492,14 @@
     <string name="cloudSyncDeleteConfirmTitle">Cloud-Sicherung löschen?</string>
     <string name="cloudSyncDeleteFailed">Cloud-Sicherung konnte nicht gelöscht werden</string>
     <string name="cloudSyncDeleteSuccess">Cloud-Sicherung gelöscht</string>
+    <string name="cloudSyncErrorCopied">Kopiert</string>
     <string name="cloudSyncErrorCorrupt">Die Cloud-Sicherung ist beschädigt und wurde nicht wiederhergestellt</string>
     <string name="cloudSyncErrorNetwork">Telegrams Cloud-Speicher ist nicht erreichbar</string>
     <string name="cloudSyncErrorNoAccount">Bitte melde dich zuerst bei einem Telegram-Konto an</string>
     <string name="cloudSyncErrorNoBackup">Keine Cloud-Sicherung gefunden</string>
+    <string name="cloudSyncErrorServerRejected">Telegram hat die Cloud-Sync-Anfrage abgelehnt</string>
     <string name="cloudSyncErrorTooLarge">Die Sicherung überschreitet das Limit des Cloud-Speichers</string>
+    <string name="cloudSyncErrorUserNotFound">Der Einstellungs-Cloud-Bot konnte auf diesem Konto nicht aufgelöst werden</string>
     <string name="cloudSyncFailed">Synchronisierung fehlgeschlagen</string>
     <string name="cloudSyncIncludeAiApiKey">AI-API-Schlüssel einbeziehen</string>
     <string name="cloudSyncIncludeAiApiKeyHint">Standardmäßig aus; nur mit deiner ausdrücklichen Zustimmung aktiv</string>

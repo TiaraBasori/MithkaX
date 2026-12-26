@@ -1368,6 +1368,12 @@ class SettingsCloudSync extends ChangeNotifier {
   bool get busy => _operation != null;
   SettingsCloudSyncOperation? get operation => _operation;
   Object? get lastError => _lastError;
+
+  /// The last TDLib transport error (code + message) from the cloud storage
+  /// client, for the page's copyable diagnostic. Null until a transport call
+  /// fails.
+  TdError? get lastTransportError => _storage.lastTransportError;
+
   bool? get hasCloudBackup => _hasCloudBackup;
 
   DateTime? get localSyncedDate => _localSyncedAt == null

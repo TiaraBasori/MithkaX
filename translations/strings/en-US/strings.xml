@@ -1492,11 +1492,14 @@
     <string name="cloudSyncDeleteConfirmTitle">Delete the cloud backup?</string>
     <string name="cloudSyncDeleteFailed">Couldn’t delete the cloud backup</string>
     <string name="cloudSyncDeleteSuccess">Cloud backup deleted</string>
+    <string name="cloudSyncErrorCopied">Copied</string>
     <string name="cloudSyncErrorCorrupt">The cloud backup is damaged and wasn’t restored</string>
     <string name="cloudSyncErrorNetwork">Couldn’t reach Telegram’s cloud storage</string>
     <string name="cloudSyncErrorNoAccount">Sign in to a Telegram account first</string>
     <string name="cloudSyncErrorNoBackup">No cloud backup found</string>
+    <string name="cloudSyncErrorServerRejected">Telegram rejected the settings cloud request</string>
     <string name="cloudSyncErrorTooLarge">The backup is too large for cloud storage</string>
+    <string name="cloudSyncErrorUserNotFound">The settings cloud bot couldn't be resolved on this account</string>
     <string name="cloudSyncFailed">Sync failed</string>
     <string name="cloudSyncIncludeAiApiKey">Include AI API Key</string>
     <string name="cloudSyncIncludeAiApiKeyHint">Off by default; turns on only with your explicit opt-in</string>
