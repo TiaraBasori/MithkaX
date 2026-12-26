@@ -550,6 +550,35 @@ class _ChatMembersViewState extends State<ChatMembersView> {
     return true;
   }
 
+  /// Whether the actor may edit this target's nameplate (custom title /
+  /// member tag). A self retitle is always allowed — `setChatMemberTag` on
+  /// one's own tag needs no administrator right (td_api.tl setChatMemberTag).
+  ///
+  /// Editing anyone else needs the `can_manage_tags` actor right AND an
+  /// editable, non-owner target: managing member titles and editing a
+  /// specific admin's nameplate are two different rights. The owner is
+  /// untouchable, and a non-creator admin may only retitle administrators
+  /// TDLib marks `can_be_edited` — "True, if the current user can edit the
+  /// administrator privileges for the called user" (td_api.tl
+  /// chatMemberStatusAdministrator / chatAdministrator). Unknown or missing
+  /// editability fails closed so the row never offers a dead tap and the
+  /// save path never reaches a server rejection.
+  ///
+  /// This is distinct from `can_promote_members` (`_canModerateTarget`), which
+  /// edits rights, not the nameplate.
+  bool _canEditNameplate(GroupMember m) {
+    if (m.id == _selfId) return true;
+    if (m.role == MemberRole.owner) return false;
+    if (!_canManageTags) return false;
+    if (_isCreator) return true;
+    if (m.role == MemberRole.admin) {
+      return m.rawStatus?.boolean('can_be_edited') ?? false;
+    }
+    // Plain members carry no can_be_edited flag; setChatMemberTag accepts a
+    // tag for any chat member, so can_manage_tags alone gates member tags.
+    return true;
+  }
+
   /// Opens the restriction sheet: duration + per-permission switches,
   /// prefilled from the member's current chatMemberStatusRestricted.
   Future<void> _restrict(GroupMember m) async {
@@ -692,12 +721,12 @@ class _ChatMembersViewState extends State<ChatMembersView> {
 
   /// Whether tapping a row in the administrators list may open the
   /// administrator editor: only when the actor can edit that member's
-  /// nameplate tag — can_manage_tags for others, or their own row (a self
-  /// retitle needs no right). can_promote_members edits rights, not the
-  /// nameplate, so it never opens this editor; a promote-only actor gets
-  /// the read-only profile and never reaches a save-time permission error.
-  bool _canOpenAdministratorEditor(GroupMember m) =>
-      _canManageTags || m.id == _selfId;
+  /// nameplate tag — the `can_manage_tags` actor right plus an editable,
+  /// non-owner target, or their own row (a self retitle needs no right).
+  /// can_promote_members edits rights, not the nameplate, so it never opens
+  /// this editor; a promote-only actor gets the read-only profile and never
+  /// reaches a save-time permission error.
+  bool _canOpenAdministratorEditor(GroupMember m) => _canEditNameplate(m);
 
   /// Routes an administrators-list row tap: the editor when the actor can
   /// edit that member's nameplate tag, otherwise the read-only member
@@ -742,10 +771,11 @@ class _ChatMembersViewState extends State<ChatMembersView> {
   }
 
   Future<void> _editTitle(GroupMember member) async {
-    // An administrator may always retitle themselves (setChatMemberTag on
-    // one's own tag needs no can_manage_tags); editing another admin's title
-    // requires can_manage_tags.
-    if (!_canManageTags && member.id != _selfId) return;
+    // A self retitle is always allowed; editing another admin's nameplate
+    // needs the `can_manage_tags` actor right plus an editable, non-owner
+    // target (see _canEditNameplate). Managing member titles and editing a
+    // specific admin's nameplate are two different rights.
+    if (!_canEditNameplate(member)) return;
     if (member.role != MemberRole.admin) {
       showToast(context, AppStringKeys.chatMembersPromoteFirst);
       return;
@@ -965,7 +995,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
                               color: AppTheme.brand,
                               onTap: () => _openAdministratorEditor(m),
                             ),
-                          if ((_canManageTags || m.id == _selfId) &&
+                          if (_canEditNameplate(m) &&
                               m.role == MemberRole.admin)
                             MemberRowAction(
                               title: AppStringKeys.chatMembersSetTitle,

@@ -574,9 +574,11 @@ void main() {
   );
 
   testWidgets(
-    'a can_manage_tags admin opens the editor for any administrator',
+    'a can_manage_tags admin opens the editor for an editable administrator',
     (tester) async {
-      membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+      // With the target-editability gate, only an editable administrator
+      // opens the nameplate editor; can_manage_tags alone is not enough.
+      membersOverride = [memberEntry(43, adminStatus())];
       selfAdmin({'can_manage_tags': true, 'can_promote_members': false});
       await pumpView(tester, mode: ChatMembersMode.administrators);
 
@@ -591,4 +593,75 @@ void main() {
       expect(find.byType(ProfileDetailView), findsNothing);
     },
   );
+
+  testWidgets(
+    'can_manage_tags does not expose the nameplate on a non-editable admin',
+    (tester) async {
+      // Report: can_manage_tags (the actor right) and the target's
+      // editability (can_be_edited) are two different questions. A
+      // non-editable administrator must never offer a dead nameplate tap,
+      // and no setChatMemberTag may be fired for them.
+      membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': true, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      await tester.drag(find.text('User43'), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Member tag'), findsNothing);
+
+      // Tapping the row opens the read-only profile, never a dead editor.
+      await tester.tap(find.text('User43'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatAdministratorEditView), findsNothing);
+      final profile = tester.widget<ProfileDetailView>(
+        find.byType(ProfileDetailView),
+      );
+      expect(profile.userId, 43);
+
+      // The editor is unreachable, so no nameplate mutation can be sent.
+      requests.clear();
+      await tester.pumpAndSettle();
+      expect(requests.where((r) => r['@type'] == 'setChatMemberTag'), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'the members list omits the nameplate action on a non-editable admin',
+    (tester) async {
+      // The member list surface applies the same target-editability gate:
+      // can_manage_tags alone does not expose Set Name Tag on a target that
+      // TDLib does not mark editable.
+      membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': true, 'can_promote_members': false});
+      await pumpView(tester);
+
+      await tester.drag(find.text('User43'), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Member tag'), findsNothing);
+    },
+  );
+
+  testWidgets('the owner row opens the profile, never the nameplate editor', (
+    tester,
+  ) async {
+    // The owner is untouchable: can_manage_tags must not expose the
+    // nameplate for them either.
+    membersOverride = [
+      memberEntry(45, {'@type': 'chatMemberStatusCreator', 'is_member': true}),
+    ];
+    selfAdmin({'can_manage_tags': true, 'can_promote_members': false});
+    await pumpView(tester, mode: ChatMembersMode.administrators);
+
+    await tester.drag(find.text('User45'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Member tag'), findsNothing);
+
+    await tester.tap(find.text('User45'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatAdministratorEditView), findsNothing);
+    final profile = tester.widget<ProfileDetailView>(
+      find.byType(ProfileDetailView),
+    );
+    expect(profile.userId, 45);
+  });
 }
