@@ -1275,6 +1275,13 @@ abstract final class AppStringKeys {
   static const callsTitle = 'callsTitle';
   static const callsUnavailableOnDesktop = 'callsUnavailableOnDesktop';
   static const callsUnknownConversation = 'callsUnknownConversation';
+  static const callShareScreen = 'callShareScreen';
+  static const callStopSharingScreen = 'callStopSharingScreen';
+  static const callShareScreenFailed = 'callShareScreenFailed';
+  static const callMinimize = 'callMinimize';
+  static const callShowControls = 'callShowControls';
+  static const callRestore = 'callRestore';
+  static const callSwitchCamera = 'callSwitchCamera';
   static const channelBottomBar = 'channelBottomBar';
   static const channelBottomBarActions = 'channelBottomBarActions';
   static const channelBottomBarHidden = 'channelBottomBarHidden';
@@ -1335,6 +1342,67 @@ abstract final class AppStringKeys {
   static const channelPostForwards = 'channelPostForwards';
   static const channelPostStats = 'channelPostStats';
   static const channelPostViews = 'channelPostViews';
+  static const remoteAssistTitle = 'remoteAssistTitle';
+  static const remoteAssistRequestControl = 'remoteAssistRequestControl';
+  static const remoteAssistInvite = 'remoteAssistInvite';
+  static const remoteAssistInviteConfirm = 'remoteAssistInviteConfirm';
+  static const remoteAssistInviteAction = 'remoteAssistInviteAction';
+  static const remoteAssistIncomingControlTitle =
+      'remoteAssistIncomingControlTitle';
+  static const remoteAssistIncomingControlBody =
+      'remoteAssistIncomingControlBody';
+  static const remoteAssistIncomingInviteTitle =
+      'remoteAssistIncomingInviteTitle';
+  static const remoteAssistIncomingInviteBody =
+      'remoteAssistIncomingInviteBody';
+  static const remoteAssistAllow = 'remoteAssistAllow';
+  static const remoteAssistAllowInput = 'remoteAssistAllowInput';
+  static const remoteAssistAlwaysAllow = 'remoteAssistAlwaysAllow';
+  static const remoteAssistAlwaysAllowNote = 'remoteAssistAlwaysAllowNote';
+  static const remoteAssistPassword = 'remoteAssistPassword';
+  static const remoteAssistPasswordRepeat = 'remoteAssistPasswordRepeat';
+  static const remoteAssistPasswordTooShort = 'remoteAssistPasswordTooShort';
+  static const remoteAssistPasswordMismatch = 'remoteAssistPasswordMismatch';
+  static const remoteAssistPasswordSaveFailed =
+      'remoteAssistPasswordSaveFailed';
+  static const remoteAssistWaiting = 'remoteAssistWaiting';
+  static const remoteAssistEnterPassword = 'remoteAssistEnterPassword';
+  static const remoteAssistConnect = 'remoteAssistConnect';
+  static const remoteAssistWrongPassword = 'remoteAssistWrongPassword';
+  static const remoteAssistPasswordLocked = 'remoteAssistPasswordLocked';
+  static const remoteAssistStarting = 'remoteAssistStarting';
+  static const remoteAssistNeedsScreenPermission =
+      'remoteAssistNeedsScreenPermission';
+  static const remoteAssistNeedsInputPermission =
+      'remoteAssistNeedsInputPermission';
+  static const remoteAssistSystemAsks = 'remoteAssistSystemAsks';
+  static const remoteAssistOpenSettings = 'remoteAssistOpenSettings';
+  static const remoteAssistControllingYou = 'remoteAssistControllingYou';
+  static const remoteAssistWatchingYou = 'remoteAssistWatchingYou';
+  static const remoteAssistPauseControl = 'remoteAssistPauseControl';
+  static const remoteAssistResumeControl = 'remoteAssistResumeControl';
+  static const remoteAssistStop = 'remoteAssistStop';
+  static const remoteAssistControlPaused = 'remoteAssistControlPaused';
+  static const remoteAssistFailedRefused = 'remoteAssistFailedRefused';
+  static const remoteAssistFailedBusy = 'remoteAssistFailedBusy';
+  static const remoteAssistFailedNoAnswer = 'remoteAssistFailedNoAnswer';
+  static const remoteAssistFailedPeerUnsupported =
+      'remoteAssistFailedPeerUnsupported';
+  static const remoteAssistFailedPeerPermission =
+      'remoteAssistFailedPeerPermission';
+  static const remoteAssistFailedInterrupted = 'remoteAssistFailedInterrupted';
+  static const remoteAssistUnavailable = 'remoteAssistUnavailable';
+  static const remoteAssistContactsNote = 'remoteAssistContactsNote';
+  static const remoteAssistContactsEmpty = 'remoteAssistContactsEmpty';
+  static const remoteAssistAnswerWhenAway = 'remoteAssistAnswerWhenAway';
+  static const remoteAssistAnswerWhenAwayNote =
+      'remoteAssistAnswerWhenAwayNote';
+  static const remoteAssistChangePassword = 'remoteAssistChangePassword';
+  static const remoteAssistChangePasswordFailed =
+      'remoteAssistChangePasswordFailed';
+  static const remoteAssistRemoveContact = 'remoteAssistRemoveContact';
+  static const remoteAssistRemoveConfirm = 'remoteAssistRemoveConfirm';
+  static const remoteAssistLocked = 'remoteAssistLocked';
   static const channelsFileAttachment = 'channelsFileAttachment';
   static const channelsFilterUnmuted = 'channelsFilterUnmuted';
   static const channelsLoading = 'channelsLoading';
@@ -4538,6 +4606,12 @@ abstract final class AppStringKeys {
   static const proxyDeleteUnavailable = 'proxyDeleteUnavailable';
   static const proxyDeleteUnavailableMessage = 'proxyDeleteUnavailableMessage';
   static const proxyDescription = 'proxyDescription';
+  static const proxyPreferIpv6 = 'proxyPreferIpv6';
+  static const proxySystem = 'proxySystem';
+  static const proxyCustom = 'proxyCustom';
+  static const proxyChooseSaved = 'proxyChooseSaved';
+  static const proxyChangeFailed = 'proxyChangeFailed';
+  static const proxySystemUnavailable = 'proxySystemUnavailable';
   static const proxyDisabled = 'proxyDisabled';
   static const proxyHostOrIp = 'proxyHostOrIp';
   static const proxyOptional = 'proxyOptional';
