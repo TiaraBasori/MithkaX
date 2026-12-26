@@ -447,11 +447,11 @@ void main() {
   });
 
   // --- Row-tap routing in the administrators list (report 3) ---------
-  // The nameplate editor opens only when the actor can edit that member's
-  // tag: can_manage_tags, or their own row (a self retitle needs no
-  // right). can_promote_members edits rights, not the nameplate, so a
-  // promote-only admin gets the read-only profile — the same surface the
-  // members list uses — never an editor that only errors on save.
+  // Every administrator row opens ChatAdministratorEditView so permissions
+  // can always be inspected: rights switches are gated on canEdit
+  // (can_promote_members + target can_be_edited / creator), and the
+  // nameplate row is visible but editable only when target-effective
+  // _canEditNameplate (or self) allows it. The owner row keeps the profile.
 
   testWidgets(
     'an admin without tag or promote rights opens their own editor row',
@@ -464,47 +464,94 @@ void main() {
       await tester.tap(find.text('User1'));
       await tester.pumpAndSettle();
 
-      // Self always opens the editor; the title row is enabled via _isSelf.
+      // Self always opens the editor; canManageTags is target-effective
+      // (already true for self) and the title row is enabled.
       final editor = tester.widget<ChatAdministratorEditView>(
         find.byType(ChatAdministratorEditView),
       );
       expect(editor.userId, 1);
-      expect(editor.canManageTags, isFalse);
+      expect(editor.canManageTags, isTrue);
       expect(editor.canEdit, isFalse);
       final titleRow = tester
           .widgetList<SettingsRow>(find.byType(SettingsRow))
           .first;
       expect(titleRow.enabled, isTrue);
+      expect(titleRow.showChevron, isTrue);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches.every((row) => !row.enabled), isTrue);
     },
   );
 
-  testWidgets('a non-editable other admin opens the profile, not the editor', (
-    tester,
-  ) async {
-    // Report (4) surface: no can_manage_tags, no can_promote_members, and
-    // TDLib marks the target non-editable — the row must not open a dead
-    // editor whose only affordances would be unusable.
-    membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
-    selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
-    await pumpView(tester, mode: ChatMembersMode.administrators);
+  testWidgets(
+    'a non-editable other admin opens the read-only permissions editor',
+    (tester) async {
+      // No can_manage_tags, no can_promote_members, and TDLib marks the
+      // target non-editable: row tap must still open the permissions screen
+      // showing THAT administrator's rights and nameplate read-only, never
+      // redirecting to ProfileDetailView and never offering Save.
+      membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
 
-    await tester.tap(find.text('User43'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('User43'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(ChatAdministratorEditView), findsNothing);
-    final profile = tester.widget<ProfileDetailView>(
-      find.byType(ProfileDetailView),
-    );
-    expect(profile.userId, 43);
-  });
+      expect(find.byType(ProfileDetailView), findsNothing);
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 43);
+      expect(editor.canEdit, isFalse);
+      expect(editor.canManageTags, isFalse);
+      expect(editor.canTransferOwnership, isFalse);
+      expect(find.text('Save'), findsNothing);
+
+      final titleRow = tester.widget<SettingsRow>(
+        find.byType(SettingsRow).first,
+      );
+      expect(titleRow.enabled, isFalse);
+      expect(titleRow.showChevron, isFalse);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches, isNotEmpty);
+      expect(switches.every((row) => !row.enabled), isTrue);
+
+      final firstSwitch = find.byType(SettingsSwitchRow).first;
+      expect(find.text('Member tag'), findsOneWidget);
+      expect(firstSwitch, findsOneWidget);
+
+      requests.clear();
+      await tester.tap(firstSwitch);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SettingsSwitchRow>(find.byType(SettingsSwitchRow).first)
+            .value,
+        switches.first.value,
+      );
+
+      await tester.tap(find.text('Member tag'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditFieldView), findsNothing);
+      expect(
+        requests.where((r) => r['@type'] == 'setChatMemberStatus'),
+        isEmpty,
+      );
+      expect(requests.where((r) => r['@type'] == 'setChatMemberTag'), isEmpty);
+    },
+  );
 
   testWidgets(
-    'an editable-admin tap with only promote rights opens the profile',
+    'an editable-admin tap with only promote rights opens rights editor with '
+    'read-only nameplate',
     (tester) async {
-      // Report (3): a plain admin (can_promote_members, no can_manage_tags)
-      // tapping another admin must not open the nameplate editor — rights
-      // editability is a different capability from the nameplate, and the
-      // old rule let the editor open and fail only on save.
+      // A plain admin (can_promote_members, no can_manage_tags) tapping an
+      // editable admin opens the editor with rights switches enabled and
+      // the nameplate visible but read-only (no tag permission).
       membersOverride = [memberEntry(44, adminStatus())];
       selfAdmin({'can_manage_tags': false, 'can_promote_members': true});
       await pumpView(tester, mode: ChatMembersMode.administrators);
@@ -512,11 +559,37 @@ void main() {
       await tester.tap(find.text('User44'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ChatAdministratorEditView), findsNothing);
-      final profile = tester.widget<ProfileDetailView>(
-        find.byType(ProfileDetailView),
+      expect(find.byType(ProfileDetailView), findsNothing);
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
       );
-      expect(profile.userId, 44);
+      expect(editor.userId, 44);
+      expect(editor.canEdit, isTrue);
+      expect(editor.canManageTags, isFalse);
+      expect(editor.canTransferOwnership, isFalse);
+
+      final titleRow = tester.widget<SettingsRow>(
+        find.byType(SettingsRow).first,
+      );
+      expect(titleRow.enabled, isFalse);
+      expect(titleRow.showChevron, isFalse);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches.every((row) => row.enabled), isTrue);
+
+      await tester.tap(find.text('Member tag'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditFieldView), findsNothing);
+
+      requests.clear();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        requests.where((r) => r['@type'] == 'setChatMemberStatus'),
+        hasLength(1),
+      );
+      expect(requests.where((r) => r['@type'] == 'setChatMemberTag'), isEmpty);
     },
   );
 
@@ -595,6 +668,96 @@ void main() {
   );
 
   testWidgets(
+    'can_manage_tags without promote rights opens tag-editable rights-locked editor',
+    (tester) async {
+      // Quadrant (canEdit=F, nameplate=T) for a non-self target admin.
+      membersOverride = [memberEntry(43, adminStatus())];
+      selfAdmin({'can_manage_tags': true, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      await tester.tap(find.text('User43'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.canEdit, isFalse);
+      expect(editor.canManageTags, isTrue);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches.every((row) => !row.enabled), isTrue);
+
+      requests.clear();
+      await tester.tap(find.text('Member tag'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditFieldView), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Tag43');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(
+        requests.where((r) => r['@type'] == 'setChatMemberStatus'),
+        isEmpty,
+      );
+      final tags = requests
+          .where((r) => r['@type'] == 'setChatMemberTag')
+          .toList();
+      expect(tags, hasLength(1));
+      expect(tags.single['tag'], 'Tag43');
+      expect(tags.single['user_id'], 43);
+    },
+  );
+
+  testWidgets(
+    'promote and tag rights together allow editing and saving both from list',
+    (tester) async {
+      // Quadrant (canEdit=T, nameplate=T) for a non-self target admin.
+      membersOverride = [memberEntry(43, adminStatus())];
+      selfAdmin({'can_manage_tags': true, 'can_promote_members': true});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      await tester.tap(find.text('User43'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.canEdit, isTrue);
+      expect(editor.canManageTags, isTrue);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches.every((row) => row.enabled), isTrue);
+      expect(
+        tester.widget<SettingsRow>(find.byType(SettingsRow).first).enabled,
+        isTrue,
+      );
+
+      requests.clear();
+      await tester.tap(find.text('Member tag'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'TagBoth');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(
+        requests.where((r) => r['@type'] == 'setChatMemberStatus'),
+        hasLength(1),
+      );
+      final tags = requests
+          .where((r) => r['@type'] == 'setChatMemberTag')
+          .toList();
+      expect(tags, hasLength(1));
+      expect(tags.single['tag'], 'TagBoth');
+    },
+  );
+
+  testWidgets(
     'can_manage_tags does not expose the nameplate on a non-editable admin',
     (tester) async {
       // Report: can_manage_tags (the actor right) and the target's
@@ -609,18 +772,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Member tag'), findsNothing);
 
-      // Tapping the row opens the read-only profile, never a dead editor.
+      // Tapping the row opens the read-only permissions editor with the
+      // nameplate visible but locked (can_be_edited=false blocks retitling
+      // despite the actor's can_manage_tags).
       await tester.tap(find.text('User43'));
       await tester.pumpAndSettle();
-      expect(find.byType(ChatAdministratorEditView), findsNothing);
-      final profile = tester.widget<ProfileDetailView>(
-        find.byType(ProfileDetailView),
+      expect(find.byType(ProfileDetailView), findsNothing);
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
       );
-      expect(profile.userId, 43);
+      expect(editor.userId, 43);
+      expect(editor.canEdit, isFalse);
+      expect(editor.canManageTags, isFalse);
+      expect(find.text('Save'), findsNothing);
+      final titleRow = tester.widget<SettingsRow>(
+        find.byType(SettingsRow).first,
+      );
+      expect(titleRow.enabled, isFalse);
+      expect(titleRow.showChevron, isFalse);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches.every((row) => !row.enabled), isTrue);
 
-      // The editor is unreachable, so no nameplate mutation can be sent.
       requests.clear();
+      await tester.tap(find.text('Member tag'));
       await tester.pumpAndSettle();
+      expect(find.byType(EditFieldView), findsNothing);
+      expect(
+        requests.where((r) => r['@type'] == 'setChatMemberStatus'),
+        isEmpty,
+      );
       expect(requests.where((r) => r['@type'] == 'setChatMemberTag'), isEmpty);
     },
   );

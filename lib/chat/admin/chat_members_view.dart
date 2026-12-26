@@ -719,18 +719,16 @@ class _ChatMembersViewState extends State<ChatMembersView> {
     }
   }
 
-  /// Whether tapping a row in the administrators list may open the
-  /// administrator editor: only when the actor can edit that member's
-  /// nameplate tag — the `can_manage_tags` actor right plus an editable,
-  /// non-owner target, or their own row (a self retitle needs no right).
-  /// can_promote_members edits rights, not the nameplate, so it never opens
-  /// this editor; a promote-only actor gets the read-only profile and never
-  /// reaches a save-time permission error.
-  bool _canOpenAdministratorEditor(GroupMember m) => _canEditNameplate(m);
+  /// Whether tapping a row in the administrators list opens the
+  /// administrator permissions editor. Every administrator row opens it —
+  /// with rights switches and nameplate independently gated (read-only when
+  /// the actor lacks the matching capability) — so permissions are always
+  /// inspectable. Only the owner row stays on the read-only member profile.
+  bool _canOpenAdministratorEditor(GroupMember m) => m.role == MemberRole.admin;
 
-  /// Routes an administrators-list row tap: the editor when the actor can
-  /// edit that member's nameplate tag, otherwise the read-only member
-  /// profile — the same surface the members list uses.
+  /// Routes an administrators-list row tap: the permissions editor for any
+  /// administrator (read-only fields where the actor lacks permission),
+  /// otherwise the member profile (owner row).
   void _openAdministratorRow(GroupMember m) {
     if (_canOpenAdministratorEditor(m)) {
       _openAdministratorEditor(m);
@@ -748,7 +746,15 @@ class _ChatMembersViewState extends State<ChatMembersView> {
           name: member.name,
           status: member.rawStatus,
           canEdit: _canPromote && _canModerateTarget(member),
-          canManageTags: _canManageTags,
+          // Target-effective tag editability: includes self retitling and
+          // _canManageTags + target editability for others, independent of
+          // the async _isSelf lookup inside the editor.
+          canManageTags: _canEditNameplate(member),
+          // Existing administrator rows always show the nameplate (read-only
+          // when locked); a plain-member promote without tag rights keeps the
+          // rights-only promote screen.
+          showTitleField:
+              member.role == MemberRole.admin || _canEditNameplate(member),
           canTransferOwnership:
               _isCreator &&
               member.role != MemberRole.owner &&

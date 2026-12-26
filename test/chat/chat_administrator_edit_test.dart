@@ -206,11 +206,35 @@ void main() {
     );
 
     expect(find.text('Save'), findsNothing);
-    // No nameplate surface: the title row is absent for a non-self actor
-    // without can_manage_tags, so nothing opens the title editor.
-    expect(find.text('Member tag'), findsNothing);
+    // The nameplate row stays visible for inspection but is read-only:
+    // disabled, no chevron, and tapping it never opens EditFieldView.
+    expect(find.text('Member tag'), findsOneWidget);
+    final titleRow = tester.widget<SettingsRow>(find.byType(SettingsRow).first);
+    expect(titleRow.enabled, isFalse);
+    expect(titleRow.showChevron, isFalse);
+    await tester.tap(find.text('Member tag'));
+    await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsNothing);
+
+    // Rights switches render disabled and ignore taps entirely.
+    final switches = tester
+        .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+        .toList();
+    expect(switches, isNotEmpty);
+    expect(switches.every((row) => !row.enabled), isTrue);
+    final beforeValues = switches.map((row) => row.value).toList();
+    final firstSwitch = find.byType(SettingsSwitchRow).first;
+    await tester.ensureVisible(firstSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    final afterValues = tester
+        .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+        .map((row) => row.value)
+        .toList();
+    expect(afterValues, beforeValues);
     expect(savedStatuses, isEmpty);
+    expect(savedTags, isEmpty);
   });
 
   // --- Existing-title preview (pinned TDLib 1.8.71) -----------------------
@@ -338,10 +362,16 @@ void main() {
           'rights': {'@type': 'chatAdministratorRights'},
         },
       );
-      // The nameplate row is absent (can_promote_members gates rights only);
-      // nothing opens the title editor for another member's tag.
-      expect(find.byType(SettingsRow), findsNothing);
-      expect(find.text('Member tag'), findsNothing);
+      // can_promote_members gates the rights switches only: the nameplate
+      // row is visible but read-only and never opens the title editor.
+      final titleRow = tester.widget<SettingsRow>(
+        find.byType(SettingsRow).first,
+      );
+      expect(titleRow.enabled, isFalse);
+      expect(titleRow.showChevron, isFalse);
+      expect(find.text('Member tag'), findsOneWidget);
+      await tester.tap(find.text('Member tag'));
+      await tester.pumpAndSettle();
       expect(find.byType(EditFieldView), findsNothing);
 
       await tester.tap(find.text('Save'));
@@ -354,11 +384,10 @@ void main() {
   testWidgets(
     'an actor with canEdit but no canManageTags cannot retitle another admin',
     (tester) async {
-      // Report (4): an admin with can_promote_members (canEdit) but without
+      // An admin with can_promote_members (canEdit) but without
       // can_manage_tags opens another admin from the administrators list and
-      // the nameplate must stay locked — can_promote_members gates the rights
-      // switches only, never the tag. Helper defaults: canEdit=true,
-      // canManageTags=false, meId=33 (not self).
+      // the nameplate stays locked (visible read-only, no tag mutation) —
+      // can_promote_members gates the rights switches only, never the tag.
       meId = 33; // not the member being edited
       await pumpEditor(
         tester,
@@ -369,11 +398,14 @@ void main() {
         },
       );
 
-      // The nameplate row is absent: can_promote_members gates the rights
-      // switches only, never the tag, so a promote-only actor reaches no
-      // nameplate surface for another member.
-      expect(find.byType(SettingsRow), findsNothing);
-      expect(find.text('Member tag'), findsNothing);
+      final titleRow = tester.widget<SettingsRow>(
+        find.byType(SettingsRow).first,
+      );
+      expect(titleRow.enabled, isFalse);
+      expect(titleRow.showChevron, isFalse);
+      expect(find.text('Member tag'), findsOneWidget);
+      await tester.tap(find.text('Member tag'));
+      await tester.pumpAndSettle();
       expect(find.byType(EditFieldView), findsNothing);
 
       // Saving persists the rights only; no setChatMemberTag is ever sent for
@@ -410,5 +442,229 @@ void main() {
     expect(savedStatuses.single.containsKey('custom_title'), isFalse);
     expect(savedTags, hasLength(1));
     expect(savedTags.single['tag'], 'New');
+  });
+
+  // --- Capability matrix (canEdit rights x effective nameplate) -----------
+
+  testWidgets('matrix (canEdit=F, nameplate=F): everything read-only', (
+    tester,
+  ) async {
+    meId = 33;
+    await pumpEditor(
+      tester,
+      canEdit: false,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'rights': {'@type': 'chatAdministratorRights', 'can_manage_chat': true},
+      },
+    );
+
+    final titleText = find.text('Member tag');
+    final firstSwitch = find.byType(SettingsSwitchRow).first;
+    // At initial scroll offset 0 on the 800x600 test surface both the
+    // nameplate row and the first switch are already mounted and visible,
+    // so no scrolling (which could dispose the lazy nameplate row) is needed.
+    expect(titleText, findsOneWidget);
+    expect(firstSwitch, findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+
+    final titleRow = tester.widget<SettingsRow>(
+      find.widgetWithText(SettingsRow, 'Member tag'),
+    );
+    expect(titleRow.enabled, isFalse);
+    expect(titleRow.showChevron, isFalse);
+
+    final before = tester.widget<SettingsSwitchRow>(firstSwitch).value;
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).value, before);
+
+    await tester.tap(titleText);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsNothing);
+    expect(savedStatuses, isEmpty);
+    expect(savedTags, isEmpty);
+  });
+
+  testWidgets('matrix (canEdit=T, nameplate=F): rights editable, tag locked', (
+    tester,
+  ) async {
+    meId = 33;
+    memberTag = 'Keep';
+    await pumpEditor(
+      tester,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'rights': {'@type': 'chatAdministratorRights', 'can_manage_chat': true},
+      },
+    );
+
+    final titleText = find.text('Member tag');
+    final firstSwitch = find.byType(SettingsSwitchRow).first;
+    expect(titleText, findsOneWidget);
+    expect(firstSwitch, findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+
+    final titleRow = tester.widget<SettingsRow>(
+      find.widgetWithText(SettingsRow, 'Member tag'),
+    );
+    expect(titleRow.enabled, isFalse);
+    expect(titleRow.showChevron, isFalse);
+    expect(find.text('Keep'), findsOneWidget);
+
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).enabled, isTrue);
+    final before = tester.widget<SettingsSwitchRow>(firstSwitch).value;
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    final toggled = tester.widget<SettingsSwitchRow>(firstSwitch).value;
+    expect(toggled, isNot(before));
+
+    await tester.tap(titleText);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsNothing);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(savedStatuses, hasLength(1));
+    expect(
+      (savedStatuses.single['rights']
+          as Map<String, dynamic>)['can_manage_chat'],
+      toggled,
+    );
+    expect(savedTags, isEmpty);
+  });
+
+  testWidgets('matrix (canEdit=F, nameplate=T): tag editable, rights locked', (
+    tester,
+  ) async {
+    meId = 33;
+    memberTag = 'Old';
+    await pumpEditor(
+      tester,
+      canEdit: false,
+      canManageTags: true,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'rights': {'@type': 'chatAdministratorRights', 'can_manage_chat': true},
+      },
+    );
+
+    final titleText = find.text('Member tag');
+    final firstSwitch = find.byType(SettingsSwitchRow).first;
+    expect(titleText, findsOneWidget);
+    expect(firstSwitch, findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+
+    final titleRow = tester.widget<SettingsRow>(
+      find.widgetWithText(SettingsRow, 'Member tag'),
+    );
+    expect(titleRow.enabled, isTrue);
+    expect(titleRow.showChevron, isTrue);
+
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).enabled, isFalse);
+    final before = tester.widget<SettingsSwitchRow>(firstSwitch).value;
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).value, before);
+
+    await tester.tap(titleText);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'OnlyTag');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(savedStatuses, isEmpty);
+    expect(savedTags, hasLength(1));
+    expect(savedTags.single['tag'], 'OnlyTag');
+  });
+
+  testWidgets('matrix (canEdit=T, nameplate=T): both editable and saved', (
+    tester,
+  ) async {
+    meId = 33;
+    memberTag = 'Old';
+    await pumpEditor(
+      tester,
+      canManageTags: true,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'rights': {'@type': 'chatAdministratorRights', 'can_manage_chat': true},
+      },
+    );
+
+    final titleText = find.text('Member tag');
+    final firstSwitch = find.byType(SettingsSwitchRow).first;
+    expect(titleText, findsOneWidget);
+    expect(firstSwitch, findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+
+    final titleRow = tester.widget<SettingsRow>(
+      find.widgetWithText(SettingsRow, 'Member tag'),
+    );
+    expect(titleRow.enabled, isTrue);
+    expect(titleRow.showChevron, isTrue);
+
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).enabled, isTrue);
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    final toggled = tester.widget<SettingsSwitchRow>(firstSwitch).value;
+
+    await tester.tap(titleText);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Both');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(savedStatuses, hasLength(1));
+    expect(
+      (savedStatuses.single['rights']
+          as Map<String, dynamic>)['can_manage_chat'],
+      toggled,
+    );
+    expect(savedTags, hasLength(1));
+    expect(savedTags.single['tag'], 'Both');
+  });
+
+  testWidgets('matrix self with canEdit=F: switches locked, own tag editable', (
+    tester,
+  ) async {
+    meId = 42;
+    await pumpEditor(
+      tester,
+      canEdit: false,
+      status: {
+        '@type': 'chatMemberStatusAdministrator',
+        'can_be_edited': false,
+        'rights': {'@type': 'chatAdministratorRights', 'can_manage_chat': true},
+      },
+    );
+
+    final titleText = find.text('Member tag');
+    final firstSwitch = find.byType(SettingsSwitchRow).first;
+    expect(titleText, findsOneWidget);
+    expect(firstSwitch, findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).enabled, isFalse);
+    final before = tester.widget<SettingsSwitchRow>(firstSwitch).value;
+    await tester.tap(firstSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSwitchRow>(firstSwitch).value, before);
+
+    final titleRow = tester.widget<SettingsRow>(
+      find.widgetWithText(SettingsRow, 'Member tag'),
+    );
+    expect(titleRow.enabled, isTrue);
+    expect(titleRow.showChevron, isTrue);
+    await tester.tap(titleText);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditFieldView), findsOneWidget);
+    expect(savedStatuses, isEmpty);
+    expect(savedTags, isEmpty);
   });
 }

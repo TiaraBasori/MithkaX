@@ -17,6 +17,7 @@ class ChatAdministratorEditView extends StatefulWidget {
     required this.status,
     required this.canEdit,
     this.canManageTags = false,
+    this.showTitleField = true,
     this.canTransferOwnership = false,
     this.isChannel = false,
   });
@@ -26,7 +27,17 @@ class ChatAdministratorEditView extends StatefulWidget {
   final String name;
   final Map<String, dynamic>? status;
   final bool canEdit;
+
+  /// Target-effective permission to edit the target's nameplate tag (from
+  /// the list this is `_canEditNameplate(member)`, which already allows self
+  /// even without raw `can_manage_tags`). [_isSelf] is also ORed in by
+  /// [_canEditTitle] so self retitling works for direct callers too.
   final bool canManageTags;
+
+  /// Whether the nameplate row is shown at all. Administrator rows always
+  /// show it (editable or read-only); plain-member promotion with no tag
+  /// rights omits it so the promote screen stays rights-only.
+  final bool showTitleField;
   final bool canTransferOwnership;
   final bool isChannel;
 
@@ -269,7 +280,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
           // can_manage_tags (a self retitle needs no right). Refuse with a
           // clear message rather than leaking a raw TDLib error or silently
           // dropping the change. This cannot be reached through the UI when
-          // the title row is hidden, but it guards any direct call path.
+          // the title row is read-only or hidden, but it guards direct calls.
           if (mounted) {
             setState(() => _saving = false);
             showToast(context, AppStringKeys.chatMembersUpdateFailed);
@@ -393,12 +404,10 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
               children: [
-                if (_canEditTitle) ...[
-                  // The nameplate (custom title / member tag) is editable only
-                  // for the actor's own tag or when the actor can manage tags.
-                  // A can_promote_members-only actor editing another member
-                  // gets the rights switches only — no nameplate surface at
-                  // all — matching exteraless fail-closed parity.
+                if (widget.showTitleField) ...[
+                  // The nameplate row stays visible on administrator screens
+                  // so read-only viewers can inspect the current title; it is
+                  // tappable only for a self retitle or an editable target.
                   _section([
                     SettingsRow(
                       title: AppStringKeys.chatMembersSetTitle,
