@@ -363,7 +363,14 @@ void main() {
 
     await tester.tap(find.text('Download'));
     await tester.pump();
-    await settleIo(tester, rounds: 4);
+    // forceRefresh re-fetches the catalog first, so the first download may
+    // begin after a short async gap; poll until it starts.
+    for (var i = 0; i < 300 && source.downloads.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
     expect(source.downloads, [64]);
     expect(
       find.byType(CircularProgressIndicator),
@@ -418,6 +425,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 220));
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('master Download forces a live catalog fetch even when packs are '
+      'not downloaded (breaks the stale-cache circle)', (tester) async {
+    await pumpView(tester);
+    final fetchCallsBefore = source.fetchCalls;
+    expect(find.text('Download'), findsOneWidget);
+
+    await tester.tap(find.text('Download'));
+    await tester.pump();
+
+    // The master download now forces a live catalog fetch regardless of
+    // whether packs are already downloaded. Previously forceRefresh was
+    // allPacksDownloaded (false here), so a stale-cache user was stuck:
+    // downloads hit the stale cache, allPacksDownloaded never turned true,
+    // and forceRefresh was never reached.
+    var waited = 0;
+    while (source.fetchCalls <= fetchCallsBefore && waited < 300) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      waited++;
+    }
+    expect(
+      source.fetchCalls,
+      greaterThan(fetchCallsBefore),
+      reason: 'master download must try the live catalog first',
+    );
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

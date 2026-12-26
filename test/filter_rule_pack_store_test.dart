@@ -1143,6 +1143,154 @@ void main() {
       },
     );
   });
+  group('master download: live catalog first (forceRefresh)', () {
+    Future<SharedPreferences> freshStorePrefs() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      KeywordBlocker.shared.initialize(prefs);
+      KeywordBlocker.shared.setPackRules(const []);
+      return prefs;
+    }
+
+    Future<void> writeStaleCache(
+      Directory cacheDir,
+      List<FilterRulePack> packs, {
+      FilterRuleCombined? combined,
+    }) async {
+      await cacheDir.create(recursive: true);
+      await File('${cacheDir.path}/catalog.json').writeAsString(
+        jsonEncode({
+          'chat_id': packs.first.chatId,
+          'packs': [for (final p in packs) p.toCatalogJson()],
+          if (combined != null) 'combined': combined.toJson(),
+        }),
+        flush: true,
+      );
+    }
+
+    test('downloadAllPacks forceRefresh fetches the live combined catalog over a '
+        'stale cached catalog, breaking the stale-cache circle', () async {
+      // ASCII bodies so String.length == byte length (sizeBytes is a byte count).
+      const vpnBody = '# vpn\nre:vpn|airport\n';
+      const gamblingBody = '# gambling\nre:casino\n';
+      // Combined document: section headers must match the catalog pack names.
+      const combinedBody = '# 机场类\nre:vpn|airport\n\n# 黑产赌博类\nre:casino\n';
+      final packs = [
+        const FilterRulePack(
+          id: 'targeted-vpn',
+          name: '机场类',
+          edition: 'targeted',
+          risk: '低',
+          riskCode: 'low',
+          count: 2,
+          recommended: true,
+          channelMessageId: 64,
+          sizeBytes: vpnBody.length,
+          chatId: -100,
+        ),
+        const FilterRulePack(
+          id: 'targeted-gambling',
+          name: '黑产赌博类',
+          edition: 'targeted',
+          risk: '低',
+          riskCode: 'low',
+          count: 1,
+          recommended: true,
+          channelMessageId: 68,
+          sizeBytes: gamblingBody.length,
+          chatId: -100,
+        ),
+      ];
+      final prefs = await freshStorePrefs();
+      final source = _FakeSource(packs, {});
+      final store = FilterRulePackStore()..debugChannelSource = source;
+      store.initialize(prefs);
+
+      // Stale pre-v4 cache on disk: packs only, no combined.
+      final cacheDir = Directory(
+        '${temporary.path}/${FilterRulePackStore.cacheDirectoryName}',
+      );
+      await writeStaleCache(cacheDir, packs);
+
+      // Page-load is cache-first: stale catalog adopted, no combined.
+      await store.loadCatalog();
+      expect(store.combined, isNull);
+      expect(store.packs.length, 2);
+
+      // Live v4 catalog with combined.
+      source.combined = const FilterRuleCombined(file: 100, size: 0, count: 2);
+      source.rules[100] = combinedBody;
+
+      // forceRefresh must reach the live catalog even though _catalogLoaded
+      // is already true from the stale cache, then download combined.
+      expect(await store.downloadAllPacks(forceRefresh: true), isTrue);
+      expect(
+        source.downloads,
+        contains(100),
+        reason: 'live catalog fetched and combined document downloaded',
+      );
+      expect(store.combined, isNotNull);
+      expect(store.combinedReady, isTrue);
+      for (final id in ['targeted-vpn', 'targeted-gambling']) {
+        expect(store.isDownloaded(id), isTrue, reason: id);
+      }
+      expect(store.allPacksDownloaded, isTrue);
+      store.dispose();
+    });
+
+    test(
+      'loadCatalog forceRefresh falls back to the cached catalog when the '
+      'channel is unreachable, and the legacy per-pack path still works',
+      () async {
+        // ASCII body so String.length == byte length (sizeBytes is a byte count).
+        const vpnBody = '# vpn\nre:vpn\n';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 1,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+        ];
+        final prefs = await freshStorePrefs();
+        final source = _FakeSource(packs, {64: vpnBody})..online = false;
+        final store = FilterRulePackStore()..debugChannelSource = source;
+        store.initialize(prefs);
+
+        // Stale legacy per-pack cache: catalog + rule file already on disk.
+        final cacheDir = Directory(
+          '${temporary.path}/${FilterRulePackStore.cacheDirectoryName}',
+        );
+        await writeStaleCache(cacheDir, packs);
+        await File(
+          '${cacheDir.path}/targeted-vpn.txt',
+        ).writeAsString(vpnBody, flush: true);
+
+        // Unreachable channel + forceRefresh -> falls back to cache, no error.
+        await store.loadCatalog(forceRefresh: true);
+        expect(store.hasCatalogError, isFalse);
+        expect(store.combined, isNull);
+        expect(store.packs.single.id, 'targeted-vpn');
+        expect(store.isDownloaded('targeted-vpn'), isTrue);
+
+        // Legacy per-pack path works offline: file already cached, no channel hit.
+        expect(await store.downloadAllPacks(), isTrue);
+        expect(
+          source.downloads,
+          isEmpty,
+          reason: 'no channel download; rule file already cached',
+        );
+        expect(store.allPacksDownloaded, isTrue);
+        store.dispose();
+      },
+    );
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an

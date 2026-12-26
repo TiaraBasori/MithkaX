@@ -57,12 +57,18 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
   }
 
   /// The master button: 下载 fetches every pack, 更新 re-fetches the catalog
-  /// and re-downloads only the packs whose cached file is missing or stale.
+  /// The master button: 每次用户点击都先尝试直连频道拉取最新目录
+  /// (v4 / combined)，只有在频道不可达时才回退到本地缓存目录，这样
+  /// 离线启动和离线下载的行为与之前完全一致。不再按
+  /// allPacksDownloaded 决定是否刷新目录：一个处于缓存目录（甚至
+  /// 是旧版无 combined 的缓存）但尚未下载的用户，必须能走到直连
+  /// 路径，否则会被缓存困住，永远无法触发 forceRefresh 更新。
   /// The store reports progress and disables the button while in flight.
   Future<void> _downloadAll() async {
     if (_store.downloadingAll) return;
     final ok = await _store.downloadAllPacks(
-      forceRefresh: _store.allPacksDownloaded,
+      // Always try the live catalog first for a user-initiated download.
+      forceRefresh: true,
     );
     if (!ok && mounted) {
       showToast(
