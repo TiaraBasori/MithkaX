@@ -862,7 +862,7 @@ String chatSearchStatusLabel(
 
 /// The hit list a wide chat keeps beside the transcript. The same list is what
 /// a narrow chat shows in its results sheet.
-class ChatSearchResultsPane extends StatelessWidget {
+class ChatSearchResultsPane extends StatefulWidget {
   const ChatSearchResultsPane({
     super.key,
     required this.controller,
@@ -870,6 +870,7 @@ class ChatSearchResultsPane extends StatelessWidget {
     required this.onSelect,
     this.showHeader = true,
     this.backgroundColor,
+    this.revealActiveOnOpen = false,
   });
 
   final ChatMessageSearchController controller;
@@ -881,21 +882,229 @@ class ChatSearchResultsPane extends StatelessWidget {
   /// background so the list does not read as a pane floating on itself.
   final Color? backgroundColor;
 
+  /// Reveals the active hit once when this list mounts. Inline panes leave this
+  /// off so controller updates never move a list the user is reading.
+  final bool revealActiveOnOpen;
+
+  @override
+  State<ChatSearchResultsPane> createState() => _ChatSearchResultsPaneState();
+}
+
+class _ChatSearchResultsPaneState extends State<ChatSearchResultsPane> {
+  static const int _maxRevealPasses = 6;
+  static const double _revealAlignment = 0.4;
+  static const double _fallbackRowHeight = 88;
+
+  final GlobalKey _listKey = GlobalKey();
+  ScrollController? _scrollController;
+  bool _revealCancelled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.revealActiveOnOpen) {
+      _scrollController = ScrollController();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _revealCancelled) return;
+        final results = widget.controller.results;
+        final activeIndex = widget.controller.activeIndex;
+        if (activeIndex <= 0 || activeIndex >= results.length) return;
+        _revealStep(
+          0,
+          targetIndex: activeIndex,
+          targetId: results[activeIndex].id,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _revealCancelled = true;
+    _scrollController?.dispose();
+    super.dispose();
+  }
+
+  void _scheduleRevealStep(
+    int nextPass, {
+    required int targetIndex,
+    required int targetId,
+  }) {
+    if (nextPass >= _maxRevealPasses) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _revealCancelled) return;
+      _revealStep(nextPass, targetIndex: targetIndex, targetId: targetId);
+    });
+  }
+
+  void _revealStep(
+    int pass, {
+    required int targetIndex,
+    required int targetId,
+  }) {
+    final scrollController = _scrollController;
+    final listContext = _listKey.currentContext;
+    if (!mounted ||
+        _revealCancelled ||
+        scrollController == null ||
+        !scrollController.hasClients ||
+        listContext == null) {
+      return;
+    }
+    final position = scrollController.position;
+    if (!position.hasContentDimensions) {
+      _scheduleRevealStep(
+        pass + 1,
+        targetIndex: targetIndex,
+        targetId: targetId,
+      );
+      return;
+    }
+    final listRender = listContext.findRenderObject();
+    if (listRender is! RenderBox ||
+        !listRender.attached ||
+        !listRender.hasSize) {
+      _scheduleRevealStep(
+        pass + 1,
+        targetIndex: targetIndex,
+        targetId: targetId,
+      );
+      return;
+    }
+    final viewportTop = listRender.localToGlobal(Offset.zero).dy;
+    final viewportHeight = listRender.size.height;
+    final rootElement = listContext is Element ? listContext : null;
+    if (rootElement == null) return;
+
+    final targetKey = ValueKey<String>('chatSearchResult-$targetId');
+    final targetContext = _findElementContext(rootElement, targetKey);
+    final targetRender = targetContext?.findRenderObject();
+    if (targetContext != null &&
+        targetContext.mounted &&
+        targetRender is RenderBox &&
+        targetRender.attached &&
+        targetRender.hasSize) {
+      final targetOrigin = targetRender.localToGlobal(Offset.zero);
+      final rowTop = targetOrigin.dy;
+      final rowBottom = rowTop + targetRender.size.height;
+      final comfortablyVisible =
+          rowTop >= viewportTop + 4 &&
+          rowBottom <= viewportTop + viewportHeight - 4;
+      if (comfortablyVisible) return;
+      unawaited(
+        Scrollable.ensureVisible(targetContext, alignment: _revealAlignment),
+      );
+    } else {
+      final estimate = _estimateTargetOffset(
+        position: position,
+        rootElement: rootElement,
+        targetIndex: targetIndex,
+        viewportTop: viewportTop,
+        viewportHeight: viewportHeight,
+      );
+      if ((estimate - position.pixels).abs() > 0.5) {
+        position.jumpTo(estimate);
+      }
+    }
+
+    _scheduleRevealStep(pass + 1, targetIndex: targetIndex, targetId: targetId);
+  }
+
+  double _estimateTargetOffset({
+    required ScrollPosition position,
+    required Element rootElement,
+    required int targetIndex,
+    required double viewportTop,
+    required double viewportHeight,
+  }) {
+    final rowElements = <Element>[];
+    void collectRows(Element element) {
+      if (element.widget is ChatSearchResultRow) {
+        rowElements.add(element);
+        return;
+      }
+      element.visitChildElements(collectRows);
+    }
+
+    rootElement.visitChildElements(collectRows);
+
+    var rowHeight = _fallbackRowHeight;
+    int? anchorIndex;
+    double? anchorTop;
+    var measuredCount = 0;
+    var measuredTotal = 0.0;
+    var closestDistance = double.infinity;
+    final results = widget.controller.results;
+
+    for (final rowElement in rowElements) {
+      final render = rowElement.findRenderObject();
+      if (render is! RenderBox || !render.attached || !render.hasSize) continue;
+      measuredCount++;
+      measuredTotal += render.size.height;
+      final top = render.localToGlobal(Offset.zero).dy;
+      final center = top + render.size.height / 2;
+      final distance = (center - (viewportTop + viewportHeight / 2)).abs();
+      if (distance < closestDistance) {
+        final message = (rowElement.widget as ChatSearchResultRow).message;
+        final index = results.indexWhere((item) => item.id == message.id);
+        if (index >= 0) {
+          closestDistance = distance;
+          anchorIndex = index;
+          anchorTop = top;
+        }
+      }
+    }
+    if (measuredCount > 0) rowHeight = measuredTotal / measuredCount;
+
+    final double estimate;
+    if (anchorIndex != null && anchorTop != null) {
+      final targetTopAtCurrentScroll =
+          anchorTop + (targetIndex - anchorIndex) * rowHeight;
+      final desiredTargetTop =
+          viewportTop + (viewportHeight - rowHeight) * _revealAlignment;
+      estimate =
+          position.pixels + (targetTopAtCurrentScroll - desiredTargetTop);
+    } else {
+      estimate =
+          targetIndex * rowHeight -
+          (viewportHeight - rowHeight) * _revealAlignment;
+    }
+    return estimate
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+  }
+
+  BuildContext? _findElementContext(Element root, Key key) {
+    BuildContext? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element.widget.key == key) {
+        found = element;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    root.visitChildElements(visit);
+    return found;
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
+    animation: widget.controller,
     builder: (context, _) => _build(context),
   );
 
   Widget _build(BuildContext context) {
+    final controller = widget.controller;
     final c = context.colors;
     return ColoredBox(
       key: const ValueKey('chatSearchResultsPane'),
-      color: backgroundColor ?? c.panelBackground,
+      color: widget.backgroundColor ?? c.panelBackground,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showHeader) ...[
+          if (widget.showHeader) ...[
             SizedBox(
               height: 40,
               child: Padding(
@@ -926,6 +1135,7 @@ class ChatSearchResultsPane extends StatelessWidget {
   }
 
   Widget _list(BuildContext context) {
+    final controller = widget.controller;
     final c = context.colors;
     if (!controller.hasResults) {
       return Center(
@@ -950,20 +1160,24 @@ class ChatSearchResultsPane extends StatelessWidget {
         }
         return false;
       },
-      child: ListView.builder(
-        key: const ValueKey('chatSearchResultsList'),
-        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-        itemCount: results.length,
-        itemBuilder: (context, index) {
-          final message = results[index];
-          return ChatSearchResultRow(
-            message: message,
-            query: controller.query,
-            peerTitle: peerTitle,
-            selected: index == controller.activeIndex,
-            onTap: () => onSelect(message),
-          );
-        },
+      child: KeyedSubtree(
+        key: _listKey,
+        child: ListView.builder(
+          key: const ValueKey('chatSearchResultsList'),
+          controller: _scrollController,
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+          itemCount: results.length,
+          itemBuilder: (context, index) {
+            final message = results[index];
+            return ChatSearchResultRow(
+              message: message,
+              query: controller.query,
+              peerTitle: widget.peerTitle,
+              selected: index == controller.activeIndex,
+              onTap: () => widget.onSelect(message),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1140,6 +1354,7 @@ Future<void> showChatSearchResultsSheet({
               controller: controller,
               peerTitle: peerTitle,
               showHeader: false,
+              revealActiveOnOpen: true,
               onSelect: (message) {
                 Navigator.of(sheetContext).pop();
                 onSelect(message);
