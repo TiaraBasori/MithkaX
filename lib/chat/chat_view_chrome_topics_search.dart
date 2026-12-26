@@ -421,20 +421,22 @@ extension _ChatViewChrome on _ChatViewState {
     }
   }
 
-  Future<void> _scrollToMessage(
+  Future<bool> _scrollToMessage(
     int messageId, {
     bool pinnedJump = false,
     double? alignment,
     bool forceAlignment = false,
     bool Function()? isCancelled,
+    bool trackJumpWaiting = true,
   }) async {
     _claimTranscriptViewport();
-    await _scrollToMessageAndReport(
+    return _scrollToMessageAndReport(
       messageId,
       pinnedJump: pinnedJump,
       alignment: alignment,
       forceAlignment: forceAlignment,
       isCancelled: isCancelled,
+      trackJumpWaiting: trackJumpWaiting,
     );
   }
 
@@ -640,6 +642,49 @@ extension _ChatViewChrome on _ChatViewState {
   Future<void> _jumpToDateMessage(ChatMessage message) async {
     _search.focusNode.unfocus();
     await _scrollToMessage(message.id, alignment: 0.38, forceAlignment: true);
+  }
+
+  /// Runs the whole calendar jump under one waiting generation: the date
+  /// lookup can outlast the indicator threshold long before a target message
+  /// id exists, and the landing scroll must not restart or drop that window.
+  Future<void> _jumpToDate(DateTime date) async {
+    final session = _search.sessionToken;
+    if (session == 0) return;
+    bool isCancelled() => !mounted || !_search.isCurrentSession(session);
+    if (isCancelled()) return;
+
+    final jumpGeneration = _jumpWaiting.beginJump();
+    _search.focusNode.unfocus();
+    var didReach = false;
+    try {
+      final lookup = await _search.messageAtDate(date);
+      if (!lookup.current || isCancelled()) return;
+      final message = lookup.message;
+      if (message == null) {
+        if (isCancelled()) return;
+        if (!mounted) return;
+        showToast(
+          context,
+          lookup.emptyDay
+              ? AppStringKeys.chatSearchNoMessagesAtDate.l10n(context)
+              : AppStringKeys.chatSearchDateJumpFailed.l10n(context),
+        );
+        return;
+      }
+
+      didReach = await _scrollToMessage(
+        message.id,
+        alignment: 0.38,
+        forceAlignment: true,
+        isCancelled: isCancelled,
+        trackJumpWaiting: false,
+      );
+      if (didReach || isCancelled()) return;
+      if (!mounted) return;
+      showToast(context, AppStringKeys.chatSearchDateJumpFailed.l10n(context));
+    } finally {
+      if (mounted) _jumpWaiting.endJump(generation: jumpGeneration);
+    }
   }
 
   Future<void> _ensureMessageVisible(

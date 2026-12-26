@@ -31,16 +31,18 @@ class ChatJumpWaitingController extends ChangeNotifier {
   int? _targetMessageId;
   int _generation = 0;
   Timer? _showTimer;
+  bool _inFlight = false;
   bool _shouldShow = false;
 
-  /// The message the current jump targets, or null when no jump is in flight.
+  /// The message the current jump targets, or null when no jump is in flight
+  /// or while a lookup has not resolved its target message yet.
   int? get targetMessageId => _targetMessageId;
 
   /// Monotonic counter bumped on every [beginJump].
   int get generation => _generation;
 
   /// Whether a jump is in flight right now.
-  bool get isWaiting => _targetMessageId != null;
+  bool get isWaiting => _inFlight;
 
   /// Whether the waiting indicator should be shown: a jump has been in flight
   /// for at least [showThreshold].
@@ -51,6 +53,7 @@ class ChatJumpWaitingController extends ChangeNotifier {
   /// Returns the generation token this jump must present to [endJump].
   int beginJump([int? messageId]) {
     _targetMessageId = messageId;
+    _inFlight = true;
     _generation++;
     _showTimer?.cancel();
     _showTimer = Timer(showThreshold, _maybeShow);
@@ -60,7 +63,7 @@ class ChatJumpWaitingController extends ChangeNotifier {
 
   void _maybeShow() {
     _showTimer = null;
-    if (_targetMessageId != null && !_shouldShow) {
+    if (_inFlight && !_shouldShow) {
       _shouldShow = true;
       notifyListeners();
     }
@@ -70,18 +73,18 @@ class ChatJumpWaitingController extends ChangeNotifier {
   /// [generation] token is still current: a stale jump cannot clear a newer
   /// one. When no jump remains in flight the indicator is hidden.
   void endJump({required int generation}) {
-    if (_generation != generation) return;
+    if (_generation != generation || !_inFlight) return;
     _showTimer?.cancel();
     _showTimer = null;
+    _inFlight = false;
     _targetMessageId = null;
-    if (_shouldShow) {
-      _shouldShow = false;
-      notifyListeners();
-    }
+    _shouldShow = false;
+    notifyListeners();
   }
 
   @override
   void dispose() {
+    _inFlight = false;
     _showTimer?.cancel();
     super.dispose();
   }

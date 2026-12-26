@@ -41,6 +41,8 @@ class ChatSearchHeaderBar extends StatelessWidget {
     this.showDivider = true,
     this.showSteppers = false,
     this.onJumpToMessage,
+    this.immediateDateJump = false,
+    this.onDateJump,
   });
 
   final ChatMessageSearchController controller;
@@ -59,6 +61,14 @@ class ChatSearchHeaderBar extends StatelessWidget {
   /// untouched — so the landing is the caller's plain scroll, not
   /// [ChatMessageSearchController.onActivateResult].
   final ValueChanged<ChatMessage>? onJumpToMessage;
+
+  /// Picks and jumps in one day tap rather than requiring a second OK tap.
+  final bool immediateDateJump;
+
+  /// Owns the date lookup, waiting feedback, landing and failure reporting.
+  /// When null, the header keeps its standalone lookup + [onJumpToMessage]
+  /// fallback.
+  final Future<void> Function(DateTime date)? onDateJump;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -116,11 +126,13 @@ class ChatSearchHeaderBar extends StatelessWidget {
       Expanded(
         child: _ChatSearchField(controller: controller, onClose: onClose),
       ),
-      if (onJumpToMessage != null) ...[
+      if (onJumpToMessage != null || onDateJump != null) ...[
         const SizedBox(width: AppSpacing.xs),
         _ChatSearchDateJump(
           controller: controller,
-          onJumpToMessage: onJumpToMessage!,
+          onJumpToMessage: onJumpToMessage,
+          immediateDateJump: immediateDateJump,
+          onDateJump: onDateJump,
         ),
       ],
       if (showSteppers) ...[
@@ -138,10 +150,14 @@ class _ChatSearchDateJump extends StatelessWidget {
   const _ChatSearchDateJump({
     required this.controller,
     required this.onJumpToMessage,
+    required this.immediateDateJump,
+    required this.onDateJump,
   });
 
   final ChatMessageSearchController controller;
-  final ValueChanged<ChatMessage> onJumpToMessage;
+  final ValueChanged<ChatMessage>? onJumpToMessage;
+  final bool immediateDateJump;
+  final Future<void> Function(DateTime date)? onDateJump;
 
   Future<void> _pick(BuildContext context) async {
     final session = controller.sessionToken;
@@ -153,6 +169,8 @@ class _ChatSearchDateJump extends StatelessWidget {
       initialDate: now,
       firstDate: DateTime(2009, 8),
       lastDate: now,
+      closeOnSelect: immediateDateJump,
+      allowUnprovenDays: immediateDateJump,
       selectableDayPredicate: (day) async {
         // `hasMessages` proves the day holds messages; `empty` proves it holds
         // none. `unresolved` (404, history not loaded, any error) proves
@@ -169,6 +187,11 @@ class _ChatSearchDateJump extends StatelessWidget {
     );
     if (date == null || !context.mounted) return;
     if (!controller.isCurrentSession(session)) return;
+    final onDateJump = this.onDateJump;
+    if (onDateJump != null) {
+      await onDateJump(date);
+      return;
+    }
     final lookup = await controller.messageAtDate(date);
     // A lookup superseded by a close/reopen (or a newer pick) must neither
     // land nor toast: the answer belongs to a session the user left behind.
@@ -187,7 +210,7 @@ class _ChatSearchDateJump extends StatelessWidget {
       );
       return;
     }
-    onJumpToMessage(message);
+    onJumpToMessage?.call(message);
   }
 
   @override

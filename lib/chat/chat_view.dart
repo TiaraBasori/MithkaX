@@ -5114,6 +5114,8 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     showSteppers: showSteppers,
     onClose: _closeSearch,
     onJumpToMessage: _jumpToDateMessage,
+    immediateDateJump: true,
+    onDateJump: _jumpToDate,
   );
 
   /// Lands the transcript on the message a calendar date resolved to.
