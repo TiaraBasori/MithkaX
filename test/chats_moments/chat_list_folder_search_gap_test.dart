@@ -217,9 +217,9 @@ void main() {
           expect(tabs.right, lessThanOrEqualTo(add.left + 0.5));
           expect(find.byType(ShaderMask), findsOneWidget);
 
-          // The 44pt + target ends inside the 44pt tab lane (lane.top + 41),
-          // while the search hit box starts 4pt below the lane bottom
-          // (lane.top + 48): tap targets never overlap.
+          // The 44pt + target spans the full 44pt tab lane (lane.top to
+          // lane.bottom), while the search hit box starts 4pt below the
+          // lane bottom: tap targets never overlap.
           expect(add.bottom, lessThan(searchHit.top));
           expect(tester.takeException(), isNull);
           await _dispose(tester);
@@ -228,6 +228,85 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'folder tab capsules and labels sit centered in the full tab lane',
+    (tester) async {
+      for (final (name, size, topInset, scale, occlusion)
+          in <(String, Size, double, double, TopOcclusionData?)>[
+            ('off Duo scale 1', const Size(440, 956), 62, 1.0, null),
+            ('off Duo scale 1.483', const Size(440, 956), 62, 1.483, null),
+            ('closed Duo scale 1', const Size(466, 1000), 82, 1.0, _closedDuo),
+            (
+              'closed Duo scale 1.483',
+              const Size(466, 1000),
+              82,
+              1.483,
+              _closedDuo,
+            ),
+            ('opened Duo scale 1', const Size(951, 669), 82, 1.0, _openedDuo),
+            (
+              'opened Duo scale 1.483',
+              const Size(951, 669),
+              82,
+              1.483,
+              _openedDuo,
+            ),
+          ]) {
+        await _pumpChatList(
+          tester,
+          updates,
+          folders: true,
+          showSearch: true,
+          size: size,
+          topInset: topInset,
+          interfaceScale: scale,
+          occlusion: occlusion,
+        );
+        expect(tester.takeException(), isNull, reason: name);
+        final capsuleFinder = find.byKey(
+          const ValueKey('chat-folder-tab-capsule-all'),
+        );
+        expect(_lane, findsOneWidget, reason: name);
+        expect(capsuleFinder, findsOneWidget, reason: name);
+
+        final lane = tester.getRect(_lane);
+        final capsule = tester.getRect(capsuleFinder);
+        final topGap = capsule.top - lane.top;
+        final bottomGap = lane.bottom - capsule.bottom;
+        expect(
+          topGap,
+          closeTo(bottomGap, 0.8),
+          reason: '$name top vs bottom capsule inset',
+        );
+        expect(
+          topGap,
+          closeTo((lane.height - capsule.height) / 2, 0.8),
+          reason: '$name capsule inset from lane midline',
+        );
+
+        final labels = find.descendant(
+          of: capsuleFinder,
+          matching: find.byType(Text),
+        );
+        expect(labels, findsWidgets, reason: name);
+        expect(
+          tester.getCenter(labels.first).dy,
+          closeTo(lane.center.dy, 1),
+          reason: '$name label center on lane midline',
+        );
+
+        if (occlusion != null) {
+          final add = tester.getRect(_add);
+          expect(add.center.dy, closeTo(capsule.center.dy, 1), reason: name);
+          expect(add.top, greaterThanOrEqualTo(lane.top - 0.5), reason: name);
+        }
+
+        await _dispose(tester);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets(
     'without folder tabs the search slot keeps its standalone geometry',
