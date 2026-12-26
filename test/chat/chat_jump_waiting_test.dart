@@ -19,6 +19,7 @@ import 'package:mithka/chat/chat_jump_waiting_controller.dart';
 import 'package:mithka/chat/chat_view.dart';
 import 'package:mithka/chat/message_navigation_glow.dart';
 import 'package:mithka/chat/messages/message_bubble.dart';
+import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/reduced_motion.dart';
 import 'package:mithka/settings/ai_translation/translation_controller.dart';
@@ -548,6 +549,205 @@ void main() {
     }
     expect(landed, isTrue, reason: 'the waiting indicator came down');
     expect(bubbleOf(40), findsOneWidget);
+  });
+
+  testWidgets(
+    'jump waiting indicator paints frosted glass medallion in light and dark',
+    (tester) async {
+      const key = _jumpWaitKey;
+      final indicatorFinder = find.byKey(key);
+
+      BoxDecoration fillDecoration() {
+        final backdrop = find.descendant(
+          of: indicatorFinder,
+          matching: find.byType(BackdropFilter),
+        );
+        expect(backdrop, findsOneWidget);
+        final fills = find.descendant(
+          of: backdrop,
+          matching: find.byType(DecoratedBox),
+        );
+        expect(fills, findsOneWidget);
+        return tester.widget<DecoratedBox>(fills).decoration as BoxDecoration;
+      }
+
+      void expectNonBlocking() {
+        final ignorePointers = find.descendant(
+          of: indicatorFinder,
+          matching: find.byType(IgnorePointer),
+        );
+        expect(ignorePointers, findsWidgets);
+        for (final element in ignorePointers.evaluate()) {
+          expect((element.widget as IgnorePointer).ignoring, isTrue);
+        }
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            brightness: Brightness.light,
+            extensions: [AppColors.light],
+          ),
+          home: const Scaffold(
+            body: Center(child: AppJumpWaitingIndicator(key: key)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final size = tester.getSize(indicatorFinder);
+      expect(size, const Size(56, 56));
+      expect(size.width, greaterThanOrEqualTo(52));
+      expect(size.height, size.width);
+      final lightDecoration = fillDecoration();
+      expect(lightDecoration.shape, BoxShape.circle);
+      final lightFill = lightDecoration.color!;
+      expect(lightFill.a, greaterThan(0.5));
+      expect(lightFill.a, lessThan(0.95));
+      expect(lightFill.r, greaterThan(0.5));
+      expect(lightFill, isNot(Colors.black));
+      // The shadow box outside BackdropFilter carries no fill to block blur.
+      final backdropFinder = find.descendant(
+        of: indicatorFinder,
+        matching: find.byType(BackdropFilter),
+      );
+      final shadowBox = tester.widget<DecoratedBox>(
+        find
+            .ancestor(of: backdropFinder, matching: find.byType(DecoratedBox))
+            .first,
+      );
+      expect((shadowBox.decoration as BoxDecoration).color, isNull);
+      expectNonBlocking();
+      expect(
+        find.descendant(
+          of: indicatorFinder,
+          matching: find.byType(AppActivityIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: indicatorFinder,
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            brightness: Brightness.dark,
+            extensions: [AppColors.dark],
+          ),
+          home: const Scaffold(
+            body: Center(child: AppJumpWaitingIndicator(key: key)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.getSize(indicatorFinder), const Size(56, 56));
+      final darkFill = fillDecoration().color!;
+      expect(darkFill.a, greaterThan(0.5));
+      expect(darkFill.a, lessThan(0.95));
+      expect(darkFill.r, lessThan(lightFill.r));
+      expect(darkFill, isNot(Colors.black));
+      expectNonBlocking();
+      expect(
+        find.descendant(
+          of: indicatorFinder,
+          matching: find.byType(AppActivityIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  testWidgets('jump waiting indicator settles instantly under reduced motion', (
+    tester,
+  ) async {
+    ReducedMotion.shared.value = true;
+    const key = _jumpWaitKey;
+    final indicatorFinder = find.byKey(key);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          extensions: [AppColors.dark],
+        ),
+        home: const Scaffold(
+          body: Center(child: AppJumpWaitingIndicator(key: key)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(indicatorFinder, findsOneWidget);
+    expect(tester.getSize(indicatorFinder), const Size(56, 56));
+    expect(
+      find.descendant(
+        of: indicatorFinder,
+        matching: find.byType(AppActivityIndicator),
+      ),
+      findsNothing,
+    );
+    final opacity = tester.widget<Opacity>(
+      find.descendant(of: indicatorFinder, matching: find.byType(Opacity)),
+    );
+    expect(opacity.opacity, 1.0);
+    final darkFill = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.descendant(
+          of: indicatorFinder,
+          matching: find.byType(BackdropFilter),
+        ),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    final color = (darkFill.decoration as BoxDecoration).color!;
+    expect(color.a, greaterThan(0.5));
+    expect(color.a, lessThan(0.95));
+
+    // MediaQuery.disableAnimations also suppresses the entrance and spin.
+    ReducedMotion.shared.value = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          brightness: Brightness.light,
+          extensions: [AppColors.light],
+        ),
+        home: const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: Center(child: AppJumpWaitingIndicator(key: key)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(
+      find.descendant(
+        of: indicatorFinder,
+        matching: find.byType(AppActivityIndicator),
+      ),
+      findsNothing,
+    );
+    final mqOpacity = tester.widget<Opacity>(
+      find.descendant(of: indicatorFinder, matching: find.byType(Opacity)),
+    );
+    expect(mqOpacity.opacity, 1.0);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   // ----- controller-level tests: threshold, staleness, generation guard -----
