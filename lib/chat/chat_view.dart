@@ -127,6 +127,7 @@ import 'chat_auto_scroll_policy.dart';
 import 'chat_first_contact_card.dart';
 import 'chat_first_contact_info.dart';
 import 'chat_frame_scheduler.dart';
+import 'chat_jump_waiting_controller.dart';
 import 'chat_message_merge.dart';
 import 'chat_open_performance.dart';
 import 'chat_picker_view.dart';
@@ -1016,6 +1017,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   int? _scrollTargetId;
 
   int _scrollTargetGeneration = 0;
+
+  /// Shared "a message jump is in flight" state for this view's jump entry
+  /// points (search result, date jump, reply tap, pinned message, internal
+  /// link, first-unread). The transcript paints the waiting indicator while
+  /// [ChatJumpWaitingController.shouldShow] is showing.
+  final ChatJumpWaitingController _jumpWaiting = ChatJumpWaitingController();
 
   /// See [_ChatJumpOrigin]. Live from the moment a reply/View in Chat jump
 
@@ -2053,6 +2060,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     _vm.onDisappear();
     _vm.dispose();
     _scroll.dispose();
+    _jumpWaiting.dispose();
     super.dispose();
   }
 
@@ -2877,6 +2885,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                                 _actionOverlaySnapshot != null) &&
                             !_isSelecting)
                           _actionMenuOverlay(),
+                        _jumpWaitingLayer(),
                       ],
                     ),
                   ),
@@ -3838,6 +3847,30 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         ),
       ),
     );
+  }
+
+  Widget _jumpWaitingLayer() => ListenableBuilder(
+    listenable: _jumpWaiting,
+    builder: (context, _) {
+      if (!_jumpWaiting.shouldShow) return const SizedBox.shrink();
+      return Positioned(
+        top: widget.headerHeight + MediaQuery.paddingOf(context).top,
+        left: 0,
+        right: 0,
+        child: const Center(
+          child: AppJumpWaitingIndicator(
+            key: ValueKey('chatJumpWaitingIndicator'),
+          ),
+        ),
+      );
+    },
+  );
+
+  /// A jump the reader asked for ended without landing: say so instead of
+  /// leaving the transcript silent once the waiting indicator comes down.
+  void _reportJumpFailure() {
+    if (!context.mounted) return;
+    showToast(context, AppStringKeys.errorGeneric);
   }
 
   /// Unread/new-message pill. In latest-on-open mode it points up to the

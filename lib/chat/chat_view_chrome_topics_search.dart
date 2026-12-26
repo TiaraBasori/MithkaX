@@ -513,6 +513,11 @@ extension _ChatViewChrome on _ChatViewState {
     bool forceAlignment = false,
     bool alignUnreadDivider = false,
     bool Function()? isCancelled,
+
+    /// Whether this call owns the shared jump-waiting state. The first-unread
+    /// jump tracks the whole operation itself and relays here with this off,
+    /// so nested tracking can't hide the indicator mid-jump.
+    bool trackJumpWaiting = true,
   }) async {
     if (isCancelled?.call() ?? false) return false;
     if (!mounted) return false;
@@ -525,13 +530,38 @@ extension _ChatViewChrome on _ChatViewState {
     bool targetCancelled() =>
         !_isCurrentScrollTarget(messageId, navigationGeneration) ||
         (isCancelled?.call() ?? false);
-    // The target key moves to the requested row during layout. Waiting for
-    // that frame prevents an already-loaded jump from reusing the previous
-    // pinned row's context.
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || targetCancelled()) return false;
-    if (_vm.messages.any((m) => m.id == messageId)) {
-      return _ensureMessageVisibleAndReport(
+    final jumpGeneration = trackJumpWaiting
+        ? _jumpWaiting.beginJump(messageId)
+        : null;
+    var didReach = false;
+    try {
+      // The target key moves to the requested row during layout. Waiting for
+      // that frame prevents an already-loaded jump from reusing the previous
+      // pinned row's context.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || targetCancelled()) return false;
+      if (_vm.messages.any((m) => m.id == messageId)) {
+        didReach = await _ensureMessageVisibleAndReport(
+          messageId,
+          navigationGeneration: navigationGeneration,
+          pinnedJump: pinnedJump,
+          alignment: alignment,
+          forceAlignment: forceAlignment,
+          alignUnreadDivider: alignUnreadDivider,
+          towardNewer: towardNewer,
+          isCancelled: targetCancelled,
+        );
+        return didReach;
+      }
+      final loaded = await _vm.loadAroundMessage(
+        messageId,
+        scrollToTarget: false,
+        isCancelled: targetCancelled,
+      );
+      if (!loaded || !mounted || targetCancelled()) return false;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || targetCancelled()) return false;
+      didReach = await _ensureMessageVisibleAndReport(
         messageId,
         navigationGeneration: navigationGeneration,
         pinnedJump: pinnedJump,
@@ -541,25 +571,17 @@ extension _ChatViewChrome on _ChatViewState {
         towardNewer: towardNewer,
         isCancelled: targetCancelled,
       );
+      return didReach;
+    } finally {
+      if (jumpGeneration != null) {
+        _jumpWaiting.endJump(generation: jumpGeneration);
+        // The wait is over: if it did not land and nothing superseded it,
+        // say so instead of leaving the reader in silence.
+        if (!didReach && mounted && !targetCancelled()) {
+          _reportJumpFailure();
+        }
+      }
     }
-    final loaded = await _vm.loadAroundMessage(
-      messageId,
-      scrollToTarget: false,
-      isCancelled: targetCancelled,
-    );
-    if (!loaded || !mounted || targetCancelled()) return false;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || targetCancelled()) return false;
-    return _ensureMessageVisibleAndReport(
-      messageId,
-      navigationGeneration: navigationGeneration,
-      pinnedJump: pinnedJump,
-      alignment: alignment,
-      forceAlignment: forceAlignment,
-      alignUnreadDivider: alignUnreadDivider,
-      towardNewer: towardNewer,
-      isCancelled: targetCancelled,
-    );
   }
 
   void _openHashtagSearch(String hashtag) {

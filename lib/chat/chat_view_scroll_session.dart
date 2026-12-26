@@ -1488,54 +1488,71 @@ extension _ChatViewScrollSession on _ChatViewState {
             !_sessionReopenNavigationGuard.isCurrent(sessionReopenGeneration));
 
     if (isCancelled()) return false;
-    var targetMessageId = _entryFirstUnreadMessageId;
-    final entryBoundaryId = _entryLastReadInboxId;
-    _cancelSessionScrollAnchorMaintenance();
-    _cancelBottomFollow();
-    _autoScrollPolicy.noteUserScroll(
-      towardOlderMessages: true,
-      isAtBottom: false,
-    );
-    _updateState(() {
-      _unreadProgress.clearLiveMessages();
-      _showEntryUnreadBanner = false;
-      _bannerDismissed = true;
-    });
-
-    if (targetMessageId == null && entryBoundaryId > 0) {
-      _updateState(() => _setScrollTarget(entryBoundaryId));
-      await _vm.loadAroundMessage(
-        entryBoundaryId,
-        scrollToTarget: false,
-        isCancelled: isCancelled,
+    // The whole operation is one jump: the boundary load below and the final
+    // target scroll are tracked together, so the inner scroll call must not
+    // track again (that would restart the waiting window mid-jump).
+    final jumpGeneration = _jumpWaiting.beginJump();
+    var didReach = false;
+    try {
+      var targetMessageId = _entryFirstUnreadMessageId;
+      final entryBoundaryId = _entryLastReadInboxId;
+      _cancelSessionScrollAnchorMaintenance();
+      _cancelBottomFollow();
+      _autoScrollPolicy.noteUserScroll(
+        towardOlderMessages: true,
+        isAtBottom: false,
       );
-      if (!mounted || isCancelled()) return false;
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || isCancelled()) return false;
-      targetMessageId = _firstLoadedEntryUnreadMessageId();
-      if (targetMessageId == null &&
-          _vm.messages.any((message) => message.id == entryBoundaryId)) {
-        targetMessageId = entryBoundaryId;
+      _updateState(() {
+        _unreadProgress.clearLiveMessages();
+        _showEntryUnreadBanner = false;
+        _bannerDismissed = true;
+      });
+
+      if (targetMessageId == null && entryBoundaryId > 0) {
+        _updateState(() => _setScrollTarget(entryBoundaryId));
+        await _vm.loadAroundMessage(
+          entryBoundaryId,
+          scrollToTarget: false,
+          isCancelled: isCancelled,
+        );
+        if (!mounted || isCancelled()) return false;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || isCancelled()) return false;
+        targetMessageId = _firstLoadedEntryUnreadMessageId();
+        if (targetMessageId == null &&
+            _vm.messages.any((message) => message.id == entryBoundaryId)) {
+          targetMessageId = entryBoundaryId;
+        }
+      }
+
+      // With a zero boundary (for example, a never-opened channel), TDLib has no
+      // concrete message to page around. Moving to the oldest loaded unread
+      // message still gives the control a useful, deterministic upward action.
+      targetMessageId ??= _firstLoadedEntryUnreadMessageId();
+      if (targetMessageId == null) {
+        if (_scrollTargetId != null) _updateState(() => _setScrollTarget(null));
+        return false;
+      }
+      _entryFirstUnreadMessageId = targetMessageId;
+      didReach = await _scrollToMessageAndReport(
+        targetMessageId,
+        alignment: _ChatViewState._initialUnreadAlignment,
+        forceAlignment: true,
+        alignUnreadDivider: _isEntryUnreadMessage(targetMessageId),
+        isCancelled: isCancelled,
+        // The outer beginJump/endJump above tracks this whole jump; a nested
+        // tracking call would restart the waiting window in the middle of it.
+        trackJumpWaiting: false,
+      );
+      return didReach && !isCancelled();
+    } finally {
+      _jumpWaiting.endJump(generation: jumpGeneration);
+      // The wait is over: if it did not land and nothing superseded it,
+      // say so instead of leaving the reader in silence.
+      if (!didReach && mounted && !isCancelled()) {
+        _reportJumpFailure();
       }
     }
-
-    // With a zero boundary (for example, a never-opened channel), TDLib has no
-    // concrete message to page around. Moving to the oldest loaded unread
-    // message still gives the control a useful, deterministic upward action.
-    targetMessageId ??= _firstLoadedEntryUnreadMessageId();
-    if (targetMessageId == null) {
-      if (_scrollTargetId != null) _updateState(() => _setScrollTarget(null));
-      return false;
-    }
-    _entryFirstUnreadMessageId = targetMessageId;
-    final didReachTarget = await _scrollToMessageAndReport(
-      targetMessageId,
-      alignment: _ChatViewState._initialUnreadAlignment,
-      forceAlignment: true,
-      alignUnreadDivider: _isEntryUnreadMessage(targetMessageId),
-      isCancelled: isCancelled,
-    );
-    return didReachTarget && !isCancelled();
   }
 
   void _scheduleSendFailureDialog(ChatSendFailure failure) {
