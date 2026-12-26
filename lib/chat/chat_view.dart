@@ -3853,11 +3853,8 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     listenable: _jumpWaiting,
     builder: (context, _) {
       if (!_jumpWaiting.shouldShow) return const SizedBox.shrink();
-      return Positioned(
-        top: widget.headerHeight + MediaQuery.paddingOf(context).top,
-        left: 0,
-        right: 0,
-        child: const Center(
+      return const Positioned.fill(
+        child: Center(
           child: AppJumpWaitingIndicator(
             key: ValueKey('chatJumpWaitingIndicator'),
           ),

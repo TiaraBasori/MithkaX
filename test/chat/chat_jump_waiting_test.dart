@@ -285,6 +285,73 @@ void main() {
     },
   );
 
+  testWidgets('a slow jump centers the waiting indicator on screen', (
+    tester,
+  ) async {
+    final world = <Map<String, dynamic>>[
+      for (final id in List.generate(25, (i) => i + 1))
+        _message(id, replyTo: id == 20 ? 99 : null),
+      _message(99),
+    ];
+    await pumpChat(
+      tester,
+      world: world,
+      initialMessageId: 20,
+      extraMessages: {99: _message(99)},
+    );
+
+    holdGetMessage();
+    handler = (request) async {
+      if (request['@type'] == 'getMessage' && request['message_id'] == 99) {
+        return held!.future;
+      }
+      switch (request['@type']) {
+        case 'getChatHistory':
+          return {
+            '@type': 'messages',
+            'total_count': world.length,
+            'messages': world.reversed.toList(growable: false),
+          };
+        case 'getMessages':
+          return {
+            '@type': 'messages',
+            'messages': [_message(99)],
+          };
+        default:
+          return const <String, dynamic>{'@type': 'ok'};
+      }
+    };
+
+    await tester.tap(replyQuoteOf(20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final indicatorFinder = find.byKey(_jumpWaitKey);
+    expect(indicatorFinder, findsOneWidget);
+
+    // The 390x844 Scaffold body fills the screen, so its Stack center is the
+    // screen center (195, 422), far below the chat header.
+    final center = tester.getCenter(indicatorFinder);
+    expect(center.dx, closeTo(195, 2));
+    expect(center.dy, closeTo(422, 2));
+    expect(center.dy, greaterThan(300));
+
+    final ignorePointers = find.descendant(
+      of: indicatorFinder,
+      matching: find.byType(IgnorePointer),
+    );
+    expect(ignorePointers, findsWidgets);
+    for (final element in ignorePointers.evaluate()) {
+      expect((element.widget as IgnorePointer).ignoring, isTrue);
+    }
+
+    releaseGetMessage(_message(99));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+      if (find.byKey(_jumpWaitKey).evaluate().isEmpty) break;
+    }
+    expect(find.byKey(_jumpWaitKey), findsNothing);
+  });
+
   testWidgets('a reply jump that cannot complete ends with a failure toast', (
     tester,
   ) async {
