@@ -846,4 +846,98 @@ void main() {
     );
     expect(profile.userId, 45);
   });
+
+  testWidgets(
+    'administrators row avatar tap opens profile, body tap opens admin editor',
+    (tester) async {
+      membersOverride = [memberEntry(43, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      final avatarFinder = find.byKey(
+        const ValueKey('member-row-avatar-tap-43'),
+      );
+      expect(avatarFinder, findsOneWidget);
+
+      await tester.tap(avatarFinder);
+      await tester.pumpAndSettle();
+
+      final profile = tester.widget<ProfileDetailView>(
+        find.byType(ProfileDetailView),
+      );
+      expect(profile.userId, 43);
+      expect(find.byType(ProfileDetailView), findsOneWidget);
+      expect(find.byType(ChatAdministratorEditView), findsNothing);
+
+      Navigator.of(tester.element(find.byType(ProfileDetailView))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('User43'), findsOneWidget);
+
+      await tester.tap(find.text('User43'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 43);
+      expect(find.byType(ChatAdministratorEditView), findsOneWidget);
+      expect(find.byType(ProfileDetailView), findsNothing);
+      expect(editor.canEdit, isFalse);
+      expect(
+        tester.widget<SettingsRow>(find.byType(SettingsRow).first).enabled,
+        isFalse,
+      );
+      expect(find.text('Save'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'self row avatar opens profile while row body opens self title editor',
+    (tester) async {
+      selfId = 1;
+      membersOverride = [memberEntry(1, adminStatus(canBeEdited: false))];
+      selfAdmin({'can_manage_tags': false, 'can_promote_members': false});
+      await pumpView(tester, mode: ChatMembersMode.administrators);
+
+      final avatarFinder = find.byKey(
+        const ValueKey('member-row-avatar-tap-1'),
+      );
+      expect(avatarFinder, findsOneWidget);
+
+      await tester.tap(avatarFinder);
+      await tester.pumpAndSettle();
+
+      final profile = tester.widget<ProfileDetailView>(
+        find.byType(ProfileDetailView),
+      );
+      expect(profile.userId, 1);
+      expect(find.byType(ProfileDetailView), findsOneWidget);
+      expect(find.byType(ChatAdministratorEditView), findsNothing);
+
+      Navigator.of(tester.element(find.byType(ProfileDetailView))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('User1'), findsOneWidget);
+
+      await tester.tap(find.text('User1'));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ChatAdministratorEditView>(
+        find.byType(ChatAdministratorEditView),
+      );
+      expect(editor.userId, 1);
+      expect(find.byType(ProfileDetailView), findsNothing);
+      expect(editor.canEdit, isFalse);
+      expect(editor.canManageTags, isTrue);
+      final titleRow = tester.widget<SettingsRow>(
+        find.byType(SettingsRow).first,
+      );
+      expect(titleRow.enabled, isTrue);
+      expect(titleRow.showChevron, isTrue);
+      final switches = tester
+          .widgetList<SettingsSwitchRow>(find.byType(SettingsSwitchRow))
+          .toList();
+      expect(switches, isNotEmpty);
+      expect(switches.every((row) => !row.enabled), isTrue);
+    },
+  );
 }

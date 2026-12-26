@@ -1105,19 +1105,28 @@ class _ChatMembersViewState extends State<ChatMembersView> {
             (showMemberTags && (m.title?.trim().isNotEmpty ?? false)),
       _ => true,
     };
+    Widget avatar = PhotoAvatar(
+      title: m.name,
+      photo: m.photo,
+      size: 44,
+      showOnlineDot: m.isOnline,
+      isDeleted: m.isDeleted,
+    );
+    if (widget.mode == ChatMembersMode.administrators) {
+      avatar = GestureDetector(
+        key: ValueKey('member-row-avatar-tap-${m.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openMemberProfile(m),
+        child: avatar,
+      );
+    }
     return SizedBox(
       height: AppMetric.rowExtentFor(context, base: 64, lines: const [16, 13]),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
           children: [
-            PhotoAvatar(
-              title: m.name,
-              photo: m.photo,
-              size: 44,
-              showOnlineDot: m.isOnline,
-              isDeleted: m.isDeleted,
-            ),
+            avatar,
             const SizedBox(width: 12),
             Expanded(
               child: Column(
