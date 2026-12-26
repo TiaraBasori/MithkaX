@@ -19,6 +19,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/messages/quick_reaction_choice.dart';
+import 'package:mithka/chats/chat_folder_tag_controller.dart';
 import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/components/ui_components.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -404,6 +405,54 @@ void main() {
           reason: 'valid sibling applies',
         );
         expect(env.prefs.containsKey('totallyUnknownKey'), isFalse);
+      },
+    );
+  });
+
+  group('folder tag sync type', () {
+    test(
+      'chat folder tags enabled by its controller sync and restore as a bool',
+      () async {
+        final env = await openAccount();
+        final folderTags = ChatFolderTagController(
+          env.prefs,
+          query: (_) async => <String, dynamic>{},
+          folderUpdates: const Stream<Map<String, dynamic>>.empty(),
+        );
+        addTearDown(folderTags.dispose);
+        // The real controller setter persists a bool under preferenceKey;
+        // collecting it as text threw `type 'bool' is not a subtype of type
+        // 'String?' in type cast` inside sync's collect stage.
+        await folderTags.setEnabled(true);
+        expect(
+          env.prefs.getBool(ChatFolderTagController.preferenceKey),
+          isTrue,
+        );
+
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+
+        await controller.syncToCloud();
+
+        final uploaded = readStoredPayload(env.fake, env.clientId);
+        expect(uploaded[ChatFolderTagController.preferenceKey], isTrue);
+
+        // A fresh device restores the uploaded bool into the same key.
+        SharedPreferences.setMockInitialValues({});
+        final freshPrefs = await SharedPreferences.getInstance();
+        final freshTheme = ThemeController(freshPrefs);
+        addTearDown(freshTheme.dispose);
+        final restoreController = SettingsCloudSync(client: env.client);
+        restoreController.initialize(freshPrefs);
+        restoreController.attachTheme(freshTheme);
+        addTearDown(restoreController.dispose);
+
+        await restoreController.restoreFromCloud();
+
+        expect(
+          freshPrefs.getBool(ChatFolderTagController.preferenceKey),
+          isTrue,
+        );
       },
     );
   });

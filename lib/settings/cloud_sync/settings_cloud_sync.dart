@@ -603,9 +603,9 @@ final List<SettingsSyncEntry> _miscEntries = [
     'update.includePrereleases.v1',
     onApply: (p, v) => p.setBool('update.includePrereleases.v1', v),
   ),
-  _textPref(
+  _boolPref(
     'mithka.chatFolderTags.v1',
-    onApply: (p, v) => p.setString('mithka.chatFolderTags.v1', v),
+    onApply: (p, v) => p.setBool('mithka.chatFolderTags.v1', v),
   ),
   _boolPref(
     'mithka.localPins.unlimited.v1',
