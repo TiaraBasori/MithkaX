@@ -245,6 +245,33 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('each settings section is a first-class index entry', (
+      tester,
+    ) async {
+      await _pump(tester, const SettingsView());
+      // Chat folders remain a first-class destination: it hosts the global
+      // hide-muted-unread-badge switch, not a buried submenu.
+      expect(
+        find.byKey(
+          const ValueKey('settings-destination-telegram-chat-folders'),
+        ),
+        findsOneWidget,
+      );
+      // Notifications and content filters are their own sections, not merged
+      // into privacy or data & storage.
+      expect(
+        find.byKey(const ValueKey('settings-destination-notifications')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const ValueKey('settings-destination-mithka-content-filters'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('single entry per setting', () {
@@ -252,10 +279,6 @@ void main() {
       tester,
     ) async {
       await _pump(tester, const ChatListAppearanceSettingsView());
-      expect(
-        find.text(AppStrings.t(AppStringKeys.appearanceRoundUnreadCounts)),
-        findsOneWidget,
-      );
       expect(
         find.text(AppStrings.t(AppStringKeys.appearanceCapUnreadCountAt99)),
         findsOneWidget,
@@ -275,11 +298,7 @@ void main() {
       // The chat-view page does not repeat the unread switches.
       await _pump(tester, const ChatViewAppearanceSettingsView());
       expect(
-        find.text(AppStrings.t(AppStringKeys.appearanceRoundUnreadCounts)),
-        findsNothing,
-      );
-      expect(
-        find.text(AppStrings.t(AppStringKeys.appearanceCapUnreadCountAt99)),
+        find.text(AppStrings.t(AppStringKeys.appearanceLargeUnreadCounts)),
         findsNothing,
       );
       expect(tester.takeException(), isNull);

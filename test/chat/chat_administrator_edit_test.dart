@@ -135,7 +135,7 @@ void main() {
     savedStatuses.clear();
     await pumpEditor(tester, status: {'@type': 'chatMemberStatusMember'});
 
-    expect(find.text('Send Welcome Messages'), findsOneWidget);
+    expect(find.text('Send welcome messages'), findsOneWidget);
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -169,7 +169,7 @@ void main() {
     // The save action and the title row stay available for self even though
     // canEdit (can_promote_members) is false.
     expect(find.text('Save'), findsOneWidget);
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Boss');
@@ -206,8 +206,9 @@ void main() {
     );
 
     expect(find.text('Save'), findsNothing);
-    await tester.tap(find.text('Set Name Tag'));
-    await tester.pumpAndSettle();
+    // No nameplate surface: the title row is absent for a non-self actor
+    // without can_manage_tags, so nothing opens the title editor.
+    expect(find.text('Member tag'), findsNothing);
     expect(find.byType(EditFieldView), findsNothing);
     expect(savedStatuses, isEmpty);
   });
@@ -222,6 +223,7 @@ void main() {
   ) async {
     await pumpEditor(
       tester,
+      canManageTags: true,
       status: {
         '@type': 'chatMemberStatusAdministrator',
         'custom_title': 'Boss',
@@ -238,6 +240,7 @@ void main() {
       memberTag = 'Chief';
       await pumpEditor(
         tester,
+        canManageTags: true,
         status: {
           '@type': 'chatMemberStatusAdministrator',
           'can_be_edited': true,
@@ -262,7 +265,7 @@ void main() {
         'rights': {'@type': 'chatAdministratorRights'},
       },
     );
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     expect(find.byType(EditFieldView), findsOneWidget);
     expect(find.text('Chief'), findsOneWidget);
@@ -287,7 +290,7 @@ void main() {
           'rights': {'@type': 'chatAdministratorRights'},
         },
       );
-      await tester.tap(find.text('Set Name Tag'));
+      await tester.tap(find.text('Member tag'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'New');
       await tester.tap(find.text('Save'));
@@ -335,13 +338,10 @@ void main() {
           'rights': {'@type': 'chatAdministratorRights'},
         },
       );
-      // The title row reads disabled and does not open the editor.
-      final titleRow = tester
-          .widgetList<SettingsRow>(find.byType(SettingsRow))
-          .first;
-      expect(titleRow.enabled, isFalse);
-      await tester.tap(find.text('Set Name Tag'));
-      await tester.pumpAndSettle();
+      // The nameplate row is absent (can_promote_members gates rights only);
+      // nothing opens the title editor for another member's tag.
+      expect(find.byType(SettingsRow), findsNothing);
+      expect(find.text('Member tag'), findsNothing);
       expect(find.byType(EditFieldView), findsNothing);
 
       await tester.tap(find.text('Save'));
@@ -369,13 +369,11 @@ void main() {
         },
       );
 
-      final titleRow = tester
-          .widgetList<SettingsRow>(find.byType(SettingsRow))
-          .first;
-      expect(titleRow.enabled, isFalse);
-      expect(titleRow.onTap, isNull);
-      await tester.tap(find.text('Set Name Tag'));
-      await tester.pumpAndSettle();
+      // The nameplate row is absent: can_promote_members gates the rights
+      // switches only, never the tag, so a promote-only actor reaches no
+      // nameplate surface for another member.
+      expect(find.byType(SettingsRow), findsNothing);
+      expect(find.text('Member tag'), findsNothing);
       expect(find.byType(EditFieldView), findsNothing);
 
       // Saving persists the rights only; no setChatMemberTag is ever sent for
@@ -400,7 +398,7 @@ void main() {
         'rights': {'@type': 'chatAdministratorRights'},
       },
     );
-    await tester.tap(find.text('Set Name Tag'));
+    await tester.tap(find.text('Member tag'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'New');
     await tester.tap(find.text('Save'));

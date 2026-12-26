@@ -61,39 +61,62 @@ class CloudStorageClient {
 
   final TdClient _client;
 
-  /// Resolved bot user id, cached for the process. searchPublicChat returns
-  /// the private chat whose id equals the bot user id, and the resolve also
-  /// warms TDLib's user cache so the first custom request does not race it.
-  int? _cachedBotId;
-
-  /// Slots whose TDLib client has resolved the bot. Each slot is a separate
-  /// client with its own user cache: sendWebAppCustomRequest looks the bot
-  /// up with get_input_user, which fails on a client that never loaded the
-  /// user. The numeric id is global, but the warm-up is per slot — a second
-  /// account must run searchPublicChat on its own client before its first
-  /// custom request.
+  /// Slots whose first custom-request cycle has run on this client. Each slot
+  /// is a separate TDLib client with its own user cache: sendWebAppCustomRequest
+  /// resolves bot_user_id with get_input_user, which fails on a client that
+  /// never loaded the user. The numeric bot id is global, but the warm-up is
+  /// per slot — a second account must run its own warm-up before its first
+  /// custom request. After a slot's first cycle (best-effort warm-up plus the
+  /// send, with at most one retry on a warm-up race) there are no more retries:
+  /// a genuinely failing bot is never masked by a retry loop.
   final Set<int> _warmedSlots = {};
+
+  /// The last TDLib transport error surfaced by this client, carrying TDLib's
+  /// own `code` and `message`. Kept so a failure can be diagnosed from a pasted
+  /// report even though the user-facing toast stays a friendly localized
+  /// headline. Null until a transport call fails.
+  TdError? _lastTransportError;
+
+  /// The last TDLib transport error surfaced by this client, or null when none
+  /// has occurred yet. This is the transport's copyable diagnostic: the
+  /// user-facing headline stays localized, while `lastTransportError?.code` /
+  /// `.message` carry the concrete reason.
+  TdError? get lastTransportError => _lastTransportError;
 
   static bool isValidKey(String key) => _keyPattern.hasMatch(key);
 
+  /// Resolves the namespace bot for this slot and returns the known bot user
+  /// id (botUserId = 9027405526).
+  ///
+  /// sendWebAppCustomRequest resolves bot_user_id through TDLib's get_input_user
+  /// against THIS client's user cache (WebAppManager::invoke_web_view_custom_method
+  /// -> get_input_user(bot_user_id)), so bot_user_id must be the bot's USER id,
+  /// never a chat id from searchPublicChat (a different id space), and
+  /// searchPublicChat may not resolve a bot username at all.
+  ///
+  /// The warm-up below is best-effort and never fatal: a failed warm-up does
+  /// not abort the flow. We still return botUserId and _invoke attempts the
+  /// request, with one bounded retry for a genuine first-call race.
   Future<int> _botId(int slot) async {
-    final cached = _cachedBotId;
-    if (cached != null && _warmedSlots.contains(slot)) return cached;
-    final chat = await _client.queryForSlot(
-      {'@type': 'searchPublicChat', 'username': botUsername},
-      slot,
-      timeout: const Duration(seconds: 10),
-    );
-    final id = chat.int64('id');
-    if (id == null || id == 0) {
-      throw const CloudStorageException(
-        'cloudSyncErrorNoAccount',
-        detail: 'searchPublicChat returned no chat id',
-      );
+    if (!_warmedSlots.contains(slot)) {
+      // Best-effort warm-up: try to load the namespace bot into this client's
+      // user cache so get_input_user doesn't race on the first custom request.
+      // searchPublicChat resolves a chat (a different id space) and may not
+      // resolve a bot username at all; even when it answers it need not have
+      // loaded the user with an access hash. A failed warm-up must NOT abort
+      // the flow, so errors here are swallowed and the request still goes out
+      // with the known botUserId.
+      try {
+        await _client.queryForSlot(
+          {'@type': 'searchPublicChat', 'username': botUsername},
+          slot,
+          timeout: const Duration(seconds: 10),
+        );
+      } catch (error) {
+        debugPrint('[cloud_sync] bot warm-up for slot $slot failed: $error');
+      }
     }
-    _cachedBotId = id;
-    _warmedSlots.add(slot);
-    return id;
+    return botUserId;
   }
 
   /// Invokes one reserved custom method and decodes its JSON string result.
@@ -112,19 +135,22 @@ class CloudStorageClient {
     Map<String, Object?> parameters,
     int slot,
   ) async {
-    final resolving = !_warmedSlots.contains(slot);
-    var botId = await _botId(slot);
+    final firstAttempt = !_warmedSlots.contains(slot);
+    final botId = await _botId(slot); // best-effort warm-up; always botUserId
     try {
       return _decode(await _customRequest(method, parameters, slot, botId));
     } catch (error) {
-      if (!resolving || !_isWarmUpRace(error)) rethrow;
+      if (!firstAttempt || !_isWarmUpRace(error)) rethrow;
       debugPrint(
         '[cloud_sync] warm-up race on slot $slot: $error; retrying once',
       );
       await Future<void>.delayed(_warmUpRetryDelay);
-      _warmedSlots.remove(slot);
-      botId = await _botId(slot);
+      // Re-warm (the slot is not marked yet) and resend once. Any failure from
+      // here propagates: one retry, never a loop.
+      await _botId(slot);
       return _decode(await _customRequest(method, parameters, slot, botId));
+    } finally {
+      _warmedSlots.add(slot);
     }
   }
 
@@ -175,6 +201,7 @@ class CloudStorageClient {
     } on CloudStorageException {
       rethrow;
     } on TdError catch (error) {
+      _lastTransportError = error;
       debugPrint(
         '[cloud_sync] transport failed: code=${error.code} '
         'message=${error.message}',

@@ -885,7 +885,6 @@ class _AppLockCredentialSetupViewState
         top: false,
         child: _CredentialChallenge(
           type: widget.type,
-          title: methodName,
           prompt: prompt,
           onSubmit: _submit,
         ),
@@ -911,7 +910,6 @@ class AppLockCredentialVerificationView extends StatelessWidget {
         top: false,
         child: _CredentialChallenge(
           type: type,
-          title: AppStringKeys.appLockVerifyTitle,
           prompt: type == AppLockCredentialType.pin
               ? AppStringKeys.appLockEnterPin
               : AppStringKeys.appLockDrawGesture,
@@ -952,7 +950,7 @@ class AppLockCredentialVerificationView extends StatelessWidget {
 class _CredentialChallenge extends StatefulWidget {
   const _CredentialChallenge({
     required this.type,
-    required this.title,
+    this.title,
     required this.prompt,
     required this.onSubmit,
     this.leading,
@@ -965,7 +963,9 @@ class _CredentialChallenge extends StatefulWidget {
   });
 
   final AppLockCredentialType type;
-  final String title;
+
+  /// Null on a settings page, whose header already says it.
+  final String? title;
   final String prompt;
   final Widget? leading;
   final bool showBiometric;
@@ -1168,12 +1168,14 @@ class _CredentialChallengeState extends State<_CredentialChallenge>
             children: [
               ?widget.leading,
               if (widget.leading != null) const SizedBox(height: 18),
-              Text(
-                widget.title.l10n(context),
-                textAlign: TextAlign.center,
-                style: AppTextStyle.display(c.textPrimary),
-              ),
-              const SizedBox(height: 8),
+              if (widget.title case final title?) ...[
+                Text(
+                  title.l10n(context),
+                  textAlign: TextAlign.center,
+                  style: AppTextStyle.display(c.textPrimary),
+                ),
+                const SizedBox(height: 8),
+              ],
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 140),
                 child: Text(
@@ -1256,12 +1258,14 @@ class _CredentialChallengeState extends State<_CredentialChallenge>
                             child: widget.leading,
                           ),
                           const SizedBox(height: 20),
-                          Text(
-                            widget.title.l10n(context),
-                            textAlign: TextAlign.center,
-                            style: AppTextStyle.display(palette.foreground),
-                          ),
-                          const SizedBox(height: 6),
+                          if (widget.title case final title?) ...[
+                            Text(
+                              title.l10n(context),
+                              textAlign: TextAlign.center,
+                              style: AppTextStyle.display(palette.foreground),
+                            ),
+                            const SizedBox(height: 6),
+                          ],
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 160),
                             child: Text(
@@ -2064,6 +2068,7 @@ class _PinPad extends StatelessWidget {
           children: [
             _PadIconButton(
               icon: _biometricIcon(biometricKind),
+              label: AppStrings.t(_biometricName(biometricKind)),
               enabled: enabled && onBiometric != null,
               onTap: onBiometric,
               lockScreenStyle: lockScreenStyle,
@@ -2076,6 +2081,7 @@ class _PinPad extends StatelessWidget {
             ),
             _PadIconButton(
               icon: HeroAppIcons.backspace,
+              label: AppStrings.t(AppStringKeys.chatDelete),
               enabled: enabled,
               onTap: onDelete,
               lockScreenStyle: lockScreenStyle,
@@ -2255,12 +2261,14 @@ class _NumberKey extends StatelessWidget {
 class _PadIconButton extends StatelessWidget {
   const _PadIconButton({
     required this.icon,
+    required this.label,
     required this.enabled,
     required this.onTap,
     this.lockScreenStyle = false,
   });
 
   final AppIconData icon;
+  final String label;
   final bool enabled;
   final VoidCallback? onTap;
   final bool lockScreenStyle;
@@ -2273,6 +2281,7 @@ class _PadIconButton extends StatelessWidget {
     final palette = _AppLockPalette.of(context);
     return Semantics(
       button: true,
+      label: label,
       child: _PressableKey(
         enabled: enabled,
         onTap: onTap,
@@ -2375,7 +2384,7 @@ class _MethodChooser extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               AppStringKeys.appLockChooseMethodDescription.l10n(context),
-              style: AppTextStyle.body(c.textSecondary),
+              style: SettingsMetrics.title(c.textSecondary),
             ),
             const SizedBox(height: 14),
             _MethodChoice(
@@ -2432,7 +2441,7 @@ class _AutoLockChooser extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               AppStringKeys.appLockAutoLockDescription.l10n(context),
-              style: AppTextStyle.body(c.textSecondary),
+              style: SettingsMetrics.title(c.textSecondary),
             ),
             const SizedBox(height: 14),
             for (final option in AppLockAutoLockOption.values) ...[

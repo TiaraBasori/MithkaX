@@ -108,6 +108,7 @@ import 'settings/privacy_security/keyword_blocker.dart';
 import 'settings/privacy_security/message_filter_settings.dart';
 import 'settings/privacy_security/safety_notice_controller.dart';
 import 'settings/privacy_security/sensitive_content_controller.dart';
+import 'settings/profile_account/account_backup_gateway.dart';
 import 'tdlib/forum_topic_index.dart';
 import 'tdlib/td_client.dart';
 import 'theme/app_motion.dart';
@@ -610,6 +611,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
     );
     DesktopUtilityWindowService.instance.attachMainProxy(
       onSettingsChanged: _reloadDesktopSettings,
+      onAccountBackup: answerAccountBackupRequest,
       accountUserIdForSlot: _accountUserIdForSlot,
     );
     unawaited(_ai.initialize());
@@ -999,6 +1001,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
               AppTheme.applyBrand(
                 usesCloudTheme ? context.colors.linkBlue : theme.brandColor,
                 onAccent: usesCloudTheme ? context.colors.onAccent : null,
+                brightness: currentTheme.brightness,
               );
               final themedChild = Theme(
                 data: theme.applyAppTypography(

@@ -69,7 +69,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
     'can_invite_users': AppStringKeys.addMembersInviteMembersTitle,
     'can_restrict_members': AppStringKeys.chatAdminRestrictMembers,
     'can_pin_messages': AppStringKeys.groupManagementPermissionPinMessages,
-    'can_manage_topics': AppStringKeys.groupManagementPermissionCreateTopics,
+    'can_manage_topics': AppStringKeys.chatAdministratorManageTopics,
     'can_manage_video_chats': AppStringKeys.chatAdminManageVideoChats,
     'can_promote_members': AppStringKeys.chatAdminPromoteMembers,
     'can_post_stories': AppStringKeys.chatAdminPermissionPostStories,
@@ -263,7 +263,19 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
       // The custom title is a member tag: setChatMemberTag needs
       // can_manage_tags for other users; a self retitle is always allowed and
       // sends only this, leaving the member's rights untouched.
-      if (_canEditTitle && _customTitle != _initialTitle) {
+      if (_customTitle != _initialTitle) {
+        if (!_canEditTitle) {
+          // Defense-in-depth: editing another user's tag requires
+          // can_manage_tags (a self retitle needs no right). Refuse with a
+          // clear message rather than leaking a raw TDLib error or silently
+          // dropping the change. This cannot be reached through the UI when
+          // the title row is hidden, but it guards any direct call path.
+          if (mounted) {
+            setState(() => _saving = false);
+            showToast(context, AppStringKeys.chatMembersUpdateFailed);
+          }
+          return;
+        }
         await _query({
           '@type': 'setChatMemberTag',
           'chat_id': widget.chatId,
@@ -369,7 +381,7 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
                         AppStrings.t(AppStringKeys.chatMembersAdminSave),
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: _saving ? c.textTertiary : AppTheme.brand,
                         ),
                       ),
@@ -381,18 +393,25 @@ class _ChatAdministratorEditViewState extends State<ChatAdministratorEditView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
               children: [
-                _section([
-                  SettingsRow(
-                    title: AppStringKeys.chatMembersSetTitle,
-                    value: _customTitle.isEmpty
-                        ? AppStringKeys.groupManagementNotSet
-                        : _customTitle,
-                    enabled: _canEditTitle,
-                    showChevron: _canEditTitle,
-                    onTap: _canEditTitle ? _editTitle : null,
-                  ),
-                ]),
-                const SizedBox(height: 22),
+                if (_canEditTitle) ...[
+                  // The nameplate (custom title / member tag) is editable only
+                  // for the actor's own tag or when the actor can manage tags.
+                  // A can_promote_members-only actor editing another member
+                  // gets the rights switches only — no nameplate surface at
+                  // all — matching exteraless fail-closed parity.
+                  _section([
+                    SettingsRow(
+                      title: AppStringKeys.chatMembersSetTitle,
+                      value: _customTitle.isEmpty
+                          ? AppStringKeys.groupManagementNotSet
+                          : _customTitle,
+                      enabled: _canEditTitle,
+                      showChevron: _canEditTitle,
+                      onTap: _canEditTitle ? _editTitle : null,
+                    ),
+                  ]),
+                  const SizedBox(height: 22),
+                ],
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                   child: Text(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/scheduler.dart';
@@ -403,23 +404,23 @@ void main() {
         ']}';
     final parsed = FilterRuleChannelSource.parseCatalogBody(body);
     expect(parsed, isNotNull);
-    expect(parsed!.length, 2);
-    expect(parsed[0].id, 'targeted-vpn');
-    expect(parsed[0].riskCode, 'low');
-    expect(parsed[0].risk, '低');
-    expect(parsed[0].edition, 'targeted');
-    expect(parsed[0].isTargeted, isTrue);
-    expect(parsed[0].recommended, isTrue);
-    expect(parsed[0].count, 228);
-    expect(parsed[0].channelMessageId, 70);
-    expect(parsed[0].sizeBytes, 4096);
-    expect(parsed[1].id, 'broad-ads');
-    expect(parsed[1].riskCode, 'medium');
-    expect(parsed[1].risk, '中');
-    expect(parsed[1].edition, 'broad');
-    expect(parsed[1].isTargeted, isFalse);
-    expect(parsed[1].recommended, isFalse);
-    expect(parsed[1].count, 813);
+    expect(parsed!.packs.length, 2);
+    expect(parsed.packs[0].id, 'targeted-vpn');
+    expect(parsed.packs[0].riskCode, 'low');
+    expect(parsed.packs[0].risk, '低');
+    expect(parsed.packs[0].edition, 'targeted');
+    expect(parsed.packs[0].isTargeted, isTrue);
+    expect(parsed.packs[0].recommended, isTrue);
+    expect(parsed.packs[0].count, 228);
+    expect(parsed.packs[0].channelMessageId, 70);
+    expect(parsed.packs[0].sizeBytes, 4096);
+    expect(parsed.packs[1].id, 'broad-ads');
+    expect(parsed.packs[1].riskCode, 'medium');
+    expect(parsed.packs[1].risk, '中');
+    expect(parsed.packs[1].edition, 'broad');
+    expect(parsed.packs[1].isTargeted, isFalse);
+    expect(parsed.packs[1].recommended, isFalse);
+    expect(parsed.packs[1].count, 813);
 
     // An older catalog without riskCode still parses; risk stays verbatim.
     const legacy =
@@ -428,8 +429,8 @@ void main() {
         '"file":70,"size":4096}]}';
     final old = FilterRuleChannelSource.parseCatalogBody(legacy);
     expect(old, isNotNull);
-    expect(old!.single.riskCode, isNull);
-    expect(old.single.risk, '低');
+    expect(old!.packs.single.riskCode, isNull);
+    expect(old.packs.single.risk, '低');
   });
 
   test(
@@ -521,13 +522,359 @@ void main() {
     );
     expect(progressed.last, 1.0);
   });
+
+  group('combined single-file download (#filtersv1 with `combined`)', () {
+    Future<SharedPreferences> freshPrefs() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      KeywordBlocker.shared.initialize(prefs);
+      KeywordBlocker.shared.setPackRules(const []);
+      return prefs;
+    }
+
+    Future<({_FakeSource source, FilterRulePackStore store})> combinedStore(
+      SharedPreferences prefs, {
+      required List<FilterRulePack> packs,
+      required Map<int, String> rules,
+      required FilterRuleCombined combined,
+    }) async {
+      final source = _FakeSource(packs, rules, combined: combined);
+      final store = FilterRulePackStore()..debugChannelSource = source;
+      store.initialize(prefs);
+      await store.loadCatalog();
+      addTearDown(store.dispose);
+      return (source: source, store: store);
+    }
+
+    test(
+      'combined catalog: ONE download parses all sections, toggles build the union, '
+      'restart re-derives from the cached combined file',
+      () async {
+        const vpnBody = '# 机场类\nre:vpn|airport\n';
+        const gamblingBody = '# 黑产赌博类\nre:casino\n';
+        const adsBody = '# 广告推广类\nre:shop|deal\n';
+        const combinedBody = '$vpnBody$gamblingBody$adsBody';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 2,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+          const FilterRulePack(
+            id: 'targeted-gambling',
+            name: '黑产赌博类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 1,
+            recommended: true,
+            channelMessageId: 68,
+            sizeBytes: gamblingBody.length,
+            chatId: -100,
+          ),
+          const FilterRulePack(
+            id: 'broad-ads',
+            name: '广告推广类',
+            edition: 'broad',
+            risk: '中',
+            riskCode: 'medium',
+            count: 2,
+            recommended: false,
+            channelMessageId: 72,
+            sizeBytes: adsBody.length,
+            chatId: -100,
+          ),
+        ];
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
+          prefs,
+          packs: packs,
+          rules: {100: combinedBody},
+          combined: FilterRuleCombined(
+            file: 100,
+            size: utf8.encode(combinedBody).length,
+            count: 5,
+          ),
+        );
+
+        expect(store.combined, isNotNull);
+        expect(store.combined!.file, 100);
+        expect(store.combinedReady, isFalse);
+        for (final id in ['targeted-vpn', 'targeted-gambling', 'broad-ads']) {
+          expect(store.isDownloaded(id), isFalse, reason: id);
+        }
+        expect(source.downloads, isEmpty);
+
+        // ONE download fetches everything (size is verified against the body).
+        expect(await store.downloadAllPacks(), isTrue);
+        expect(
+          source.downloads,
+          [100],
+          reason: 'one combined document, not 15 separate downloads',
+        );
+        for (final id in ['targeted-vpn', 'targeted-gambling', 'broad-ads']) {
+          expect(store.isDownloaded(id), isTrue, reason: id);
+        }
+        expect(store.allPacksDownloaded, isTrue);
+
+        // Per-category toggles build the deduped union, no more downloads.
+        final downloadsBefore = source.downloads.length;
+        expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
+        expect(KeywordBlocker.shared.packRules, contains('re:vpn|airport'));
+        expect(source.downloads.length, downloadsBefore);
+
+        expect(await store.setPackEnabled('targeted-gambling', true), isTrue);
+        expect(await store.setPackEnabled('broad-ads', true), isTrue);
+        final union = KeywordBlocker.shared.packRules;
+        expect(
+          union,
+          containsAll(['re:vpn|airport', 're:casino', 're:shop|deal']),
+        );
+
+        expect(await store.setPackEnabled('targeted-vpn', false), isTrue);
+        expect(
+          KeywordBlocker.shared.packRules,
+          isNot(contains('re:vpn|airport')),
+        );
+        expect(
+          KeywordBlocker.shared.packRules,
+          containsAll(['re:casino', 're:shop|deal']),
+        );
+
+        // Persist a choice, restart, rules re-derive from the cached combined file.
+        await store.setPackEnabled('targeted-gambling', true);
+        await store.setPackEnabled('broad-ads', true);
+        expect(prefs.getStringList('filterRulePacks.enabled'), [
+          'broad-ads',
+          'targeted-gambling',
+        ]);
+
+        KeywordBlocker.shared.setPackRules(const []);
+        final restarted = FilterRulePackStore()..debugChannelSource = source;
+        restarted.initialize(prefs);
+        await pumpOneFrame();
+        await settleStartup();
+        expect(restarted.isEnabled('targeted-gambling'), isTrue);
+        expect(restarted.isEnabled('broad-ads'), isTrue);
+        expect(restarted.isDownloaded('broad-ads'), isTrue);
+        expect(
+          KeywordBlocker.shared.packRules,
+          containsAll(['re:casino', 're:shop|deal']),
+        );
+        expect(
+          KeywordBlocker.shared.packRules,
+          isNot(contains('re:vpn|airport')),
+        );
+        expect(
+          source.downloads.length,
+          downloadsBefore,
+          reason: 'restart reads the cache, it does not re-download',
+        );
+        restarted.dispose();
+      },
+    );
+
+    test(
+      'combined catalog: toggling a category on downloads the combined file once, '
+      'then later toggles are instant',
+      () async {
+        const vpnBody = '# 机场类\nre:vpn|airport\n';
+        const gamblingBody = '# 黑产赌博类\nre:casino\n';
+        const combinedBody = '$vpnBody$gamblingBody';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 2,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+          const FilterRulePack(
+            id: 'targeted-gambling',
+            name: '黑产赌博类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 1,
+            recommended: true,
+            channelMessageId: 68,
+            sizeBytes: gamblingBody.length,
+            chatId: -100,
+          ),
+        ];
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
+          prefs,
+          packs: packs,
+          rules: {100: combinedBody},
+          combined: FilterRuleCombined(
+            file: 100,
+            size: utf8.encode(combinedBody).length,
+            count: 3,
+          ),
+        );
+
+        expect(source.downloads, isEmpty);
+        // Not yet cached: toggling on downloads the combined file once.
+        expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
+        expect(source.downloads, [100]);
+        expect(store.isEnabled('targeted-vpn'), isTrue);
+        expect(KeywordBlocker.shared.packRules, contains('re:vpn|airport'));
+
+        // Already cached: toggling another category is instant, no new download.
+        final before = source.downloads.length;
+        expect(await store.setPackEnabled('targeted-gambling', true), isTrue);
+        expect(source.downloads.length, before);
+        expect(
+          KeywordBlocker.shared.packRules,
+          containsAll(['re:vpn|airport', 're:casino']),
+        );
+
+        // Disabling is always instant.
+        expect(await store.setPackEnabled('targeted-vpn', false), isTrue);
+        expect(source.downloads.length, before);
+        expect(
+          KeywordBlocker.shared.packRules,
+          isNot(contains('re:vpn|airport')),
+        );
+      },
+    );
+
+    test(
+      'combined catalog: a failed combined download is bounded and fails closed',
+      () async {
+        const vpnBody = '# 机场类\nre:vpn|airport\n';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 2,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+        ];
+        // No rule body for the combined document id: every attempt fails.
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
+          prefs,
+          packs: packs,
+          rules: {},
+          combined: const FilterRuleCombined(file: 100, size: 999, count: 2),
+        );
+
+        expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
+        expect(store.isEnabled('targeted-vpn'), isFalse);
+        expect(source.downloads, [
+          100,
+        ], reason: 'the fake attempts once per call');
+        expect(KeywordBlocker.shared.packRules, isEmpty);
+      },
+    );
+
+    test(
+      'combined catalog: parseCombinedBody splits sections by exact pack name',
+      () {
+        const body = '# 机场类\nre:vpn|airport\n\n# 黑产赌博类\nre:casino\n';
+        final sections = FilterRulePackStore.parseCombinedBody(body);
+        expect(sections.length, 2);
+        expect(sections.keys, containsAll(['机场类', '黑产赌博类']));
+        expect(sections['机场类'], ['re:vpn|airport']);
+        expect(sections['黑产赌博类'], ['re:casino']);
+      },
+    );
+
+    test(
+      'combined catalog: a size-changed combined file re-downloads on update',
+      () async {
+        const vpnBody = '# 机场类\nre:vpn|airport\n';
+        const combinedV1 = '$vpnBody# 黑产赌博类\nre:casino\n';
+        const combinedV2 = '$vpnBody# 黑产赌博类\nre:bet\n';
+        final packs = [
+          const FilterRulePack(
+            id: 'targeted-vpn',
+            name: '机场类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 2,
+            recommended: true,
+            channelMessageId: 64,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+          const FilterRulePack(
+            id: 'targeted-gambling',
+            name: '黑产赌博类',
+            edition: 'targeted',
+            risk: '低',
+            riskCode: 'low',
+            count: 1,
+            recommended: true,
+            channelMessageId: 68,
+            sizeBytes: vpnBody.length,
+            chatId: -100,
+          ),
+        ];
+        final prefs = await freshPrefs();
+        final (:store, :source) = await combinedStore(
+          prefs,
+          packs: packs,
+          rules: {100: combinedV1},
+          combined: FilterRuleCombined(
+            file: 100,
+            size: utf8.encode(combinedV1).length,
+            count: 3,
+          ),
+        );
+        expect(await store.downloadAllPacks(), isTrue);
+        expect(source.downloads, [100]);
+        expect(store.allPacksDownloaded, isTrue);
+
+        // The channel republishes the combined document with a new size.
+        source.combined = FilterRuleCombined(
+          file: 100,
+          size: utf8.encode(combinedV2).length,
+          count: 2,
+        );
+        source.rules[100] = combinedV2;
+        expect(await store.downloadAllPacks(forceRefresh: true), isTrue);
+        expect(
+          source.downloads,
+          [100, 100],
+          reason: 'the combined file is re-downloaded once its size changed',
+        );
+        expect(store.allPacksDownloaded, isTrue);
+
+        await store.setPackEnabled('targeted-gambling', true);
+        expect(KeywordBlocker.shared.packRules, contains('re:bet'));
+        expect(KeywordBlocker.shared.packRules, isNot(contains('re:casino')));
+      },
+    );
+  });
 }
 
 /// Scripted channel source: serves a fixed catalog and rule documents from an
 /// in-memory map, recording every download by message id. The catalog and
 /// rule bodies are mutable so a test can republish a pack with a new size.
 class _FakeSource implements FilterRuleChannelSource {
-  _FakeSource(this.packs, this.rules);
+  _FakeSource(this.packs, this.rules, {this.combined});
 
   List<FilterRulePack> packs;
   final Map<int, String> rules;
@@ -543,10 +890,14 @@ class _FakeSource implements FilterRuleChannelSource {
   /// file (the stuck shape from report C): every poll reports prefix ==
   /// total, the pack never completes.
   final Set<int> stuckFullPrefix = {};
+
+  /// The optional combined-file descriptor the fake catalog publishes.
+  FilterRuleCombined? combined;
   bool online = true;
 
   @override
-  Future<List<FilterRulePack>?> fetchCatalog() async => online ? packs : null;
+  Future<FilterRuleCatalog?> fetchCatalog() async =>
+      online ? FilterRuleCatalog(packs: packs, combined: combined) : null;
 
   @override
   Future<int?> downloadPack({

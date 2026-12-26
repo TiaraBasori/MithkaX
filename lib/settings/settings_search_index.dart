@@ -20,7 +20,6 @@ import '../platform/adaptive_platform.dart';
 import '../platform/ohos_support.dart';
 import 'appearance/app_icon_controller.dart';
 import 'appearance/appearance_view.dart';
-import 'chat_folder_management_view.dart';
 import 'cloud_sync/cloud_sync_settings_view.dart';
 import 'privacy_security/auto_delete_view.dart';
 
@@ -72,8 +71,6 @@ class SettingsSearchEntry {
 Widget _chatViewAppearance() => const ChatViewAppearanceSettingsView();
 Widget _chatListAppearance() => const ChatListAppearanceSettingsView();
 Widget _autoDelete() => const AutoDeleteView();
-Widget _chatFolderManagement() =>
-    const ChatFolderManagementView(openFirstFolderEditor: true);
 Widget _cloudSync() => const CloudSyncSettingsView();
 
 const List<SettingsSearchEntry> kSettingsSearchEntries = [
@@ -213,10 +210,9 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
   ),
 
   // ── 聊天 › 文件夹 ─────────────────────────────────────────────────────
-  // The toggle lives inside a folder's editor, one row deeper than the page
-  // this hit opens: the hit lands on the folder list and pushes the first
-  // folder's editor, so the row is on screen immediately; one back returns
-  // to the list to pick a different folder.
+  // The global "hide muted unread badge" switch lives on the folder
+  // management list itself, so a hit opens the list page where the switch is
+  // already on screen — no editor push, no extra tap.
   SettingsSearchEntry(
     titleKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadge,
     destinationId: 'telegram-chat-folders',
@@ -229,7 +225,6 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
       'mute',
     ],
     hintKey: AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
-    open: _chatFolderManagement,
   ),
 
   // ── 外观（hub 内联）──────────────────────────────────────────────────

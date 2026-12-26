@@ -11,6 +11,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -19,11 +20,13 @@ import 'package:flutter/services.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/app_haptics.dart';
 import 'package:provider/provider.dart';
+
 import '../app/adaptive_split_layout.dart';
 import '../app/app_navigator.dart';
 import '../app/bottom_bar_layout.dart';
 import '../app/desktop/desktop_chat_list_title_bar_anchors.dart';
 import '../app/desktop/desktop_chat_window.dart';
+import '../app/desktop/desktop_panel_dialog.dart';
 import '../app/horizontal_safe_viewport.dart';
 import '../app/ipad_window_chrome.dart';
 import '../app/top_corner_cluster.dart';
@@ -43,12 +46,14 @@ import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
 import '../components/app_press_ripple.dart';
 import '../components/chat_folder_icons.dart';
+import '../components/desktop_affordances.dart';
 import '../components/drawer_controller.dart' as dc;
 import '../components/root_tab_header.dart';
 import '../components/toast.dart';
 import '../components/ui_components.dart';
 import '../contacts/add_people_view.dart';
 import '../contacts/create_group_view.dart';
+import '../l10n/error_text.dart';
 import '../platform/system_ui.dart';
 import '../profile/emoji_status_picker.dart';
 import '../security/local_app_lock_controller.dart';
@@ -62,6 +67,7 @@ import '../tdlib/td_client.dart';
 import '../tdlib/td_models.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
+import '../theme/saved_messages_identity.dart';
 import '../theme/theme_controller.dart';
 import 'archived_chats_view.dart';
 import 'chat_delete_dialog.dart';
@@ -81,8 +87,8 @@ import 'local_folder_order_store.dart';
 import 'qr_scanner_view.dart';
 import 'search_view.dart';
 
-part 'chat_list_models_rail.dart';
 part 'chat_list_menus_swipe.dart';
+part 'chat_list_models_rail.dart';
 
 class ChatListView extends StatefulWidget {
   const ChatListView({
@@ -648,7 +654,7 @@ class _ChatListViewState extends State<ChatListView>
           _chatEntryRoute(
             ChatView(
               chatId: chat.id,
-              title: AppStrings.t(AppStringKeys.savedMessages),
+              title: chat.visibleTitle,
               seedMessage: chat.lastChatMessage,
               requestComposerFocusOnReady: focusComposer,
             ),
@@ -744,6 +750,8 @@ class _ChatListViewState extends State<ChatListView>
     final title = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => const EditFieldView(
+          allowEmpty: false,
+          actionLabel: AppStringKeys.chatInfoCreate,
           title: AppStringKeys.chatListCreateChannel,
           initial: '',
           hint: AppStringKeys.chatListChannelName,
@@ -1019,17 +1027,20 @@ class _ChatListViewState extends State<ChatListView>
       final original = ChatFolderDraft.fromRaw(raw);
       final tagsEnabled =
           context.read<ChatFolderTagController?>()?.enabled ?? false;
-      final edited = await Navigator.of(context, rootNavigator: true)
-          .push<ChatFolderDraft>(
-            AppPageRoute(
-              pageBuilder: (_, _, _) => ChatFolderEditorView(
-                initial: original,
-                folderId: id,
-                service: service,
-                tagsEnabled: tagsEnabled,
-              ),
-            ),
-          );
+      Widget editor(BuildContext _) => ChatFolderEditorView(
+        initial: original,
+        folderId: id,
+        service: service,
+        tagsEnabled: tagsEnabled,
+      );
+      final edited = isDesktopTargetPlatform()
+          ? await showDesktopPanel<ChatFolderDraft>(context, builder: editor)
+          : await Navigator.of(
+              context,
+              rootNavigator: true,
+            ).push<ChatFolderDraft>(
+              AppPageRoute(pageBuilder: (context, _, _) => editor(context)),
+            );
       if (edited == null || !mounted || client.activeClientId != clientId) {
         return;
       }
@@ -2454,7 +2465,7 @@ class _ChatListViewState extends State<ChatListView>
                 ? AppStringKeys.channelDirectMessagesMarkRead
                 : AppStringKeys.chatListMarkUnread,
           ),
-          icon: anyUnread ? HeroAppIcons.circleCheck : HeroAppIcons.eyeSlash,
+          icon: anyUnread ? HeroAppIcons.circleCheck : HeroAppIcons.envelope,
           onTap: _selectionToggleRead,
         ),
         ChatSelectionCommand(
@@ -2666,6 +2677,7 @@ class _ChatListViewState extends State<ChatListView>
       behavior: HitTestBehavior.opaque,
       onTap: () => _selectFilter(filter),
       onLongPress: () => _showFolderMenu(filter, _folderTabRect(key)),
+      onSecondaryTap: () => _showFolderMenu(filter, _folderTabRect(key)),
       child: SizedBox(
         key: ValueKey('chat-folder-tab-hit-${filter.folderId ?? 'all'}'),
         height: tabHeight,
@@ -2731,8 +2743,8 @@ class _ChatListViewState extends State<ChatListView>
                             style: TextStyle(
                               fontSize: AppTextSize.callout,
                               fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
+                                  ? FontWeight.w500
+                                  : FontWeight.w400,
                               color: c.textPrimary,
                             ),
                           ),
@@ -3359,7 +3371,7 @@ class _ChatListViewState extends State<ChatListView>
             ),
             SwipeActionItem(
               title: _deleteOrLeaveTitle(chat),
-              color: const Color(0xFFFA5151),
+              color: AppTheme.tagRed,
               onTap: () => _confirmDeleteChat(chat),
             ),
           ]
@@ -3376,7 +3388,7 @@ class _ChatListViewState extends State<ChatListView>
             ),
             SwipeActionItem(
               title: _deleteOrLeaveTitle(chat),
-              color: const Color(0xFFFA5151),
+              color: AppTheme.tagRed,
               onTap: () => _confirmDeleteChat(chat),
             ),
           ];
@@ -3708,7 +3720,7 @@ class _ChatListViewState extends State<ChatListView>
         accountName: activeAccount?.name ?? 'Mithka X',
         accountAvatarPath: activeAccount?.avatarPath,
         chatId: chat.id,
-        title: chat.title,
+        title: chat.visibleTitle,
         localeTag: Localizations.localeOf(context).toLanguageTag(),
         dark: Theme.of(context).brightness == Brightness.dark,
         enterToSend: theme.enterToSend,
@@ -3757,7 +3769,7 @@ class _ChatListViewState extends State<ChatListView>
             label: hasUnread
                 ? AppStringKeys.channelDirectMessagesMarkRead
                 : AppStringKeys.chatListMarkUnread,
-            icon: hasUnread ? HeroAppIcons.circleCheck : HeroAppIcons.eyeSlash,
+            icon: hasUnread ? HeroAppIcons.circleCheck : HeroAppIcons.envelope,
             onSelected: () =>
                 hasUnread ? _model.markRead(chat) : _model.markUnread(chat),
           ),
@@ -3765,7 +3777,7 @@ class _ChatListViewState extends State<ChatListView>
             label: pinnedInList
                 ? AppStringKeys.chatListUnpin
                 : AppStringKeys.chatInfoPin,
-            icon: HeroAppIcons.thumbtack,
+            icon: HeroAppIcons.pin,
             onSelected: () => _model.togglePin(chat),
           ),
           ChatListPreviewAction(
@@ -3782,7 +3794,7 @@ class _ChatListViewState extends State<ChatListView>
           ),
           ChatListPreviewAction(
             label: _deleteOrLeaveTitle(chat),
-            icon: HeroAppIcons.trash,
+            icon: chatDeleteOrLeaveIcon(_deleteOrLeaveTitle(chat)),
             destructive: true,
             onSelected: () => unawaited(_confirmDeleteChat(chat)),
           ),
@@ -3921,7 +3933,7 @@ class _ChatListViewState extends State<ChatListView>
             ? AppStrings.t(AppStringKeys.chatLeaveAndDeleteDescription, {
                 'value1': chat.title,
               })
-            : AppStrings.t(AppStringKeys.chatInfoClearHistoryDescription),
+            : AppStrings.t(AppStringKeys.chatDeleteForMeDescription),
         capabilities: capabilities,
         isGroupOrChannel: isGroupOrChannel,
         isSavedMessages: isSavedMessages,
@@ -3944,8 +3956,7 @@ class _ChatListViewState extends State<ChatListView>
           chat.kind == ChatKind.channel
               ? AppStringKeys.chatLeaveHistoryCleanupFailedChannel
               : AppStringKeys.chatLeaveHistoryCleanupFailed,
-        TdError() => error.message,
-        _ => error.toString(),
+        _ => friendlyErrorText(error),
       };
       showToast(
         context,
@@ -3992,9 +4003,12 @@ class _ChatListViewState extends State<ChatListView>
     return GestureDetector(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => FilteredChatsView(
-            chats: _model.filtered,
-            onClearUnread: _model.markRead,
+          builder: (_) => ListenableBuilder(
+            listenable: _model,
+            builder: (_, _) => FilteredChatsView(
+              chats: _model.filtered,
+              onClearUnread: _model.markRead,
+            ),
           ),
         ),
       ),

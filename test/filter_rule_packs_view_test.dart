@@ -433,12 +433,13 @@ class _FakeSource implements FilterRuleChannelSource {
   final List<int> downloads = [];
   final Map<int, Completer<void>> gates = {};
   int fetchCalls = 0;
+
   bool online = true;
 
   @override
-  Future<List<FilterRulePack>?> fetchCatalog() async {
+  Future<FilterRuleCatalog?> fetchCatalog() async {
     fetchCalls++;
-    return online ? packs : null;
+    return online ? FilterRuleCatalog(packs: packs) : null;
   }
 
   @override

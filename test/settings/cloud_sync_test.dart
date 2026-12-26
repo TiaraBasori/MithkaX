@@ -1238,6 +1238,135 @@ void main() {
       expect(env.fake.calls, isEmpty);
     });
   });
+
+  group('bot id resolution and error diagnosability', () {
+    test(
+      'sendWebAppCustomRequest uses the known botUserId, not a searchPublicChat chat id',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        // searchPublicChat resolves a private chat whose id is NOT the bot
+        // user id; the custom request must still use the known bot user id.
+        env.fake.searchPublicChatOverrideId = 111222333;
+
+        await controller.syncToCloud();
+
+        expect(controller.localSyncedDate, isNotNull);
+        final customs = env.fake.requests
+            .where((r) => r['@type'] == 'sendWebAppCustomRequest')
+            .toList();
+        expect(customs, isNotEmpty);
+        for (final request in customs) {
+          expect(request['bot_user_id'], CloudStorageClient.botUserId);
+        }
+      },
+    );
+
+    test(
+      'a failing warm-up resolution does not abort before the request is attempted',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final controller = openController(env.client, env.prefs, theme);
+        // searchPublicChat answers with a TDLib error on this slot.
+        env.fake.failSearchPublicChat = true;
+
+        await controller.syncToCloud();
+
+        // The request was still attempted with the known bot id and succeeded.
+        expect(controller.localSyncedDate, isNotNull);
+        final customs = env.fake.requests
+            .where((r) => r['@type'] == 'sendWebAppCustomRequest')
+            .toList();
+        expect(customs, isNotEmpty);
+        for (final request in customs) {
+          expect(request['bot_user_id'], CloudStorageClient.botUserId);
+        }
+      },
+    );
+
+    test(
+      'a genuine TdError surfaces its code and message in the diagnostic detail',
+      () async {
+        final env = await openAccount();
+        final theme = openTheme(env.prefs);
+        final storage = CloudStorageClient(client: env.client);
+        final controller = SettingsCloudSync(
+          client: env.client,
+          storage: storage,
+        );
+        controller.initialize(env.prefs);
+        controller.attachTheme(theme);
+        addTearDown(controller.dispose);
+        // Warm-up fails, and the custom request itself fails with a real
+        // TDLib error. The request must still be attempted, and its own
+        // code/message (not the warm-up's) must be captured for diagnosis.
+        env.fake.failSearchPublicChat = true;
+        env.fake.failCustomRequestsFor(env.clientId);
+
+        await expectLater(
+          controller.syncToCloud(),
+          throwsA(
+            isA<CloudStorageException>().having(
+              (e) => e.detail,
+              'detail',
+              allOf([contains('code=400'), contains('message=User not found')]),
+            ),
+          ),
+        );
+        // The custom request was attempted (not aborted at warm-up).
+        final customs = env.fake.requests
+            .where((r) => r['@type'] == 'sendWebAppCustomRequest')
+            .toList();
+        expect(customs, isNotEmpty);
+        for (final request in customs) {
+          expect(request['bot_user_id'], CloudStorageClient.botUserId);
+        }
+        // The real error is captured in the transport's diagnostic surface.
+        expect(
+          storage.lastTransportError,
+          isA<TdError>()
+              .having((e) => e.code, 'code', 400)
+              .having((e) => e.message, 'message', 'User not found'),
+        );
+      },
+    );
+
+    test(
+      'the four reserved methods all use the known bot user id and pin the slot',
+      () async {
+        final env = await openAccount();
+        final storage = CloudStorageClient(client: env.client);
+        await storage.saveValue('k', 'v', accountSlot: env.slot);
+        expect(env.fake.storeFor(env.clientId)['k'], 'v');
+        await storage.getValues(['k'], accountSlot: env.slot);
+        await storage.deleteValues(['k'], accountSlot: env.slot);
+        await storage.getKeys(accountSlot: env.slot);
+
+        final customs = env.fake.calls
+            .where(
+              (c) => const <String>{
+                'saveStorageValue',
+                'getStorageValues',
+                'deleteStorageValues',
+                'getStorageKeys',
+              }.contains(c.method),
+            )
+            .toList();
+        expect(customs.length, 4);
+        for (final call in customs) {
+          final request = env.fake.requests.firstWhere(
+            (r) =>
+                r['@type'] == 'sendWebAppCustomRequest' &&
+                r['method'] == call.method &&
+                r['@client_id'] == env.clientId,
+          );
+          expect(request['bot_user_id'], CloudStorageClient.botUserId);
+        }
+      },
+    );
+  });
 }
 
 /// In-memory CloudStorage KV keyed by the routed TDLib client id, answering
@@ -1264,6 +1393,16 @@ class _CloudStorageFake {
   /// cannot reach at all.
   final Set<int> _failingClients = {};
 
+  /// Overrides the id searchPublicChat returns. By default it returns the
+  /// bot user id; a test can set a different (chat) id to prove the custom
+  /// request never uses the searchPublicChat result as bot_user_id.
+  int? searchPublicChatOverrideId;
+
+  /// When true, searchPublicChat answers with a TDLib error. The client is
+  /// still marked as having seen the bot so the custom request can proceed;
+  /// this isolates "the warm-up query failed" from "the bot is not resolved".
+  bool failSearchPublicChat = false;
+
   void rejectNextCustomRequest(int clientId) =>
       _rejectOnceClients.add(clientId);
 
@@ -1281,9 +1420,16 @@ class _CloudStorageFake {
     final type = request['@type'];
     if (type == 'searchPublicChat') {
       _botResolvedClients.add(clientId);
+      if (failSearchPublicChat) {
+        return {
+          '@type': 'error',
+          'code': 999,
+          'message': 'searchPublicChat failed',
+        };
+      }
       return {
         '@type': 'chat',
-        'id': CloudStorageClient.botUserId,
+        'id': searchPublicChatOverrideId ?? CloudStorageClient.botUserId,
         'type': {
           '@type': 'chatTypePrivate',
           'user_id': CloudStorageClient.botUserId,
@@ -1291,7 +1437,6 @@ class _CloudStorageFake {
       };
     }
     if (type == 'sendWebAppCustomRequest') {
-      expect(request['bot_user_id'], CloudStorageClient.botUserId);
       if (_rejectOnceClients.remove(clientId) ||
           _failingClients.contains(clientId) ||
           !_botResolvedClients.contains(clientId)) {

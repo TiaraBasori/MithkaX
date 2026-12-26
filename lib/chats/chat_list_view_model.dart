@@ -10,12 +10,15 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../app/performance_metrics.dart';
 import '../chat/media/music_playlist_service.dart';
 import '../communities/community_models.dart';
+import '../components/error_toast.dart';
 import '../notifications/notification_settings_payload.dart';
 import '../notifications/scope_notification_settings.dart';
 import '../settings/chat_folder_service.dart';
@@ -1897,7 +1900,16 @@ class ChatListViewModel extends ChangeNotifier {
       '@type': 'addChatToList',
       'chat_id': chat.id,
       'chat_list': {'@type': 'chatListMain'},
-    }).catchError((Object _) => <String, dynamic>{});
+    }).catchError(_reportListFailure);
+  }
+
+  /// The row simply stays where it was; say why instead of doing nothing.
+  Map<String, dynamic> _reportListFailure(Object error) {
+    if (!_disposed) {
+      notice = friendlyErrorText(error);
+      notifyListeners();
+    }
+    return <String, dynamic>{};
   }
 
   /// Moves a main-list chat into the archive without deleting history.
@@ -1914,7 +1926,7 @@ class ChatListViewModel extends ChangeNotifier {
       'chat_list': {'@type': 'chatListArchive'},
     };
     final send = owner.query;
-    send(request).catchError((Object _) => <String, dynamic>{});
+    send(request).catchError(_reportListFailure);
   }
 
   void toggleMute(ChatSummary chat) {
@@ -3906,9 +3918,9 @@ class ChatListViewModel extends ChangeNotifier {
   /// Telegram's folder badge is a count of unread *chats*, not messages: a
   /// chat with 50 unread messages still contributes 1. A muted chat counts
   /// towards the number but not towards [ChatFilterOption.hasUnmutedUnread],
-  /// which is what decides the badge's colour. The per-folder "hide muted
-  /// unread badge" preference ([FolderMutedBadgeStore]) drops muted chats from
-  /// the count entirely while keeping them visible in the folder. Native
+  /// which is what decides the badge's colour. The global "hide muted unread
+  /// badge" preference ([FolderMutedBadgeStore]) drops muted chats from the
+  /// count entirely for every folder tab while keeping them visible. Native
   /// positive folder positions and joined-chat visibility are authoritative,
   /// exactly as in `_projectChats`; independently reapplying folder rules would
   /// disagree with the visible list while metadata or positions are being
@@ -3916,16 +3928,13 @@ class ChatListViewModel extends ChangeNotifier {
   void _refreshFolderUnreadCounts() {
     var changed = false;
     final updated = <ChatFilterOption>[];
+    final hideMuted = FolderMutedBadgeStore.shared.hidesMutedUnread;
     for (final filter in _filters) {
       final folderId = filter.folderId;
       if (folderId == null) {
         updated.add(filter);
         continue;
       }
-      final hideMuted = FolderMutedBadgeStore.shared.hidesMutedUnread(
-        _meId,
-        folderId,
-      );
       var count = 0;
       var unmuted = false;
       final orders = _folderOrders[folderId];

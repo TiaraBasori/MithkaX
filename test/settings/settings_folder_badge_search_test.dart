@@ -1,14 +1,11 @@
 //
 //  settings_folder_badge_search_test.dart
 //
-//  The per-folder "hide muted unread badge" toggle lives inside a folder's
-//  editor, one level deeper than the Chat Folders page. Settings search must
-//  find it — by its localized label in the user's language and by the English
-//  synonyms — and a hit must land where the toggle actually IS: the hit
-//  opens the folder management page and pushes the FIRST folder's editor, so
-//  the row is on screen immediately (one back returns to the list to pick a
-//  different folder). With no folder at all there is nothing to key the
-//  preference by, so the hit lands on the management page as before.
+//  The "hide muted unread badge" preference is now ONE global switch on the
+//  folder management list page — not a per-folder toggle inside a folder's
+//  editor. Settings search must find it (by its localized label and by the
+//  English synonyms) and a hit must land where the switch actually IS: the
+//  folder management list, with the switch on screen and no editor push.
 //
 //  The deep link needs a TDLib-side folder snapshot, so these tests give the
 //  shared client a proxy transport that answers queries and routes
@@ -43,7 +40,7 @@ const _hitKey = ValueKey(
   '-chatFolderManagementHideMutedUnreadBadge',
 );
 
-const _badgeRowKey = ValueKey('folder-hide-muted-unread-badge');
+const _badgeRowKey = ValueKey('folder-global-hide-muted-unread-badge');
 
 String _badgeTitle() =>
     AppStrings.t(AppStringKeys.chatFolderManagementHideMutedUnreadBadge);
@@ -66,9 +63,7 @@ Map<String, dynamic> _folderRaw(int id, String title) => {
 /// whose identity the account store reads from its prefs cache.
 const _accountUserId = 33;
 
-/// The cached account identity the [AccountStore] reads, so the editor's
-/// account-scoped badge preference has a real user to key by — the same
-/// seeding other account-aware settings tests use.
+/// The cached account identity the [AccountStore] reads.
 Map<String, Object> _accountPrefs() => {
   'drachma.accountSummaries': jsonEncode([
     AccountSummary(
@@ -80,9 +75,8 @@ Map<String, Object> _accountPrefs() => {
   ]),
 };
 
-/// Requests that exercise folder loading. The deep-linked management page
-/// calls `getChatFolder` per folder and `getRecommendedChatFolders`; the
-/// editor asks for nothing beyond these in this harness (no chats to resolve).
+/// Requests that exercise folder loading. The management page calls
+/// `getChatFolder` per folder and `getRecommendedChatFolders`.
 Future<Map<String, dynamic>> _query(Map<String, dynamic> request) async {
   switch (request['@type']) {
     case 'getChatFolder':
@@ -129,8 +123,8 @@ Future<void> _pumpSearch(
 }) async {
   // Tall compact surface: the phone layout renders the `settings-search-entry`
   // rows (the desktop split pane uses different sidebar keys), and every
-  // index row mounts without scrolling. Tall enough that the pushed editor
-  // mounts the unread-badge section near its end without scrolling.
+  // index row mounts without scrolling. Tall enough that the pushed management
+  // page mounts the global badge switch near its top without scrolling.
   tester.view.physicalSize = const Size(420, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -187,7 +181,7 @@ Future<void> _search(WidgetTester tester, String query) async {
 }
 
 Future<void> _pumpEditor(WidgetTester tester, {int? folderId}) async {
-  // Tall surface so the unread-badge section near the editor's end mounts.
+  // Tall surface so the editor mounts without scrolling.
   tester.view.physicalSize = const Size(420, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -229,9 +223,7 @@ void main() {
   });
 
   group('settings search', () {
-    testWidgets('an English synonym finds the per-folder toggle', (
-      tester,
-    ) async {
+    testWidgets('an English synonym finds the global switch', (tester) async {
       await _pumpSearch(tester);
       await _search(tester, 'muted');
       expect(find.byKey(_hitKey), findsOneWidget);
@@ -247,7 +239,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the hit surfaces the per-folder hint as its subtitle', (
+    testWidgets('the hit surfaces the global-switch hint as its subtitle', (
       tester,
     ) async {
       await _pumpSearch(tester);
@@ -267,13 +259,13 @@ void main() {
     });
 
     testWidgets(
-      'a hit with folders lands on the first folder editor, where the row is',
+      'a hit lands on the folder list with the global switch, no editor push',
       (tester) async {
         await _pumpSearch(tester);
-        // Phone-sized viewport: the badge section sits far below the fold, so
-        // the reveal scroll is what puts the row on screen.
+        // Phone-sized viewport: the switch sits at the top of the list, so no
+        // reveal scroll is needed.
         tester.view.physicalSize = const Size(420, 844);
-        // Two folders: the deep link must pick the first deterministically.
+        // Two folders: the list page opens regardless of which folder exists.
         _pushFolders([_folderInfo(7, 'Folder 7'), _folderInfo(8, 'Folder 8')]);
         await _search(tester, 'muted');
         await tester.tap(find.byKey(_hitKey));
@@ -282,15 +274,10 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
-        // The management page opened, and its deep link pushed the editor.
-        // The management view sits below the opaque editor route, so it is
-        // offstage: assert it without skipping offstage.
-        expect(
-          find.byType(ChatFolderManagementView, skipOffstage: false),
-          findsOneWidget,
-        );
-        expect(find.byType(ChatFolderEditorView), findsOneWidget);
-        // The toggle row IS rendered, for the FIRST folder (id 7)...
+        // The management page opened on the LIST (no editor route pushed).
+        expect(find.byType(ChatFolderManagementView), findsOneWidget);
+        expect(find.byType(ChatFolderEditorView), findsNothing);
+        // The global switch is on screen at the top of the list.
         expect(find.byKey(_badgeRowKey), findsOneWidget);
         expect(find.text(_badgeTitle()), findsOneWidget);
         expect(
@@ -300,48 +287,29 @@ void main() {
           ),
           findsOneWidget,
         );
-        // The reveal target (the toggle's label) scrolled the editor to the
-        // row: on this 844-tall viewport the section starts far below the
-        // fold, so a visible row means the scroll actually happened.
-        expect(tester.getTopLeft(find.byKey(_badgeRowKey)).dy, lessThan(844));
-        // ...and it is a live control, enabled for that folder.
-        expect(
-          FolderMutedBadgeStore.shared.hidesMutedUnread(_accountUserId, 7),
-          isFalse,
-        );
-        final switchFinder = find.descendant(
-          of: find.byKey(_badgeRowKey),
-          matching: find.byType(AppSwitch),
-        );
-        await tester.tap(switchFinder);
-        await tester.pump();
-        expect(
-          FolderMutedBadgeStore.shared.hidesMutedUnread(_accountUserId, 7),
-          isTrue,
-        );
+        expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('one back from the pushed editor returns to the folder list', (
-      tester,
-    ) async {
+    testWidgets('toggling the global switch flips the store', (tester) async {
       await _pumpSearch(tester);
-      _pushFolders([_folderInfo(7, 'Folder 7')]);
       await _search(tester, 'muted');
       await tester.tap(find.byKey(_hitKey));
       await tester.pump();
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.byType(ChatFolderEditorView), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('nav-header-back')));
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+      final switchFinder = find.descendant(
+        of: find.byKey(_badgeRowKey),
+        matching: find.byType(AppSwitch),
+      );
+      await tester.tap(switchFinder);
       await tester.pump();
       await tester.pumpAndSettle();
-
-      expect(find.byType(ChatFolderEditorView), findsNothing);
-      expect(find.byKey(const ValueKey('folder-list')), findsOneWidget);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isTrue);
       expect(tester.takeException(), isNull);
     });
 
@@ -356,27 +324,88 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
-      // No folder to edit: the page's empty state is the destination, not a
-      // dead editor and not a crash.
+      // No folder to edit: the destination is the management page itself, not
+      // a dead editor and not a crash. The global switch is still on screen.
       expect(find.byType(ChatFolderManagementView), findsOneWidget);
       expect(find.byType(ChatFolderEditorView), findsNothing);
-      expect(find.byKey(_badgeRowKey), findsNothing);
-      expect(find.text(_badgeTitle()), findsNothing);
+      expect(find.byKey(_badgeRowKey), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
+  group('global switch persistence', () {
+    testWidgets(
+      'toggling the switch remembers the choice in SharedPreferences',
+      (tester) async {
+        await _pumpSearch(tester);
+        await _search(tester, 'muted');
+        await tester.tap(find.byKey(_hitKey));
+        await tester.pump();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        final prefs = await SharedPreferences.getInstance();
+        const key = 'mithka.folderBadge.hideMutedUnreadGlobal.v1';
+        final switchFinder = find.descendant(
+          of: find.byKey(_badgeRowKey),
+          matching: find.byType(AppSwitch),
+        );
+
+        // Nothing persisted yet: muted chats count in every folder badge.
+        expect(prefs.getBool(key), isNull);
+        expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+        expect(tester.widget<AppSwitch>(switchFinder).value, isFalse);
+
+        // Switch on: the choice is remembered app-wide.
+        await tester.tap(switchFinder);
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(tester.widget<AppSwitch>(switchFinder).value, isTrue);
+        expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isTrue);
+        expect(prefs.getBool(key), isTrue);
+
+        // Switch off: the key is removed and the default (false) returns.
+        await tester.tap(switchFinder);
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(tester.widget<AppSwitch>(switchFinder).value, isFalse);
+        expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+        expect(prefs.getBool(key), isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('the store reads the persisted choice back on init', (
+      tester,
+    ) async {
+      await _pumpSearch(tester);
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'mithka.folderBadge.hideMutedUnreadGlobal.v1';
+
+      await prefs.setBool(key, true);
+      FolderMutedBadgeStore.shared.initialize(prefs);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isTrue);
+
+      await prefs.remove(key);
+      FolderMutedBadgeStore.shared.initialize(prefs);
+      expect(FolderMutedBadgeStore.shared.hidesMutedUnread, isFalse);
+    });
+  });
+
   group('folder editor', () {
-    testWidgets('an existing folder shows the toggle', (tester) async {
+    testWidgets('an existing folder no longer shows the toggle', (
+      tester,
+    ) async {
       await _pumpEditor(tester, folderId: 7);
-      expect(find.text(_badgeTitle()), findsOneWidget);
+      expect(find.text(_badgeTitle()), findsNothing);
       expect(
         find.text(
           AppStrings.t(
             AppStringKeys.chatFolderManagementHideMutedUnreadBadgeHint,
           ),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     });

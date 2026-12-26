@@ -154,16 +154,17 @@ class _ChatSearchDateJump extends StatelessWidget {
       firstDate: DateTime(2009, 8),
       lastDate: now,
       selectableDayPredicate: (day) async {
-        // The picker is pessimistic: only a probe that settled `hasMessages`
-        // enables a day. Unsettled answers (error, 404, history not loaded)
-        // stay pending, and the sheet's re-probe rounds enable old days as
-        // their history loads.
+        // `hasMessages` proves the day holds messages; `empty` proves it holds
+        // none. `unresolved` (404, history not loaded, any error) proves
+        // nothing — and "cannot prove" is not "proof of empty": an unresolved
+        // day is still offered as tappable so the user can attempt the jump.
+        // TDLib's anchor query loads history as a side effect, so the jump can
+        // settle where the probe could not. Only a proven-empty day stays
+        // rejected, keeping unproven days distinguishable from empty ones.
         final probe = await controller.probeDayMessages(day);
-        return probe == DateDayProbe.hasMessages
-            ? AppDateDayProbe.proven
-            : probe == DateDayProbe.empty
+        return probe == DateDayProbe.empty
             ? AppDateDayProbe.rejected
-            : AppDateDayProbe.pending;
+            : AppDateDayProbe.proven;
       },
     );
     if (date == null || !context.mounted) return;
@@ -588,7 +589,7 @@ class _ChatSearchField extends StatelessWidget {
       height: AppMetric.searchHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: c.searchFill,
+        color: c.insetFill,
         borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
           color: controller.focusNode.hasFocus
@@ -643,7 +644,7 @@ class _ChatSearchField extends StatelessWidget {
               onTap: controller.clear,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               child: SizedBox.square(
-                dimension: 20,
+                dimension: 24,
                 child: Center(
                   child: AppIcon(
                     HeroAppIcons.xmark,
@@ -885,7 +886,7 @@ class ChatSearchResultsPane extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyle.callout(
                           c.textPrimary,
-                          weight: AppTextWeight.semibold,
+                          weight: AppTextWeight.medium,
                         ),
                       ),
                     ),
@@ -1044,7 +1045,7 @@ class ChatSearchResultRow extends StatelessWidget {
                         query: query,
                         matchStyle: TextStyle(
                           color: AppTheme.brand,
-                          fontWeight: AppTextWeight.semibold,
+                          fontWeight: AppTextWeight.medium,
                         ),
                       ),
                     ),
@@ -1104,7 +1105,7 @@ Future<void> showChatSearchResultsSheet({
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyle.callout(
                       sheetContext.colors.textPrimary,
-                      weight: AppTextWeight.semibold,
+                      weight: AppTextWeight.medium,
                     ),
                   ),
                 ),

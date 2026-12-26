@@ -14,6 +14,7 @@ import 'package:mithka/l10n/app_localizations.dart';
 
 import '../../chat/group_scheduled_deletion.dart';
 import '../../components/app_icons.dart';
+import '../../components/error_toast.dart';
 import '../../components/ui_components.dart';
 import '../../tdlib/json_helpers.dart';
 import '../../tdlib/td_client.dart';
@@ -42,8 +43,11 @@ class AutoDeleteView extends StatefulWidget {
 
 class _AutoDeleteViewState extends State<AutoDeleteView> {
   final TdClient _client = TdClient.shared;
-  int _selected = 0;
+
+  /// Null while the current value is unknown, so a failed load never reads Off.
+  int? _selected;
   bool _loading = true;
+  bool _everLoaded = false;
 
   @override
   void initState() {
@@ -65,20 +69,36 @@ class _AutoDeleteViewState extends State<AutoDeleteView> {
           0;
       final known = _options.map((o) => o.seconds).contains(seconds);
       if (mounted) setState(() => _selected = known ? seconds : 0);
-    } catch (_) {}
+      _everLoaded = true;
+    } catch (error) {
+      if (mounted) {
+        if (!_everLoaded) {
+          setState(() => _loading = false);
+          return;
+        }
+        showErrorToast(context, error);
+      }
+    }
     if (mounted) setState(() => _loading = false);
   }
 
-  void _set(int seconds) {
+  Future<void> _set(int seconds) async {
     if (seconds == _selected) return;
+    final previous = _selected;
     setState(() => _selected = seconds);
-    _client.send({
-      '@type': 'setDefaultMessageAutoDeleteTime',
-      'message_auto_delete_time': {
-        '@type': 'messageAutoDeleteTime',
-        'time': seconds,
-      },
-    });
+    try {
+      await _client.query({
+        '@type': 'setDefaultMessageAutoDeleteTime',
+        'message_auto_delete_time': {
+          '@type': 'messageAutoDeleteTime',
+          'time': seconds,
+        },
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _selected = previous);
+      showErrorToast(context, error);
+    }
   }
 
   /// Picking a client-side delay both sets it and turns the scheduler on;

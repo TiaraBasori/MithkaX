@@ -7,10 +7,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:mithka/l10n/app_localizations.dart';
-import '../../app/ipad_window_chrome.dart';
+
 import '../../components/app_icons.dart';
+import '../../components/app_interactive_surface.dart';
+import '../../components/empty_state.dart';
 import '../../components/photo_avatar.dart';
 import '../../components/toast.dart';
+import '../../components/ui_components.dart';
 import '../../contacts/contact_users.dart';
 import '../../tdlib/td_client.dart';
 import '../../tdlib/td_models.dart';
@@ -49,7 +52,7 @@ class _AddMembersViewState extends State<AddMembersView> {
       _loadFailed = false;
     });
     try {
-      final loaded = await fetchSortedContacts(_client, limit: 300);
+      final loaded = await fetchSortedContacts(_client);
       if (!mounted) return;
       setState(() {
         _contacts = loaded;
@@ -101,121 +104,34 @@ class _AddMembersViewState extends State<AddMembersView> {
     );
   }
 
-  Widget _header() {
-    final c = context.colors;
-    final canAdd = _selected.isNotEmpty && !_adding;
-    return Container(
-      padding: headerChromePaddingOf(context),
-      decoration: BoxDecoration(
-        color: c.navBar,
-        border: Border(bottom: BorderSide(color: c.divider, width: 0.5)),
+  Widget _header() => NavHeader(
+    title: AppStringKeys.addMembersInviteMembersTitle,
+    onBack: () => Navigator.of(context).pop(),
+    trailing: SettingsHeaderAction(
+      label: addMembersDoneLabel(
+        AppStrings.t(AppStringKeys.addMembersDone),
+        _selected.length,
       ),
-      child: SizedBox(
-        height: 48,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(context).pop(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: AppIcon(
-                    HeroAppIcons.chevronLeft,
-                    size: 22,
-                    color: c.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            Text(
-              AppStrings.t(AppStringKeys.addMembersInviteMembersTitle),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: c.textPrimary,
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: canAdd ? _add : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Text(
-                    addMembersDoneLabel(
-                      AppStrings.t(AppStringKeys.addMembersDone),
-                      _selected.length,
-                    ),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: canAdd ? AppTheme.brand : c.textTertiary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      enabled: _selected.isNotEmpty,
+      working: _adding,
+      onTap: _add,
+    ),
+  );
 
   Widget _list() {
-    if (_loading) {
-      return const Center(
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator.adaptive(strokeWidth: 2),
-        ),
-      );
-    }
-    // A failed contact load is not an empty address book: offer a retry
-    // instead of the "no contacts" empty state.
     if (_loadFailed) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              AppStrings.t(AppStringKeys.groupManagementLoadFailed),
-              style: TextStyle(
-                fontSize: 14,
-                color: context.colors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            GestureDetector(
-              key: const ValueKey('add-members-load-retry'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _loadContacts,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 8,
-                ),
-                child: Text(
-                  AppStrings.t(AppStringKeys.groupManagementRetry),
-                  style: TextStyle(fontSize: 15, color: AppTheme.brand),
-                ),
-              ),
-            ),
-          ],
-        ),
+      return AppEmptyState.failed(
+        onRetry: _loadContacts,
+        actionKey: const ValueKey('add-members-load-retry'),
       );
     }
-    // An empty contact list is not a blank page: say so.
+    if (_loading) {
+      return const Center(child: AppActivityIndicator(size: 24));
+    }
     if (_contacts.isEmpty) {
-      return Center(
-        child: Text(
-          AppStrings.t(AppStringKeys.contactsNoContacts),
-          style: TextStyle(fontSize: 14, color: context.colors.textTertiary),
-        ),
+      return const AppEmptyState(
+        icon: HeroAppIcons.users,
+        title: AppStringKeys.contactsNoContacts,
       );
     }
     return ListView.builder(
@@ -228,8 +144,9 @@ class _AddMembersViewState extends State<AddMembersView> {
   Widget _row(Contact u) {
     final c = context.colors;
     final selected = _selected.contains(u.id);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return AppInteractiveSurface(
+      semanticLabel: u.name,
+      checked: selected,
       onTap: () => setState(() {
         if (selected) {
           _selected.remove(u.id);
@@ -242,10 +159,8 @@ class _AddMembersViewState extends State<AddMembersView> {
         color: c.background,
         child: Row(
           children: [
-            Icon(
-              selected
-                  ? HeroAppIcons.circleCheck.data
-                  : HeroAppIcons.circle.data,
+            AppIcon(
+              selected ? HeroAppIcons.circleCheck : HeroAppIcons.circle,
               size: 22,
               color: selected ? AppTheme.brand : c.textTertiary,
             ),

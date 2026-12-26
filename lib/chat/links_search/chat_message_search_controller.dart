@@ -612,13 +612,31 @@ class ChatMessageSearchController extends ChangeNotifier {
     DateLookupResult anchored(ChatMessage anchor) =>
         (current: true, emptyDay: false, message: anchor, anchorFallback: true);
 
-    final ChatMessage anchor;
-    try {
-      final response = await _client.query({
-        '@type': 'getChatMessageByDate',
-        'chat_id': chatId,
-        'date': dayEnd - 1,
-      });
+    // The anchor query for an old date can 404 while TDLib has not loaded
+    // that region yet — but the query itself loads history as a side effect,
+    // so a bounded retry can settle where the first attempt could not. The
+    // budget is small and fixed: never an open-ended loop.
+    const maxAnchorAttempts = 4;
+    const anchorRetryDelay = Duration(milliseconds: 300);
+    ChatMessage? anchor;
+    for (var attempt = 0; attempt < maxAnchorAttempts; attempt++) {
+      if (!isStillCurrent()) return superseded();
+      Map<String, dynamic> response;
+      try {
+        response = await _client.query({
+          '@type': 'getChatMessageByDate',
+          'chat_id': chatId,
+          'date': dayEnd - 1,
+        });
+      } catch (_) {
+        if (!isStillCurrent()) return superseded();
+        if (attempt + 1 >= maxAnchorAttempts) return unresolved();
+        // Wait for the background load the failed query triggered instead of
+        // hammering the same anchor in a tight loop.
+        await Future<void>.delayed(anchorRetryDelay);
+        if (!isStillCurrent()) return superseded();
+        continue;
+      }
       if (!isStillCurrent()) return superseded();
       final parsed = TDParse.message(response);
       if (parsed == null) {
@@ -632,19 +650,9 @@ class ChatMessageSearchController extends ChangeNotifier {
         return emptyDay();
       }
       anchor = parsed;
-    } catch (_) {
-      if (!isStillCurrent()) return superseded();
-      // TDLib answers NOT_FOUND for any date it cannot settle a message at or
-      // before: a genuinely empty region, but also an earlier day whose
-      // history is not loaded, a channel difference still in flight, or a
-      // page of only unusable messages — `getChatMessageByDate` resolves
-      // those to a null message, which the client sees as error 404.
-      // NOT_FOUND therefore proves nothing about the day: the lookup is
-      // unresolved, so the caller says the jump failed instead of claiming
-      // the day is empty. Only the settled day-boundary anchor above proves
-      // an empty day.
-      return unresolved();
+      break;
     }
+    if (anchor == null) return unresolved(); // every non-break path returns
 
     var earliest = anchor;
     // The cursor is always a message id TDLib returned — the anchor first,
