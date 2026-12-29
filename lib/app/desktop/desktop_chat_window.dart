@@ -211,8 +211,10 @@ class _DesktopChatWindowAppState extends State<DesktopChatWindowApp>
     // new one to settle.
     ComposerPanelKeyboardMetrics.instance.initialize(widget.prefs);
     KeywordBlocker.shared.initialize(widget.prefs);
-    FilterRulePackStore.shared.initialize(widget.prefs);
-    MessageFilterSettings.shared.initialize(widget.prefs);
+    if (allowTelegramTosViolations) {
+      FilterRulePackStore.shared.initialize(widget.prefs);
+      MessageFilterSettings.shared.initialize(widget.prefs);
+    }
     LinkPreviewFixer.shared.initialize(widget.prefs);
     HiddenSenderStore.shared
       ..initialize(widget.prefs)

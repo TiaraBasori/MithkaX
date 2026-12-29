@@ -14,12 +14,15 @@ import 'dart:io';
 /// GitHub rejects requests without a User-Agent.
 const releaseFeedUserAgent = 'mithka-update-checker';
 
-const _owner = 'TiaraBasori';
-const _repo = 'MithkaX';
-
-/// The `owner/repo` pair the updater reads, also used to build release asset
-/// URLs (macOS ZIP updates verify the exact download prefix).
-const updateRepository = '$_owner/$_repo';
+/// GitHub owner/repository for updates. Self-builds can select their own
+/// release stream at compile time without changing the project's source links.
+const updateRepository = String.fromEnvironment(
+  'MITHKA_UPDATE_REPOSITORY',
+  defaultValue: 'TiaraBasori/MithkaX',
+);
+const _releasesApi = 'https://api.github.com/repos/$updateRepository/releases';
+const releasesApiUrl = '$_releasesApi?per_page=10';
+const stableReleaseApiUrl = '$_releasesApi/latest';
 
 /// Where a user is sent when an in-place update is not something this install
 /// can do for them.
@@ -82,38 +85,23 @@ String? desktopPackageSuffix([Abi? abi, bool? appImage]) =>
       _ => null,
     };
 
-/// The newest release, or null when the request fails or is malformed.
-///
-/// The feed walks the release list and takes the first (newest) tag instead of
-/// `releases/latest`, which answers only the stable release and would hide a
-/// newer pre-release build. [includePrereleases] decides whether those
-/// pre-release entries are offered at all; it defaults to false, matching the
-/// About switch's default, so an install that never touched the setting only
-/// follows official releases.
-Future<ReleaseInfo?> fetchLatestRelease({
-  String owner = _owner,
-  String repo = _repo,
+/// The caller owns the client so a channel switch can abort the request.
+/// Nightly follows the newest published build, including stable releases.
+Future<ReleaseInfo?> fetchLatestRelease(
+  HttpClient client, {
   bool includePrereleases = false,
 }) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
-  try {
-    final request = await client.getUrl(
-      Uri.parse(
-        'https://api.github.com/repos/$owner/$repo/releases?per_page=10',
-      ),
-    );
-    request.headers.set(HttpHeaders.userAgentHeader, releaseFeedUserAgent);
-    request.headers.set(
-      HttpHeaders.acceptHeader,
-      'application/vnd.github+json',
-    );
-    final response = await request.close().timeout(const Duration(seconds: 10));
-    if (response.statusCode != 200) return null;
-    final body = await response.transform(utf8.decoder).join();
-    return parseReleaseList(body, includePrereleases: includePrereleases);
-  } finally {
-    client.close(force: true);
-  }
+  // A long stretch of nightlies can push the last stable off the first page.
+  final endpoint = includePrereleases ? releasesApiUrl : stableReleaseApiUrl;
+  final request = await client.getUrl(Uri.parse(endpoint));
+  request.headers.set(HttpHeaders.userAgentHeader, releaseFeedUserAgent);
+  request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+  final response = await request.close().timeout(const Duration(seconds: 10));
+  if (response.statusCode != 200) return null;
+  final body = await response.transform(utf8.decoder).join();
+  return includePrereleases
+      ? parseReleaseList(body, includePrereleases: true)
+      : parseReleaseInfo(body);
 }
 
 /// Reads the release list and returns the first (newest) allowed entry, or
@@ -137,10 +125,14 @@ ReleaseInfo? parseReleaseList(String body, {bool includePrereleases = false}) {
   return best;
 }
 
-/// Reads one release document, or null when the tag is missing.
+/// Read the stable endpoint defensively even for custom repositories.
 ReleaseInfo? parseReleaseInfo(String body) {
   final json = jsonDecode(body);
-  if (json is! Map<String, dynamic>) return null;
+  if (json is! Map<String, dynamic> ||
+      json['draft'] == true ||
+      json['prerelease'] == true) {
+    return null;
+  }
   final tag = json['tag_name'] as String?;
   if (tag == null) return null;
   return _parseOneRelease(json, tag);

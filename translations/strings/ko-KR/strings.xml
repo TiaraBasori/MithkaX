@@ -10,9 +10,13 @@
     <string name="aboutTitle">정보</string>
     <string name="aboutUpToDate">최신 버전입니다</string>
     <string name="aboutUpdateAvailable">새 버전 {value1} 사용 가능</string>
+    <string name="aboutUpdateChannel">업데이트 채널</string>
     <string name="aboutUpdateCheckFailed">업데이트를 확인할 수 없습니다</string>
+    <string name="aboutUpdateNightly">나이틀리</string>
+    <string name="aboutUpdateOff">끄기</string>
     <string name="aboutUpdatePrereleases">사전 출시 버전 확인</string>
     <string name="aboutUpdatePrereleasesDetail">출시 후보와 베타 빌드도 업데이트로 제공합니다. 끄면 정식 릴리스만 확인합니다.</string>
+    <string name="aboutUpdateStable">정식 버전</string>
     <string name="aboutVersion">버전 {value1}</string>
     <string name="accentColorPickerSave">저장</string>
     <string name="accountBackupCopied">세션이 복사되었습니다</string>
@@ -1221,6 +1225,7 @@
     <string name="chatListCreateGroup">그룹 채팅 만들기</string>
     <string name="chatListDeleteChatQuestion">채팅을 삭제할까요?</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">“{value1}”에서 나가고 Telegram 계정의 기록을 모든 기기에서 삭제할까요?</string>
+    <string name="chatListLocalPinAbout">Telegram 한도({value1}개)를 넘겨 채팅을 고정합니다. 초과분은 이 기기에만 저장되며 동기화되지 않습니다.</string>
     <string name="chatListLocalPinEnabled">고정 개수 제한 없음</string>
     <string name="chatListLocalPinLimitReached">이 기기에서만 적용되며, {value1}개보다 많은 채팅을 고정할 수 있습니다.</string>
     <string name="chatListMarkAllRead">모두 읽음으로 표시</string>
@@ -1338,6 +1343,7 @@
     </plurals>
     <string name="chatSearchSearching">검색 중…</string>
     <string name="chatSearchTokenFrom">from:</string>
+    <string name="chatSearchTokenHint">from: 또는 has: 사용 가능</string>
     <string name="chatSelectUntilHere">여기까지 선택</string>
     <string name="chatSelectedMessagesCount">메시지 {value1}개 선택됨</string>
     <string name="chatSendFailedBlocked">한쪽이 상대방을 차단하여 이 메시지를 보낼 수 없습니다.</string>
@@ -1768,6 +1774,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">계속 작성</string>
     <string name="discardDraftMessage">작성하거나 추가한 내용이 사라집니다.</string>
     <string name="discardDraftTitle">작성 중인 내용을 삭제할까요?</string>
+    <string name="doubleClickIncoming">받은 메시지 두 번 클릭</string>
+    <string name="doubleClickOutgoing">보낸 메시지 두 번 클릭</string>
     <string name="doubleTapActionNone">없음</string>
     <string name="doubleTapActionSendReaction">반응 보내기</string>
     <string name="doubleTapIncoming">받은 메시지 두 번 탭</string>
@@ -1873,6 +1881,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">다운로드됨</string>
     <string name="emojiFontNotDownloaded">다운로드 안 됨</string>
     <string name="emojiPanelPreview">이모지 미리보기</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">기쁨의 눈물 얼굴</string>
     <string name="emojiPreviewPenguin">펭귄 이모지 미리보기</string>
     <string name="emojiRecentsSection">최근 사용</string>
     <string name="emojiStatusClear">지우기</string>
@@ -1917,13 +1926,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">이 규칙 팩을 다운로드하지 못했습니다.</string>
     <string name="filterRulePackMeta">규칙 {value1}개 · 위험 {value2} · {value3}</string>
     <string name="filterRulePacksBroad">규칙 팩 2</string>
-    <string name="filterRulePacksDescription">규칙 팩은 메타데이터 채널에서 다운로드되어 키워드 차단에 적용됩니다. 활성화한 팩은 일치하는 메시지를 숨기며, 수동 키워드는 별도로 유지됩니다. 모든 팩은 기본적으로 꺼져 있습니다.</string>
+    <string name="filterRulePacksDescription">다운로드를 누르면 메타데이터 채널에서 모든 규칙 팩을 받습니다. 각 팩은 기본적으로 꺼져 있으며 켜면 일치하는 메시지를 숨깁니다. 직접 추가한 키워드는 별도로 적용됩니다.</string>
     <string name="filterRulePacksDownload">다운로드</string>
     <string name="filterRulePacksEmpty">사용 가능한 규칙 팩이 없습니다.</string>
     <string name="filterRulePacksEnabledCount">{value1}개 활성화</string>
     <string name="filterRulePacksLoadFailed">규칙 팩을 불러오지 못했습니다. 연결을 확인한 후 새로고침하세요.</string>
     <string name="filterRulePacksTargeted">규칙 팩 1</string>
-    <string name="filterRulePacksTitle">내장 광고 필터</string>
+    <string name="filterRulePacksTitle">규칙 팩</string>
     <string name="filterRulePacksUpdate">업데이트</string>
     <string name="filterRuleRiskHigh">높음</string>
     <string name="filterRuleRiskLow">낮음</string>
@@ -2814,7 +2823,7 @@ Shall we meet in the garden tomorrow?
     <plurals name="messageGiveawayWinners">
         <item quantity="other">당첨자 {count}명</item>
     </plurals>
-<string name="messageLeaveAComment">댓글 남기기</string>
+    <string name="messageLeaveAComment">댓글 남기기</string>
     <string name="messageLinkCopied">링크 복사됨</string>
     <string name="messageLinkCopyEmail">이메일 복사</string>
     <string name="messageLinkCopyHashtag">해시태그 복사</string>
@@ -3452,6 +3461,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">Google 서비스가 없는 기기에서 microG의 FCM 구현을 통해 알림을 받습니다.</string>
     <string name="pushServiceMode">전송 방식</string>
     <string name="pushServiceOpenNotificationSettings">알림 설정 열기</string>
+    <string name="pushServiceResident">상주 알림 표시</string>
     <string name="pushServiceRestartNote">푸시 설정은 즉시 적용됩니다. 알림이 멈추면 앱을 다시 시작하세요.</string>
     <string name="pushServiceRetry">등록 다시 시도</string>
     <string name="pushServiceStatus">상태</string>
@@ -3739,6 +3749,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">일치하는 설정이 없습니다</string>
     <string name="settingsResetAction">데이터베이스를 초기화합니다</string>
     <string name="settingsResetDatabase">데이터베이스 초기화</string>
+    <string name="settingsResetDatabaseDescription">이 기기에 저장된 메시지, 미디어, 검색 기록, 임시 저장 메시지, 파일을 삭제합니다. 메시지는 다시 내려받으며 로그인은 유지됩니다.</string>
     <string name="settingsResetDatabaseDone">데이터베이스를 초기화했습니다</string>
     <string name="settingsResetDatabaseExitHint">초기화가 끝나면 앱이 완전히 종료됩니다. 다시 실행해 주세요.</string>
     <string name="settingsResetDatabaseFailed">일부 계정은 초기화하지 못했으며 해당 데이터베이스는 그대로 남아 있습니다.</string>
@@ -4668,4 +4679,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">잘라낸 동영상을 만들지 못했습니다.</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">음성 메시지</string>
-    </resources>
+</resources>

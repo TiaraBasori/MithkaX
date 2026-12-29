@@ -10,9 +10,13 @@
     <string name="aboutTitle">概要</string>
     <string name="aboutUpToDate">最新バージョンです</string>
     <string name="aboutUpdateAvailable">バージョン {value1} が利用できます</string>
+    <string name="aboutUpdateChannel">更新チャンネル</string>
     <string name="aboutUpdateCheckFailed">アップデートを確認できませんでした</string>
+    <string name="aboutUpdateNightly">ナイトリー版</string>
+    <string name="aboutUpdateOff">オフ</string>
     <string name="aboutUpdatePrereleases">プレリリース版を確認</string>
     <string name="aboutUpdatePrereleasesDetail">リリース候補やベータ版も更新として提示します。オフの場合は正式版のみを確認します。</string>
+    <string name="aboutUpdateStable">安定版</string>
     <string name="aboutVersion">バージョン {value1}</string>
     <string name="accentColorPickerSave">保存</string>
     <string name="accountBackupCopied">セッションをコピーしました</string>
@@ -1221,6 +1225,7 @@
     <string name="chatListCreateGroup">グループチャットを作成</string>
     <string name="chatListDeleteChatQuestion">チャットを削除しますか？</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">「{value1}」から退出し、その履歴を Telegram アカウントとすべての端末から削除しますか？</string>
+    <string name="chatListLocalPinAbout">Telegramの上限（{value1}件）を超えてチャットをピン留めできます。超過分はこの端末のみに保存され、同期されません。</string>
     <string name="chatListLocalPinEnabled">ピン留めの上限なし</string>
     <string name="chatListLocalPinLimitReached">この端末のみ。{value1} 件を超えてピン留めできます。</string>
     <string name="chatListMarkAllRead">すべて既読にする</string>
@@ -1338,6 +1343,7 @@
     </plurals>
     <string name="chatSearchSearching">検索中…</string>
     <string name="chatSearchTokenFrom">from:</string>
+    <string name="chatSearchTokenHint">from: や has: が使えます</string>
     <string name="chatSelectUntilHere">ここまで選択</string>
     <string name="chatSelectedMessagesCount">{value1} 件のメッセージを選択中</string>
     <string name="chatSendFailedBlocked">どちらかが相手をブロックしているため、このメッセージは送信できません。</string>
@@ -1768,6 +1774,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">編集を続ける</string>
     <string name="discardDraftMessage">入力した内容や追加したものは失われます。</string>
     <string name="discardDraftTitle">下書きを破棄しますか？</string>
+    <string name="doubleClickIncoming">受信メッセージのダブルクリック</string>
+    <string name="doubleClickOutgoing">送信メッセージのダブルクリック</string>
     <string name="doubleTapActionNone">なし</string>
     <string name="doubleTapActionSendReaction">リアクションを送信</string>
     <string name="doubleTapIncoming">受信メッセージをダブルタップ</string>
@@ -1873,6 +1881,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">ダウンロード済み</string>
     <string name="emojiFontNotDownloaded">未ダウンロード</string>
     <string name="emojiPanelPreview">絵文字プレビュー</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">うれし泣きの顔</string>
     <string name="emojiPreviewPenguin">ペンギン絵文字のプレビュー</string>
     <string name="emojiRecentsSection">最近使用</string>
     <string name="emojiStatusClear">クリア</string>
@@ -1917,13 +1926,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">このルールパックをダウンロードできませんでした。</string>
     <string name="filterRulePackMeta">{value1} 件のルール · リスク {value2} · {value3}</string>
     <string name="filterRulePacksBroad">ルールパック2</string>
-    <string name="filterRulePacksDescription">ルールパックはメタデータチャンネルからダウンロードされ、キーワードブロッカーに反映されます。有効にしたパックは一致するメッセージを非表示にします。手動のキーワードは別途保持されます。すべてのパックは既定でオフです。</string>
+    <string name="filterRulePacksDescription">「ダウンロード」を押すと、メタデータチャンネルからすべてのルールパックを取得します。各パックは初期状態ではオフで、有効にすると一致するメッセージを非表示にします。手動で追加したキーワードは個別に適用されます。</string>
     <string name="filterRulePacksDownload">ダウンロード</string>
     <string name="filterRulePacksEmpty">利用可能なルールパックがありません。</string>
     <string name="filterRulePacksEnabledCount">{value1} 件有効</string>
     <string name="filterRulePacksLoadFailed">ルールパックを読み込めませんでした。接続を確認して更新してください。</string>
     <string name="filterRulePacksTargeted">ルールパック1</string>
-    <string name="filterRulePacksTitle">内蔵広告フィルター</string>
+    <string name="filterRulePacksTitle">ルールパック</string>
     <string name="filterRulePacksUpdate">更新</string>
     <string name="filterRuleRiskHigh">高</string>
     <string name="filterRuleRiskLow">低</string>
@@ -2814,7 +2823,7 @@ Shall we meet in the garden tomorrow?
     <plurals name="messageGiveawayWinners">
         <item quantity="other">当選者 {count} 名</item>
     </plurals>
-<string name="messageLeaveAComment">コメントを残す</string>
+    <string name="messageLeaveAComment">コメントを残す</string>
     <string name="messageLinkCopied">リンクをコピーしました</string>
     <string name="messageLinkCopyEmail">メールアドレスをコピー</string>
     <string name="messageLinkCopyHashtag">ハッシュタグをコピー</string>
@@ -3452,6 +3461,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">Google サービスを使わない端末では、microG の FCM 実装経由で通知を受け取ります。</string>
     <string name="pushServiceMode">配信方法</string>
     <string name="pushServiceOpenNotificationSettings">通知設定を開く</string>
+    <string name="pushServiceResident">常駐通知を表示</string>
     <string name="pushServiceRestartNote">プッシュ設定はすぐに反映されます。通知が止まった場合はアプリを再起動してください。</string>
     <string name="pushServiceRetry">登録を再試行</string>
     <string name="pushServiceStatus">状態</string>
@@ -3739,6 +3749,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">一致する設定がありません</string>
     <string name="settingsResetAction">データベースをリセット</string>
     <string name="settingsResetDatabase">データベースをリセット</string>
+    <string name="settingsResetDatabaseDescription">この端末に保存されたメッセージ、メディア、検索履歴、下書き、ファイルを削除します。メッセージは再取得され、ログインは維持されます。</string>
     <string name="settingsResetDatabaseDone">データベースをリセットしました</string>
     <string name="settingsResetDatabaseExitHint">リセットが完了するとアプリは完全に終了します。もう一度起動してください。</string>
     <string name="settingsResetDatabaseFailed">一部のアカウントをリセットできませんでした。そのデータベースは変更されていません。</string>
@@ -4668,4 +4679,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">トリミングした動画を作成できませんでした。</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">ボイスメッセージ</string>
-    </resources>
+</resources>

@@ -5798,7 +5798,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     // rebuilds into the full album (still translucent, below).
     for (var i = 0; i < group.length; i++) {
       final member = group[i];
-      if (member.isTextFiltered && !_vm.isFilteredRevealed(member.id)) {
+      if (allowTelegramTosViolations &&
+          member.isTextFiltered &&
+          !_vm.isFilteredRevealed(member.id)) {
         return _buildMessageBubble(
           member,
           startIndex + i,
@@ -5895,10 +5897,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         targetKey: targetKey,
       ),
     );
-    // A revealed filtered album keeps the ghost family's 0.55 translucency,
-    // gated on showFilteredMessages (NOT the §1.4 flag). A deleted kept copy
-    // keeps its own ghost styling — never double-wrap (0.55 * 0.55).
-    if (MessageFilterSettings.shared.showFilteredMessages &&
+    // A revealed filtered album keeps the ghost family's 0.55 translucency.
+    if (allowTelegramTosViolations &&
+        MessageFilterSettings.shared.showFilteredMessages &&
         group.any((message) => message.isTextFiltered) &&
         !(allowTelegramTosViolations &&
             group.any((message) => message.mirrorEntry != null))) {

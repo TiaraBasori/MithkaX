@@ -272,8 +272,10 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
     WidgetsBinding.instance.addObserver(this);
     DiscardGuard.active.addListener(_syncCloseGuard);
     KeywordBlocker.shared.initialize(widget.prefs);
-    FilterRulePackStore.shared.initialize(widget.prefs);
-    MessageFilterSettings.shared.initialize(widget.prefs);
+    if (allowTelegramTosViolations) {
+      FilterRulePackStore.shared.initialize(widget.prefs);
+      MessageFilterSettings.shared.initialize(widget.prefs);
+    }
     LinkPreviewFixer.shared.initialize(widget.prefs);
     HiddenSenderStore.shared
       ..initialize(widget.prefs)
@@ -336,6 +338,7 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
         _locale,
         _autoDownload,
         _notificationPreferences,
+        FolderMutedBadgeStore.shared,
         VideoPlaybackPreferences.changes,
         _developer,
         _safetyNotice,
@@ -416,6 +419,7 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
         _presentationReloadQueued = false;
         try {
           await widget.prefs.reload();
+          FolderMutedBadgeStore.shared.initialize(widget.prefs);
           final desktopHotkeys = DesktopHotkeyController.maybeShared;
           if (desktopHotkeys != null) await desktopHotkeys.reload();
           // Inside the reload, so the listener does not echo it back.

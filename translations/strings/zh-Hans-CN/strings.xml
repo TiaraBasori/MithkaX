@@ -10,9 +10,13 @@
     <string name="aboutTitle">关于</string>
     <string name="aboutUpToDate">已是最新版本</string>
     <string name="aboutUpdateAvailable">{value1} 版本可用</string>
+    <string name="aboutUpdateChannel">更新渠道</string>
     <string name="aboutUpdateCheckFailed">无法检查更新</string>
+    <string name="aboutUpdateNightly">每夜版</string>
+    <string name="aboutUpdateOff">关闭</string>
     <string name="aboutUpdatePrereleases">检查预发布版本</string>
     <string name="aboutUpdatePrereleasesDetail">把预发布和测试版本也作为更新提供。关闭时只检查正式版本。</string>
+    <string name="aboutUpdateStable">正式版</string>
     <string name="aboutVersion">版本 {value1}</string>
     <string name="accentColorPickerSave">保存</string>
     <string name="accountBackupCopied">已复制会话</string>
@@ -1221,6 +1225,7 @@
     <string name="chatListCreateGroup">创建群聊</string>
     <string name="chatListDeleteChatQuestion">删除聊天？</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">退出“{value1}”，并从你的 Telegram 账号中删除其聊天记录？所有设备都会同步。</string>
+    <string name="chatListLocalPinAbout">置顶超过 Telegram 上限（{value1} 个）的聊天，多出的部分只保存在本设备，不会同步。</string>
     <string name="chatListLocalPinEnabled">无限置顶聊天</string>
     <string name="chatListLocalPinLimitReached">仅本机生效，可置顶超过 {value1} 个聊天。</string>
     <string name="chatListMarkAllRead">全部标为已读</string>
@@ -1338,6 +1343,7 @@
     </plurals>
     <string name="chatSearchSearching">正在搜索…</string>
     <string name="chatSearchTokenFrom">来自:</string>
+    <string name="chatSearchTokenHint">试试 from: 或 has:</string>
     <string name="chatSelectUntilHere">选择到这里</string>
     <string name="chatSelectedMessagesCount">已选择 {value1} 条消息</string>
     <string name="chatSendFailedBlocked">由于一方已屏蔽另一方，无法发送此消息。</string>
@@ -1768,6 +1774,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">继续编辑</string>
     <string name="discardDraftMessage">已输入或添加的内容将会丢失。</string>
     <string name="discardDraftTitle">放弃这份草稿？</string>
+    <string name="doubleClickIncoming">双击收到的消息</string>
+    <string name="doubleClickOutgoing">双击发送的消息</string>
     <string name="doubleTapActionNone">无</string>
     <string name="doubleTapActionSendReaction">发送回应</string>
     <string name="doubleTapIncoming">双击收到的消息</string>
@@ -1873,6 +1881,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">已下载</string>
     <string name="emojiFontNotDownloaded">未下载</string>
     <string name="emojiPanelPreview">表情符号预览</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">笑哭表情</string>
     <string name="emojiPreviewPenguin">企鹅表情预览</string>
     <string name="emojiRecentsSection">最近使用</string>
     <string name="emojiStatusClear">清除</string>
@@ -1917,13 +1926,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">该规则包下载失败。</string>
     <string name="filterRulePackMeta">{value1} 条规则 · 风险 {value2} · {value3}</string>
     <string name="filterRulePacksBroad">规则包2</string>
-    <string name="filterRulePacksDescription">规则包从元数据频道下载并汇入关键词屏蔽。启用的规则包会隐藏匹配的消息；你手动添加的关键词保持独立。所有规则包默认关闭。</string>
+    <string name="filterRulePacksDescription">点击“下载”后才会从元数据频道下载全部规则包。所有规则包默认关闭，启用后会隐藏匹配的消息。手动添加的关键词独立生效。</string>
     <string name="filterRulePacksDownload">下载</string>
     <string name="filterRulePacksEmpty">暂无可用的规则包。</string>
     <string name="filterRulePacksEnabledCount">已启用 {value1} 个</string>
     <string name="filterRulePacksLoadFailed">无法加载规则包，请检查网络后刷新。</string>
     <string name="filterRulePacksTargeted">规则包1</string>
-    <string name="filterRulePacksTitle">内置广告过滤</string>
+    <string name="filterRulePacksTitle">规则包</string>
     <string name="filterRulePacksUpdate">更新</string>
     <string name="filterRuleRiskHigh">高</string>
     <string name="filterRuleRiskLow">低</string>
@@ -2814,7 +2823,7 @@ Shall we meet in the garden tomorrow?
     <plurals name="messageGiveawayWinners">
         <item quantity="other">{count} 位中奖者</item>
     </plurals>
-<string name="messageLeaveAComment">发表评论</string>
+    <string name="messageLeaveAComment">发表评论</string>
     <string name="messageLinkCopied">链接已复制</string>
     <string name="messageLinkCopyEmail">复制邮箱</string>
     <string name="messageLinkCopyHashtag">复制标签</string>
@@ -3452,6 +3461,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">通过 microG 的 FCM 实现接收通知，适用于去 Google 化设备。</string>
     <string name="pushServiceMode">推送方式</string>
     <string name="pushServiceOpenNotificationSettings">打开系统通知设置</string>
+    <string name="pushServiceResident">显示常驻通知</string>
     <string name="pushServiceRestartNote">推送设置会立即生效；若通知停止，请重启应用。</string>
     <string name="pushServiceRetry">重试注册</string>
     <string name="pushServiceStatus">状态</string>
@@ -3739,6 +3749,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">没有匹配的设置</string>
     <string name="settingsResetAction">重置数据库</string>
     <string name="settingsResetDatabase">重置数据库</string>
+    <string name="settingsResetDatabaseDescription">删除保存在本设备上的消息、媒体、搜索记录、草稿和文件。消息会重新下载，登录状态不变。</string>
     <string name="settingsResetDatabaseDone">数据库已重置</string>
     <string name="settingsResetDatabaseExitHint">重置完成后应用会完全退出，重新打开即可。</string>
     <string name="settingsResetDatabaseFailed">部分账号未能重置，其本地数据库保持原样。</string>
@@ -4668,4 +4679,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">未能生成修剪后的视频。</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">语音消息</string>
-    </resources>
+</resources>

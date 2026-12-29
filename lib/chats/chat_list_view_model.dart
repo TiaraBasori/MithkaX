@@ -19,6 +19,7 @@ import '../app/performance_metrics.dart';
 import '../chat/media/music_playlist_service.dart';
 import '../communities/community_models.dart';
 import '../components/error_toast.dart';
+import '../config/build_flags.dart';
 import '../notifications/notification_settings_payload.dart';
 import '../notifications/scope_notification_settings.dart';
 import '../settings/chat_folder_service.dart';
@@ -168,7 +169,7 @@ class ChatListViewModel extends ChangeNotifier {
     // update; the tab strip follows the store directly.
     LocalFolderOrderStore.shared.addListener(_handleLocalFolderOrderChange);
     PlaylistFolderVisibility.shared.addListener(_handleLocalFolderOrderChange);
-    // The per-folder "hide muted unread badge" preference is a device display
+    // The app-wide "hide muted unread badge" preference is a device display
     // choice; a flip re-counts the badges without a server update.
     FolderMutedBadgeStore.shared.addListener(_handleFolderBadgePrefChange);
   }
@@ -411,6 +412,7 @@ class ChatListViewModel extends ChangeNotifier {
   /// for TDLib's own removal update (which can lag the read). Only
   /// `exclude_muted` and the explicit inclusions are consulted; invalidated
   /// whenever the folder snapshot changes so an edited rule is re-read.
+  int _folderRuleGeneration = 0;
   final Map<int, ChatFolderDraft> _folderRules = {};
   final Map<int, Future<ChatFolderDraft?>> _folderRuleLoads = {};
   final Map<int, bool> _joinedChatCache = {};
@@ -484,6 +486,7 @@ class ChatListViewModel extends ChangeNotifier {
   /// only when text rules exist, the page is large, and no prewarm is already
   /// in flight.
   Future<void> _maybePrewarmPreviewCacheForHydration(int expectedCount) async {
+    if (!allowTelegramTosViolations) return;
     if (_disposed || expectedCount < _offIsolatePreviewThreshold) return;
     final blocker = KeywordBlocker.shared;
     if (!blocker.hasTextRules) return;
@@ -537,9 +540,11 @@ class ChatListViewModel extends ChangeNotifier {
     // The device-only pin switch is live: turning it on re-derives the rows,
     // turning it off releases every row it was holding at the top.
     LocalPinStore.shared.addListener(_handleLocalPinStoreChange);
-    KeywordBlocker.shared.addListener(_onTextFilterPolicyChanged);
-    MessageFilterSettings.shared.addListener(_onTextFilterPolicyChanged);
-    FilterPreviewResolver.shared.addListener(_onFilterPreviewResolved);
+    if (allowTelegramTosViolations) {
+      KeywordBlocker.shared.addListener(_onTextFilterPolicyChanged);
+      MessageFilterSettings.shared.addListener(_onTextFilterPolicyChanged);
+      FilterPreviewResolver.shared.addListener(_onFilterPreviewResolved);
+    }
     if (LocalPinStore.shared.unlimitedEnabled) {
       unawaited(_refreshPinCap());
       _scheduleLocalPinSync();
@@ -689,9 +694,11 @@ class ChatListViewModel extends ChangeNotifier {
     // Also strands any bulk read whose requests are still in flight.
     _bulkReadGeneration++;
     LocalPinStore.shared.removeListener(_handleLocalPinStoreChange);
-    KeywordBlocker.shared.removeListener(_onTextFilterPolicyChanged);
-    MessageFilterSettings.shared.removeListener(_onTextFilterPolicyChanged);
-    FilterPreviewResolver.shared.removeListener(_onFilterPreviewResolved);
+    if (allowTelegramTosViolations) {
+      KeywordBlocker.shared.removeListener(_onTextFilterPolicyChanged);
+      MessageFilterSettings.shared.removeListener(_onTextFilterPolicyChanged);
+      FilterPreviewResolver.shared.removeListener(_onFilterPreviewResolved);
+    }
     LocalFolderOrderStore.shared.removeListener(_handleLocalFolderOrderChange);
     PlaylistFolderVisibility.shared.removeListener(
       _handleLocalFolderOrderChange,
@@ -710,6 +717,8 @@ class ChatListViewModel extends ChangeNotifier {
     _localPinSyncTimer = null;
     _localPinPruneTimer?.cancel();
     _localPinPruneTimer = null;
+    _previewRefreshTimer?.cancel();
+    _previewRefreshTimer = null;
     super.dispose();
   }
 
@@ -802,6 +811,7 @@ class ChatListViewModel extends ChangeNotifier {
     _lastChatFolders = object;
     // A snapshot can follow a folder edit; drop the cached rules so the next
     // read re-checks the current `exclude_muted` / inclusion rules.
+    _folderRuleGeneration++;
     _folderRules.clear();
     _folderRuleLoads.clear();
     final raw =
@@ -1240,7 +1250,9 @@ class ChatListViewModel extends ChangeNotifier {
       });
       if (_disposed) return;
       final ids = res.int64Array('chat_ids') ?? const <int>[];
-      await _maybePrewarmPreviewCacheForHydration(ids.length);
+      if (allowTelegramTosViolations) {
+        await _maybePrewarmPreviewCacheForHydration(ids.length);
+      }
       await Future.wait<void>([
         for (final id in ids)
           _ensureChatLoaded(id, refresh: shouldRefreshExisting),
@@ -2651,7 +2663,7 @@ class ChatListViewModel extends ChangeNotifier {
             final content = last.obj('content');
             if (content != null) {
               final raw = TDParse.messageText(content, isChannel: isChannel);
-              _rawPreviewTexts[id] = raw;
+              if (allowTelegramTosViolations) _rawPreviewTexts[id] = raw;
               s.lastMessage = _previewText(
                 raw,
                 chatId: id,
@@ -2667,12 +2679,14 @@ class ChatListViewModel extends ChangeNotifier {
             s.lastChatMessage = null;
             s.lastSender = null;
             _lastSenderKeys[id] = null;
-            _rawPreviewTexts.remove(id);
-            _previewFallbacks.remove(id);
+            if (allowTelegramTosViolations) {
+              _rawPreviewTexts.remove(id);
+              _previewFallbacks.remove(id);
+            }
           }
         });
         _resolveSenderIfNeeded(id, update.obj('last_message'));
-        _applyPreviewSender(id);
+        if (allowTelegramTosViolations) _applyPreviewSender(id);
         _scheduleResort(chatId: id);
 
       case 'updateChatPosition':
@@ -2846,10 +2860,12 @@ class ChatListViewModel extends ChangeNotifier {
         if (chatId == null || supergroup == null) return;
         final joined = isJoinedMemberStatus(supergroup.obj('status'));
         _joinedChatCache[chatId] = joined;
-        final managed = isManagedMemberStatus(supergroup.obj('status'));
-        if (_managedChatCache[chatId] != managed) {
-          _managedChatCache[chatId] = managed;
-          _refreshPreview(chatId);
+        if (allowTelegramTosViolations) {
+          final managed = isManagedMemberStatus(supergroup.obj('status'));
+          if (_managedChatCache[chatId] != managed) {
+            _managedChatCache[chatId] = managed;
+            _refreshPreview(chatId);
+          }
         }
         final needsReclassification =
             (joined && _communityDirectoryChats.containsKey(chatId)) ||
@@ -2928,13 +2944,18 @@ class ChatListViewModel extends ChangeNotifier {
     if (cached != null) return Future<ChatFolderDraft?>.value(cached);
     final existing = _folderRuleLoads[folderId];
     if (existing != null) return existing;
+    final generation = _folderRuleGeneration;
     final load = () async {
       try {
         final raw = await _chatListQuery({
           '@type': 'getChatFolder',
           'chat_folder_id': folderId,
         });
-        if (_disposed) return null;
+        if (_disposed ||
+            generation != _folderRuleGeneration ||
+            raw.type != 'chatFolder') {
+          return null;
+        }
         final draft = ChatFolderDraft.fromRaw(raw);
         _folderRules[folderId] = draft;
         return draft;
@@ -2971,12 +2992,23 @@ class ChatListViewModel extends ChangeNotifier {
     int id,
     List<int> folderIds,
   ) async {
+    final generation = _folderRuleGeneration;
+    final slot = accountSlot ?? _client.activeSlot;
+    final drafts = await Future.wait(folderIds.map(_folderRulesFor));
+    if (_disposed ||
+        generation != _folderRuleGeneration ||
+        slot != (accountSlot ?? _client.activeSlot)) {
+      return;
+    }
     var removed = false;
-    for (final folderId in folderIds) {
-      final rules = await _folderRulesFor(folderId);
-      if (_disposed) return;
+    for (final (index, folderId) in folderIds.indexed) {
+      final rules = drafts[index];
       if (rules == null || !rules.excludeMuted) continue;
-      if (rules.includedChatIds.contains(id)) continue;
+      if (rules.includedChatIds.contains(id) ||
+          rules.pinnedChatIds.contains(id) ||
+          _folderPins[folderId]?[id] == true) {
+        continue;
+      }
       // State may have changed while the rules were loading: a new mention
       // arrived, the chat was unmuted, or TDLib's own removal already landed.
       final chat = _map[id];
@@ -3136,7 +3168,9 @@ class ChatListViewModel extends ChangeNotifier {
       }
     }
     if (_meId != null) summary.isSavedMessages = summary.peerUserId == _meId;
-    _rawPreviewTexts[summary.id] = summary.lastMessage;
+    if (allowTelegramTosViolations) {
+      _rawPreviewTexts[summary.id] = summary.lastMessage;
+    }
     summary.lastMessage = _previewText(
       summary.lastMessage,
       chatId: summary.id,
@@ -3157,7 +3191,7 @@ class ChatListViewModel extends ChangeNotifier {
       _resolvePeerIfNeeded(summary);
       _applyPositions(summary.id, raw.objects('positions'));
       _resolveSenderIfNeeded(summary.id, raw.obj('last_message'));
-      _applyPreviewSender(summary.id);
+      if (allowTelegramTosViolations) _applyPreviewSender(summary.id);
       final communityId = _communityByChat[summary.id];
       if (communityId != null) {
         _verifyCommunityChatIsPublic(summary.id, communityId);
@@ -3179,14 +3213,16 @@ class ChatListViewModel extends ChangeNotifier {
     _resolvePeerIfNeeded(summary);
     _applyPositions(summary.id, raw.objects('positions'));
     _resolveSenderIfNeeded(summary.id, raw.obj('last_message'));
-    _applyPreviewSender(summary.id);
+    if (allowTelegramTosViolations) _applyPreviewSender(summary.id);
     _scheduleResort(chatId: summary.id);
 
     if (summary.kind != ChatKind.group && summary.kind != ChatKind.channel) {
       return;
     }
     unawaited(_verifyMembershipAfterIngest(summary, raw));
-    unawaited(_resolveManagedStatusIfNeeded(summary, raw));
+    if (allowTelegramTosViolations) {
+      unawaited(_resolveManagedStatusIfNeeded(summary, raw));
+    }
   }
 
   /// Caches whether the account manages this group/channel so the preview
@@ -3196,6 +3232,7 @@ class ChatListViewModel extends ChangeNotifier {
     ChatSummary summary,
     Map<String, dynamic> raw,
   ) async {
+    if (!allowTelegramTosViolations) return;
     if (_managedChatCache.containsKey(summary.id)) return;
     if (!_resolvingManaged.add(summary.id)) return;
     try {
@@ -3497,6 +3534,11 @@ class ChatListViewModel extends ChangeNotifier {
   }) {
     final hidden =
         chatId != null && HiddenSenderStore.shared.hides(senderId, chatId);
+    if (!allowTelegramTosViolations) {
+      return hidden || KeywordBlocker.shared.matches(text)
+          ? AppStringKeys.chatListBlockedPlaceholder
+          : text;
+    }
     if (hidden) {
       _previewFallbacks.remove(chatId);
       return AppStringKeys.chatListBlockedPlaceholder;
@@ -3519,11 +3561,16 @@ class ChatListViewModel extends ChangeNotifier {
     // no unfiltered message) the placeholder stays.
     if (chatId != null) {
       final messageId = lastMessageId ?? _map[chatId]?.lastMessageId ?? 0;
+      final owner = _pinWriteOwner();
+      if (!_writeOwnerIsLive(owner)) {
+        _previewFallbacks.remove(chatId);
+        return AppStringKeys.chatListBlockedPlaceholder;
+      }
       final resolver = FilterPreviewResolver.shared;
       final fallback = resolver.fallbackFor(
         chatId,
         messageId,
-        accountSlot: accountSlot,
+        clientId: owner.clientId,
       );
       if (fallback != null) {
         _previewFallbacks[chatId] = fallback;
@@ -3534,8 +3581,13 @@ class ChatListViewModel extends ChangeNotifier {
         chatId: chatId,
         lastMessageId: messageId,
         isChannel: kind == ChatKind.channel,
-        query: _chatListQuery,
-        accountSlot: accountSlot,
+        query: (request) {
+          if (!_writeOwnerIsLive(owner)) {
+            throw StateError('Preview owner changed');
+          }
+          return owner.query(request);
+        },
+        clientId: owner.clientId,
       );
     }
     return AppStringKeys.chatListBlockedPlaceholder;
@@ -3562,6 +3614,7 @@ class ChatListViewModel extends ChangeNotifier {
   /// When the preview shows a fallback message, the sender prefix must name
   /// that message's author, not the filtered last message's.
   void _applyPreviewSender(int id) {
+    if (!allowTelegramTosViolations) return;
     final fallback = _previewFallbacks[id];
     if (fallback == null) return;
     _resolveSenderIfNeeded(
@@ -3575,6 +3628,7 @@ class ChatListViewModel extends ChangeNotifier {
 
   /// Re-derives one chat's preview from its stored unfiltered text.
   void _refreshPreview(int id) {
+    if (!allowTelegramTosViolations) return;
     final summary = _map[id];
     final raw = _rawPreviewTexts[id];
     if (summary == null || raw == null) return;
@@ -3606,12 +3660,12 @@ class ChatListViewModel extends ChangeNotifier {
   }
 
   void _onTextFilterPolicyChanged() {
-    if (_disposed) return;
+    if (!allowTelegramTosViolations || _disposed) return;
     _schedulePreviewRefresh(all: true);
   }
 
   void _onFilterPreviewResolved() {
-    if (_disposed) return;
+    if (!allowTelegramTosViolations || _disposed) return;
     final resolver = FilterPreviewResolver.shared;
     if (resolver.lastNotifyChangedAllChats) {
       // A rule/policy clear also notifies _onTextFilterPolicyChanged; both
@@ -3621,9 +3675,9 @@ class ChatListViewModel extends ChangeNotifier {
     }
     // Only the chat(s) whose fallback actually landed need a refresh — not
     // every chat on every resolved window.
-    final slot = accountSlot ?? -1;
-    for (final (changedSlot, id) in resolver.lastNotifyChangedChats) {
-      if (changedSlot != slot) continue;
+    final clientId = _pinWriteOwner().clientId ?? -1;
+    for (final (changedClient, id) in resolver.lastNotifyChangedChats) {
+      if (changedClient != clientId) continue;
       _schedulePreviewRefresh(chatId: id);
     }
   }
@@ -3668,7 +3722,7 @@ class ChatListViewModel extends ChangeNotifier {
   int get debugPreviewRefreshChatVisits => _previewRefreshChatVisits;
 
   void _schedulePreviewRefresh({bool all = false, int? chatId}) {
-    if (_disposed) return;
+    if (!allowTelegramTosViolations || _disposed) return;
     if (_previewPrewarmInFlightRevision != -1) {
       // A prewarm flight is running: what lands while it runs joins the
       // scope its landing drains, instead of scheduling a competing pass
@@ -3692,6 +3746,7 @@ class ChatListViewModel extends ChangeNotifier {
     _previewRefreshTimer?.cancel();
     _previewRefreshTimer = null;
     if (_disposed) return;
+    if (!allowTelegramTosViolations) return;
     final ids = _previewRefreshAll
         ? _rawPreviewTexts.keys.toList()
         : _previewRefreshIds.toList();
@@ -3702,7 +3757,8 @@ class ChatListViewModel extends ChangeNotifier {
     final revision = blocker.rulesRevision;
     if (ids.length >= _offIsolatePreviewThreshold &&
         blocker.hasTextRules &&
-        revision != _previewCacheWarmRevision &&
+        (revision != _previewCacheWarmRevision ||
+            blocker.exceedsCacheCapacity(ids.length)) &&
         revision != _previewPrewarmInFlightRevision) {
       _prewarmPreviewCache(ids, revision);
       return;
@@ -3720,6 +3776,7 @@ class ChatListViewModel extends ChangeNotifier {
   /// revision + generation: a newer rule change during the computation
   /// supersedes it, and the pass simply retries then.
   void _prewarmPreviewCache(List<int> ids, int revision) {
+    if (!allowTelegramTosViolations) return;
     _previewPrewarmInFlightRevision = revision;
     final generation = ++_previewPrewarmGeneration;
     _previewRefreshPrewarmPendingAll = true;
@@ -3729,21 +3786,20 @@ class ChatListViewModel extends ChangeNotifier {
       texts.add(fallback.text);
     }
     final payload = (blocker.keywords, blocker.packRules, texts);
-    final syncEvaluationsBefore = blocker.debugMatchEvaluations;
     unawaited(
       _runPreviewSnapshot(payload).then((results) {
         if (_previewPrewarmInFlightRevision == revision) {
           _previewPrewarmInFlightRevision = -1;
         }
         if (_disposed || generation != _previewPrewarmGeneration) return;
-        if (blocker.rulesRevision != revision) return;
-        blocker.seedMatchCache(results, revision: revision);
+        if (blocker.rulesRevision != revision) {
+          // A rule update joined this flight. Do not lose its refresh.
+          _previewRefreshPendingIds.clear();
+          _previewRefreshPrewarmPendingAll = false;
+          _schedulePreviewRefresh(all: true);
+          return;
+        }
         _previewCacheWarmRevision = revision;
-        AppPerformanceMetrics.chatListPreviewPrewarm(
-          prewarmedTexts: results.length,
-          syncEvaluations:
-              blocker.debugMatchEvaluations - syncEvaluationsBefore,
-        );
         // Re-read the scope owed by now: notifications that landed while the
         // isolate ran keep adding to it, and superseded ones stay stale.
         final pendingAll = _previewRefreshPrewarmPendingAll;
@@ -3751,8 +3807,12 @@ class ChatListViewModel extends ChangeNotifier {
         final pendingIds = _previewRefreshPendingIds.toList();
         _previewRefreshPendingIds.clear();
         _previewRefreshPasses++;
-        _runPreviewRefreshNow(
-          pendingAll ? _rawPreviewTexts.keys.toList() : pendingIds,
+        blocker.withMatchSnapshot(
+          results,
+          revision: revision,
+          rebuild: () => _runPreviewRefreshNow(
+            pendingAll ? _rawPreviewTexts.keys.toList() : pendingIds,
+          ),
         );
       }),
     );

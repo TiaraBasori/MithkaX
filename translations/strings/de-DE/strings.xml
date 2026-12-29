@@ -10,9 +10,13 @@
     <string name="aboutTitle">Info</string>
     <string name="aboutUpToDate">Mithka X ist aktuell</string>
     <string name="aboutUpdateAvailable">Version {value1} ist verfügbar</string>
+    <string name="aboutUpdateChannel">Update-Kanal</string>
     <string name="aboutUpdateCheckFailed">Suche nach Updates fehlgeschlagen</string>
+    <string name="aboutUpdateNightly">Nightly</string>
+    <string name="aboutUpdateOff">Aus</string>
     <string name="aboutUpdatePrereleases">Vorabversionen suchen</string>
     <string name="aboutUpdatePrereleasesDetail">Auch Release-Kandidaten und Beta-Builds als Update anbieten. Aus: nur offizielle Releases.</string>
+    <string name="aboutUpdateStable">Stabil</string>
     <string name="aboutVersion">Version {value1}</string>
     <string name="accentColorPickerSave">Speichern</string>
     <string name="accountBackupCopied">Sitzung kopiert</string>
@@ -1222,6 +1226,7 @@
     <string name="chatListCreateGroup">Gruppe erstellen</string>
     <string name="chatListDeleteChatQuestion">Chat löschen?</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">„{value1}“ verlassen und den Verlauf aus deinem Telegram-Konto auf allen Geräten löschen?</string>
+    <string name="chatListLocalPinAbout">Mehr Chats anheften, als das Telegram-Limit von {value1} erlaubt. Zusätzliche bleiben nur auf diesem Gerät und werden nicht synchronisiert.</string>
     <string name="chatListLocalPinEnabled">Unbegrenzt angeheftete Chats</string>
     <string name="chatListLocalPinLimitReached">Nur auf diesem Gerät; hefte mehr als {value1} Chats an.</string>
     <string name="chatListMarkAllRead">Alle als gelesen markieren</string>
@@ -1341,6 +1346,7 @@
     </plurals>
     <string name="chatSearchSearching">Suche läuft…</string>
     <string name="chatSearchTokenFrom">von:</string>
+    <string name="chatSearchTokenHint">Versuche from: oder has:</string>
     <string name="chatSelectUntilHere">Bis hier auswählen</string>
     <string name="chatSelectedMessagesCount">{value1} Nachrichten ausgewählt</string>
     <string name="chatSendFailedBlocked">Diese Nachricht kann nicht gesendet werden, weil eine Seite die andere blockiert hat.</string>
@@ -1776,6 +1782,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">Weiter bearbeiten</string>
     <string name="discardDraftMessage">Was du geschrieben oder hinzugefügt hast, geht verloren.</string>
     <string name="discardDraftTitle">Entwurf verwerfen?</string>
+    <string name="doubleClickIncoming">Doppelklick auf eingehende Nachrichten</string>
+    <string name="doubleClickOutgoing">Doppelklick auf gesendete Nachrichten</string>
     <string name="doubleTapActionNone">Keine</string>
     <string name="doubleTapActionSendReaction">Reaktion senden</string>
     <string name="doubleTapIncoming">Doppeltippen auf empfangene Nachrichten</string>
@@ -1881,6 +1889,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">Heruntergeladen</string>
     <string name="emojiFontNotDownloaded">Nicht heruntergeladen</string>
     <string name="emojiPanelPreview">Emoji-Vorschau</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">Gesicht mit Freudentränen</string>
     <string name="emojiPreviewPenguin">Pinguin-Emoji-Vorschau</string>
     <string name="emojiRecentsSection">Zuletzt verwendet</string>
     <string name="emojiStatusClear">Entfernen</string>
@@ -1925,13 +1934,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">Dieses Regelpaket konnte nicht heruntergeladen werden.</string>
     <string name="filterRulePackMeta">{value1} Regeln · Risiko {value2} · {value3}</string>
     <string name="filterRulePacksBroad">Regelpaket 2</string>
-    <string name="filterRulePacksDescription">Regelpakete werden aus dem Metadaten-Kanal heruntergeladen und in den Keyword-Blocker eingespeist. Aktivierte Pakete blenden passende Nachrichten aus; deine manuellen Keywords bleiben separat. Alle Pakete sind standardmäßig deaktiviert.</string>
+    <string name="filterRulePacksDescription">Mit „Herunterladen“ lädst du alle Regelpakete aus dem Metadaten-Kanal. Jedes Paket ist zunächst deaktiviert und blendet nach dem Aktivieren passende Nachrichten aus. Deine eigenen Schlüsselwörter gelten unabhängig davon.</string>
     <string name="filterRulePacksDownload">Herunterladen</string>
     <string name="filterRulePacksEmpty">Keine Regelpakete verfügbar.</string>
     <string name="filterRulePacksEnabledCount">{value1} aktiviert</string>
     <string name="filterRulePacksLoadFailed">Regelpakete konnten nicht geladen werden. Prüfe deine Verbindung und aktualisiere dann.</string>
     <string name="filterRulePacksTargeted">Regelpaket 1</string>
-    <string name="filterRulePacksTitle">Integrierter Werbefilter</string>
+    <string name="filterRulePacksTitle">Regelpakete</string>
     <string name="filterRulePacksUpdate">Aktualisieren</string>
     <string name="filterRuleRiskHigh">Hoch</string>
     <string name="filterRuleRiskLow">Niedrig</string>
@@ -2830,7 +2839,7 @@ Shall we meet in the garden tomorrow?
         <item quantity="one">{count} Gewinner</item>
         <item quantity="other">{count} Gewinner</item>
     </plurals>
-<string name="messageLeaveAComment">Kommentar hinterlassen</string>
+    <string name="messageLeaveAComment">Kommentar hinterlassen</string>
     <string name="messageLinkCopied">Link kopiert</string>
     <string name="messageLinkCopyEmail">E-Mail kopieren</string>
     <string name="messageLinkCopyHashtag">Hashtag kopieren</string>
@@ -3473,6 +3482,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">Benachrichtigungen über die FCM-Implementierung von microG auf Geräten ohne Google-Dienste zustellen.</string>
     <string name="pushServiceMode">Zustellungsart</string>
     <string name="pushServiceOpenNotificationSettings">Benachrichtigungseinstellungen öffnen</string>
+    <string name="pushServiceResident">Dauerhafte Benachrichtigung anzeigen</string>
     <string name="pushServiceRestartNote">Push-Änderungen gelten sofort. Falls Benachrichtigungen ausbleiben, starte die App neu.</string>
     <string name="pushServiceRetry">Registrierung wiederholen</string>
     <string name="pushServiceStatus">Status</string>
@@ -3760,6 +3770,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">Keine passenden Einstellungen</string>
     <string name="settingsResetAction">Datenbank zurücksetzen</string>
     <string name="settingsResetDatabase">Datenbank zurücksetzen</string>
+    <string name="settingsResetDatabaseDescription">Löscht auf diesem Gerät gespeicherte Nachrichten, Medien, Suchverlauf, Entwürfe und Dateien. Nachrichten werden neu geladen, du bleibst angemeldet.</string>
     <string name="settingsResetDatabaseDone">Datenbank zurückgesetzt</string>
     <string name="settingsResetDatabaseExitHint">Die App wird nach dem Zurücksetzen vollständig beendet. Öffne sie danach erneut.</string>
     <string name="settingsResetDatabaseFailed">Einige Konten konnten nicht zurückgesetzt werden; ihre Datenbanken blieben unverändert.</string>
@@ -4692,4 +4703,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">Das zugeschnittene Video wurde nicht erstellt.</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">Sprachnachricht</string>
-    </resources>
+</resources>

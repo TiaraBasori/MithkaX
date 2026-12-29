@@ -2117,6 +2117,7 @@ extension _ChatViewScrollSession on _ChatViewState {
 
   void _setScrollTarget(int? messageId, {bool forceNavigation = false}) {
     if (forceNavigation || _scrollTargetId != messageId) {
+      if (messageId != null) _search.cancelDateLookup();
       ++_scrollTargetGeneration;
     }
     if (messageId != null) {

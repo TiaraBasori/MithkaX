@@ -177,8 +177,6 @@ void main() {
           add.center.dy,
           moreOrLessEquals(tester.getCenter(find.text('Work')).dy, epsilon: 1),
         );
-        // Duo keeps the row gap, so the 44pt target stays below the avatar
-        // row and clear of the corner cluster.
         expect(add.top, greaterThan(tester.getRect(_avatar).bottom));
         expect(tester.getRect(_tabs).right, lessThanOrEqualTo(add.left));
         // The tabs fade out before they reach the +.

@@ -10,9 +10,13 @@
     <string name="aboutTitle">Acerca de</string>
     <string name="aboutUpToDate">Mithka X está actualizado</string>
     <string name="aboutUpdateAvailable">La versión {value1} está disponible</string>
+    <string name="aboutUpdateChannel">Canal de actualización</string>
     <string name="aboutUpdateCheckFailed">No se pudieron buscar actualizaciones</string>
+    <string name="aboutUpdateNightly">Nocturno</string>
+    <string name="aboutUpdateOff">Desactivado</string>
     <string name="aboutUpdatePrereleases">Buscar versiones preliminares</string>
     <string name="aboutUpdatePrereleasesDetail">Ofrecer también versiones candidatas y beta como actualizaciones. Desactivado: solo versiones oficiales.</string>
+    <string name="aboutUpdateStable">Estable</string>
     <string name="aboutVersion">Versión {value1}</string>
     <string name="accentColorPickerSave">Guardar</string>
     <string name="accountBackupCopied">Sesión copiada</string>
@@ -1222,6 +1226,7 @@
     <string name="chatListCreateGroup">Crear grupo</string>
     <string name="chatListDeleteChatQuestion">¿Eliminar chat?</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">¿Salir de «{value1}» y eliminar su historial de tu cuenta de Telegram en todos tus dispositivos?</string>
+    <string name="chatListLocalPinAbout">Fija más chats que el límite de {value1} de Telegram. Los fijados adicionales se quedan en este dispositivo y no se sincronizan.</string>
     <string name="chatListLocalPinEnabled">Chats fijados sin límite</string>
     <string name="chatListLocalPinLimitReached">Solo en este dispositivo; fija más de {value1} chats.</string>
     <string name="chatListMarkAllRead">Marcar todo como leído</string>
@@ -1341,6 +1346,7 @@
     </plurals>
     <string name="chatSearchSearching">Buscando…</string>
     <string name="chatSearchTokenFrom">de:</string>
+    <string name="chatSearchTokenHint">Prueba from: o has:</string>
     <string name="chatSelectUntilHere">Seleccionar hasta aquí</string>
     <string name="chatSelectedMessagesCount">{value1} mensajes seleccionados</string>
     <string name="chatSendFailedBlocked">No se puede enviar este mensaje porque una de las dos personas bloqueó a la otra.</string>
@@ -1776,6 +1782,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">Seguir editando</string>
     <string name="discardDraftMessage">Se perderá lo que has escrito o añadido.</string>
     <string name="discardDraftTitle">¿Descartar este borrador?</string>
+    <string name="doubleClickIncoming">Doble clic en mensajes recibidos</string>
+    <string name="doubleClickOutgoing">Doble clic en mensajes enviados</string>
     <string name="doubleTapActionNone">Ninguna</string>
     <string name="doubleTapActionSendReaction">Enviar reacción</string>
     <string name="doubleTapIncoming">Doble toque en mensajes recibidos</string>
@@ -1881,6 +1889,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">Descargada</string>
     <string name="emojiFontNotDownloaded">No descargada</string>
     <string name="emojiPanelPreview">Vista previa del emoji</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">Cara llorando de risa</string>
     <string name="emojiPreviewPenguin">Vista previa del emoji de pingüino</string>
     <string name="emojiRecentsSection">Usados recientemente</string>
     <string name="emojiStatusClear">Borrar</string>
@@ -1925,13 +1934,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">No se pudo descargar este paquete de reglas.</string>
     <string name="filterRulePackMeta">{value1} reglas · riesgo {value2} · {value3}</string>
     <string name="filterRulePacksBroad">Paquete de reglas 2</string>
-    <string name="filterRulePacksDescription">Los paquetes de reglas se descargan del canal de metadatos y se aplican al bloqueador de palabras clave. Los paquetes activados ocultan los mensajes coincidentes; tus palabras clave manuales se mantienen aparte. Todos los paquetes están desactivados por defecto.</string>
+    <string name="filterRulePacksDescription">Pulsa Descargar para obtener todos los paquetes de reglas del canal de metadatos. Cada paquete está desactivado por defecto y oculta los mensajes coincidentes al activarlo. Tus palabras clave se aplican por separado.</string>
     <string name="filterRulePacksDownload">Descargar</string>
     <string name="filterRulePacksEmpty">No hay paquetes de reglas disponibles.</string>
     <string name="filterRulePacksEnabledCount">{value1} activado(s)</string>
     <string name="filterRulePacksLoadFailed">No se pudieron cargar los paquetes de reglas. Comprueba tu conexión y actualiza.</string>
     <string name="filterRulePacksTargeted">Paquete de reglas 1</string>
-    <string name="filterRulePacksTitle">Filtro de anuncios integrado</string>
+    <string name="filterRulePacksTitle">Paquetes de reglas</string>
     <string name="filterRulePacksUpdate">Actualizar</string>
     <string name="filterRuleRiskHigh">Alto</string>
     <string name="filterRuleRiskLow">Bajo</string>
@@ -2830,7 +2839,7 @@ Shall we meet in the garden tomorrow?
         <item quantity="one">{count} ganador</item>
         <item quantity="other">{count} ganadores</item>
     </plurals>
-<string name="messageLeaveAComment">Deja un comentario</string>
+    <string name="messageLeaveAComment">Deja un comentario</string>
     <string name="messageLinkCopied">Enlace copiado</string>
     <string name="messageLinkCopyEmail">Copiar correo</string>
     <string name="messageLinkCopyHashtag">Copiar hashtag</string>
@@ -3473,6 +3482,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">Recibir notificaciones mediante la implementación FCM de microG en dispositivos sin servicios de Google.</string>
     <string name="pushServiceMode">Método de entrega</string>
     <string name="pushServiceOpenNotificationSettings">Abrir ajustes de notificaciones</string>
+    <string name="pushServiceResident">Mostrar notificación permanente</string>
     <string name="pushServiceRestartNote">Los cambios se aplican al instante. Si las notificaciones se detienen, reinicia la app.</string>
     <string name="pushServiceRetry">Reintentar el registro</string>
     <string name="pushServiceStatus">Estado</string>
@@ -3760,6 +3770,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">No hay ajustes coincidentes</string>
     <string name="settingsResetAction">Restablecer base de datos</string>
     <string name="settingsResetDatabase">Restablecer base de datos</string>
+    <string name="settingsResetDatabaseDescription">Borra los mensajes, archivos multimedia, búsquedas, borradores y archivos guardados en este dispositivo. Los mensajes se descargan de nuevo y la sesión sigue abierta.</string>
     <string name="settingsResetDatabaseDone">Base de datos restablecida</string>
     <string name="settingsResetDatabaseExitHint">La aplicación se cerrará por completo al terminar el restablecimiento. Vuelve a abrirla para continuar.</string>
     <string name="settingsResetDatabaseFailed">Algunas cuentas no se pudieron restablecer; sus bases de datos quedaron intactas.</string>
@@ -4692,4 +4703,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">No se creó el vídeo recortado.</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">Mensaje de voz</string>
-    </resources>
+</resources>

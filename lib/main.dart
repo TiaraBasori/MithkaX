@@ -344,8 +344,10 @@ Future<void> _bootstrapAndRunApp() async {
   ComposerPanelKeyboardMetrics.instance.initialize(prefs);
   DesktopHotkeyController.initializeShared(prefs, replace: true);
   KeywordBlocker.shared.initialize(prefs);
-  FilterRulePackStore.shared.initialize(prefs);
-  MessageFilterSettings.shared.initialize(prefs);
+  if (allowTelegramTosViolations) {
+    FilterRulePackStore.shared.initialize(prefs);
+    MessageFilterSettings.shared.initialize(prefs);
+  }
   LinkPreviewFixer.shared.initialize(prefs);
   HiddenSenderStore.shared.initialize(prefs);
   AppHaptics.shared.initialize(prefs);
@@ -735,6 +737,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
         _desktopSettingsReloadQueued = false;
         await widget.prefs.reload();
         await DesktopHotkeyController.shared.reload();
+        FolderMutedBadgeStore.shared.initialize(widget.prefs);
         NotificationPreferences.shared.initialize(widget.prefs);
         if (!mounted) return;
 
@@ -787,8 +790,10 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
 
         _autoDownload.initialize(widget.prefs);
         KeywordBlocker.shared.initialize(widget.prefs);
-        FilterRulePackStore.shared.initialize(widget.prefs);
-        MessageFilterSettings.shared.initialize(widget.prefs);
+        if (allowTelegramTosViolations) {
+          FilterRulePackStore.shared.initialize(widget.prefs);
+          MessageFilterSettings.shared.initialize(widget.prefs);
+        }
         HiddenSenderStore.shared.initialize(widget.prefs);
         CountryMessageFilter.shared.initialize(widget.prefs);
         GroupScheduledDeletionController.shared.initialize(widget.prefs);

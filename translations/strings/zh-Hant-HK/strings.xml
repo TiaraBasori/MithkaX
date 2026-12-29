@@ -10,9 +10,13 @@
     <string name="aboutTitle">關於</string>
     <string name="aboutUpToDate">已是最新版本</string>
     <string name="aboutUpdateAvailable">{value1} 版本可用</string>
+    <string name="aboutUpdateChannel">更新頻道</string>
     <string name="aboutUpdateCheckFailed">無法檢查更新</string>
+    <string name="aboutUpdateNightly">每夜版</string>
+    <string name="aboutUpdateOff">關閉</string>
     <string name="aboutUpdatePrereleases">檢查預發佈版本</string>
     <string name="aboutUpdatePrereleasesDetail">把預發佈與測試版本也作為更新提供。關閉時只檢查正式版本。</string>
+    <string name="aboutUpdateStable">正式版</string>
     <string name="aboutVersion">版本 {value1}</string>
     <string name="accentColorPickerSave">儲存</string>
     <string name="accountBackupCopied">已複製工作階段</string>
@@ -1221,6 +1225,7 @@
     <string name="chatListCreateGroup">建立群組</string>
     <string name="chatListDeleteChatQuestion">刪除聊天？</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">離開「{value1}」並在所有裝置上刪除你的 Telegram 帳户中的聊天記錄？</string>
+    <string name="chatListLocalPinAbout">置頂超過 Telegram 上限（{value1} 個）的聊天，多出的部分只保存在本裝置，不會同步。</string>
     <string name="chatListLocalPinEnabled">無限置頂聊天</string>
     <string name="chatListLocalPinLimitReached">僅本機生效，可置頂超過 {value1} 個聊天。</string>
     <string name="chatListMarkAllRead">全部標為已讀</string>
@@ -1338,6 +1343,7 @@
     </plurals>
     <string name="chatSearchSearching">正在搜尋…</string>
     <string name="chatSearchTokenFrom">來自:</string>
+    <string name="chatSearchTokenHint">試試 from: 或 has:</string>
     <string name="chatSelectUntilHere">選取到這裏</string>
     <string name="chatSelectedMessagesCount">已選取 {value1} 則訊息</string>
     <string name="chatSendFailedBlocked">由於一方已封鎖另一方，無法傳送此訊息。</string>
@@ -1768,6 +1774,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">繼續編輯</string>
     <string name="discardDraftMessage">已輸入或加入的內容將會遺失。</string>
     <string name="discardDraftTitle">捨棄這份草稿？</string>
+    <string name="doubleClickIncoming">按兩下收到的訊息</string>
+    <string name="doubleClickOutgoing">按兩下傳送的訊息</string>
     <string name="doubleTapActionNone">無</string>
     <string name="doubleTapActionSendReaction">傳送回應</string>
     <string name="doubleTapIncoming">雙擊收到的訊息</string>
@@ -1873,6 +1881,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">已下載</string>
     <string name="emojiFontNotDownloaded">未下載</string>
     <string name="emojiPanelPreview">表情符號預覽</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">笑到流淚表情</string>
     <string name="emojiPreviewPenguin">企鵝表情預覽</string>
     <string name="emojiRecentsSection">最近使用</string>
     <string name="emojiStatusClear">清除</string>
@@ -1917,13 +1926,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">此規則包下載失敗。</string>
     <string name="filterRulePackMeta">{value1} 條規則 · 風險 {value2} · {value3}</string>
     <string name="filterRulePacksBroad">規則包2</string>
-    <string name="filterRulePacksDescription">規則包從中繼資料頻道下載並匯入關鍵詞封鎖。啟用的規則包會隱藏符合的訊息；你手動新增的關鍵詞保持獨立。所有規則包預設關閉。</string>
+    <string name="filterRulePacksDescription">按「下載」後才會從中繼資料頻道下載所有規則包。所有規則包預設關閉，啟用後會隱藏符合的訊息。手動新增的關鍵詞獨立生效。</string>
     <string name="filterRulePacksDownload">下載</string>
     <string name="filterRulePacksEmpty">暫無可用的規則包。</string>
     <string name="filterRulePacksEnabledCount">已啟用 {value1} 個</string>
     <string name="filterRulePacksLoadFailed">無法載入規則包，請檢查網絡後重新整理。</string>
     <string name="filterRulePacksTargeted">規則包1</string>
-    <string name="filterRulePacksTitle">內置廣告過濾</string>
+    <string name="filterRulePacksTitle">規則包</string>
     <string name="filterRulePacksUpdate">更新</string>
     <string name="filterRuleRiskHigh">高</string>
     <string name="filterRuleRiskLow">低</string>
@@ -3452,6 +3461,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">透過 microG 的 FCM 實作接收通知，適用於去 Google 化裝置。</string>
     <string name="pushServiceMode">推送方式</string>
     <string name="pushServiceOpenNotificationSettings">開啓系統通知設定</string>
+    <string name="pushServiceResident">顯示常駐通知</string>
     <string name="pushServiceRestartNote">推送設定會立即生效；若通知停止，請重新啓動應用程式。</string>
     <string name="pushServiceRetry">重試註冊</string>
     <string name="pushServiceStatus">狀態</string>
@@ -3739,6 +3749,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">沒有符合的設定</string>
     <string name="settingsResetAction">重設數據庫</string>
     <string name="settingsResetDatabase">重設數據庫</string>
+    <string name="settingsResetDatabaseDescription">刪除保存在本裝置上的訊息、媒體、搜尋記錄、草稿和檔案。訊息會重新下載，登入狀態不變。</string>
     <string name="settingsResetDatabaseDone">數據庫已重設</string>
     <string name="settingsResetDatabaseExitHint">重設完成後 App 會完全關閉，重新開啓即可。</string>
     <string name="settingsResetDatabaseFailed">部分帳户未能重設，其本機數據庫維持原樣。</string>
@@ -4403,7 +4414,7 @@ Shall we meet in the garden tomorrow?
     <string name="telegramMiniAppAllowValue1ToUseBiometrics">允許 {value1} 使用生物辨識技術嗎？</string>
     <string name="telegramMiniAppBiometricPromptSubtitle">迷你應用程式要求驗證你的身分。</string>
     <string name="telegramMiniAppBiometricPromptTitle">驗證你的身分</string>
-<string name="telegramMiniAppChangesThatYouMadeMayNotBeSaved">你所做的變更可能無法儲存。</string>
+    <string name="telegramMiniAppChangesThatYouMadeMayNotBeSaved">你所做的變更可能無法儲存。</string>
     <string name="telegramMiniAppDialogLabel">迷你應用程式</string>
     <string name="telegramMiniAppDownloadedToValue1">下載至 {value1}</string>
     <string name="telegramMiniAppMiniAppSettings">迷你應用程式設定</string>
@@ -4668,4 +4679,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">未能產生修剪後的影片。</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">語音訊息</string>
-    </resources>
+</resources>

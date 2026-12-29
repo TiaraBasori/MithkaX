@@ -34,6 +34,7 @@ import '../components/settings_window_chrome.dart';
 import '../components/strip_arrows.dart';
 import '../components/toast.dart';
 import '../components/ui_components.dart';
+import '../config/build_flags.dart';
 import '../l10n/byte_text.dart';
 import '../media/media_metadata.dart';
 import '../platform/adaptive_platform.dart' show isTouchTargetPlatform;
@@ -2509,7 +2510,9 @@ enum SearchTab {
 
 class _SearchViewModel extends ChangeNotifier {
   _SearchViewModel() {
-    FilterPreviewResolver.shared.addListener(_onPreviewFallbackResolved);
+    if (allowTelegramTosViolations) {
+      FilterPreviewResolver.shared.addListener(_onPreviewFallbackResolved);
+    }
   }
 
   /// A resolved preview fallback repaints the chat hits that were showing
@@ -3085,7 +3088,9 @@ class _SearchViewModel extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    FilterPreviewResolver.shared.removeListener(_onPreviewFallbackResolved);
+    if (allowTelegramTosViolations) {
+      FilterPreviewResolver.shared.removeListener(_onPreviewFallbackResolved);
+    }
     for (final tab in SearchTab.values) {
       _runIds[tab] = (_runIds[tab] ?? 0) + 1;
     }
@@ -3338,18 +3343,31 @@ class _SearchHit {
   /// does too; management status is unknown here and reads as not-managed.
   static String _chatPreviewText(ChatSummary chat) {
     final text = chat.lastMessage;
+    if (!allowTelegramTosViolations) return text;
     if (!MessageFilterSettings.shared.textFilterApplies(kind: chat.kind) ||
         !KeywordBlocker.shared.matches(text)) {
       return text;
     }
     final resolver = FilterPreviewResolver.shared;
-    final fallback = resolver.fallbackFor(chat.id, chat.lastMessageId);
+    final client = TdClient.shared;
+    final clientId = client.activeClientId;
+    final fallback = resolver.fallbackFor(
+      chat.id,
+      chat.lastMessageId,
+      clientId: clientId,
+    );
     if (fallback != null) return fallback.text;
     resolver.resolve(
       chatId: chat.id,
       lastMessageId: chat.lastMessageId,
       isChannel: chat.kind == ChatKind.channel,
-      query: TdClient.shared.query,
+      clientId: clientId,
+      query: (request) {
+        if (clientId != client.activeClientId) {
+          throw StateError('Preview owner changed');
+        }
+        return client.queryTo(request, clientId);
+      },
     );
     return AppStrings.t(AppStringKeys.chatListBlockedPlaceholder);
   }

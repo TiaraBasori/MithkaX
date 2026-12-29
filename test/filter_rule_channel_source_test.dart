@@ -2,13 +2,34 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_channel_source.dart';
 import 'package:mithka/tdlib/td_client.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
+
   group('parseCatalog', () {
+    test(
+      'catalog IDs are safe cache basenames and cannot replace the bundle',
+      () {
+        for (final id in ['../other', r'..\other', 'COMBINED', '/tmp/pack']) {
+          final json = jsonEncode({
+            'packs': [
+              {'id': id, 'name': 'one', 'file': 55},
+            ],
+          });
+          expect(FilterRuleChannelSource.parseCatalog(json), isNull);
+        }
+      },
+    );
     test('parses a 15-pack catalog and keeps every field', () {
       // Mirrors the live #filtersv1 layout: 7 broad packs (file 55-61) then
       // 8 targeted recommended packs (file 62-69).
@@ -472,10 +493,8 @@ void main() {
     );
 
     test(
-      'a successful download releases the per-account TDLib cache copy',
+      'a successful download leaves the shared TDLib file untouched',
       () async {
-        // Regression (report B): the TDLib cache copy used to be left behind
-        // after the app-global copy landed.
         final tmpDir = await Directory.systemTemp.createTemp('filter_rule_del');
         addTearDown(() => tmpDir.delete(recursive: true));
         final fakeTdPath = '${tmpDir.path}/td-cache.txt';
@@ -548,93 +567,50 @@ void main() {
         final deletes = requests
             .where((r) => r['@type'] == 'deleteFile')
             .toList();
-        expect(deletes, hasLength(1));
+        expect(deletes, isEmpty);
         expect(
-          deletes.single['file_id'],
-          8888,
-          reason:
-              'deleteFile carries the int file id, not the string '
-              'encoded int64 form downloadFile/getFile use',
+          File(destPath).readAsBytesSync(),
+          File(fakeTdPath).readAsBytesSync(),
         );
       },
     );
 
-    test('a deleteFile failure does not fail the download', () async {
-      final tmpDir = await Directory.systemTemp.createTemp('filter_rule_df');
-      addTearDown(() => tmpDir.delete(recursive: true));
-      final fakeTdPath = '${tmpDir.path}/td-cache.txt';
-      File(fakeTdPath).writeAsStringSync('re:vpn\n', flush: true);
-      final destPath = '${tmpDir.path}/dest.txt';
-      final expectedBytes = File(fakeTdPath).lengthSync();
-      final source = FilterRuleChannelSource(
-        retryDelay: (_) => Duration.zero,
-        client: _ScriptedTdClient((request) async {
-          switch (request['@type']) {
-            case 'getMessages':
-              return {
-                '@type': 'messages',
-                'messages': [
-                  {
-                    '@type': 'message',
-                    'id': 64 << 20,
-                    'content': {
-                      '@type': 'messageDocument',
-                      'document': {
-                        '@type': 'document',
-                        'mime_type': 'text/plain',
-                        'document': {
-                          '@type': 'file',
-                          'id': 8888,
-                          'expected_size': expectedBytes,
-                        },
-                      },
-                    },
+    test(
+      'an account switch cancels the original document and its retries',
+      () async {
+        late final _ScriptedTdClient client;
+        client = _ScriptedTdClient((request) async {
+          client.activeClientId = 2;
+          return {
+            '@type': 'messages',
+            'messages': [
+              {
+                'id': 64 << 20,
+                'content': {
+                  'document': {
+                    'mime_type': 'text/plain',
+                    'document': {'id': 8888},
                   },
-                ],
-              };
-            case 'downloadFile':
-              return {
-                '@type': 'file',
-                'id': 8888,
-                'local': {
-                  '@type': 'localFile',
-                  'path': '',
-                  'is_downloading_completed': false,
                 },
-              };
-            case 'getFile':
-              return {
-                '@type': 'file',
-                'id': 8888,
-                'size': expectedBytes,
-                'local': {
-                  '@type': 'localFile',
-                  'path': fakeTdPath,
-                  'is_downloading_completed': true,
-                  'downloaded_prefix_size': expectedBytes,
-                },
-              };
-            case 'deleteFile':
-              // The global copy already landed; reclaiming the TDLib
-              // cache entry is best-effort and must not fail the pack.
-              throw TdError({
-                '@type': 'error',
-                'code': 400,
-                'message': 'FILE_BUSY',
-              });
-          }
-          return {'@type': 'ok'};
-        }),
-      );
-
-      final bytes = await source.downloadPack(
-        chatId: -1,
-        messageId: 64,
-        destPath: destPath,
-      );
-      expect(bytes, expectedBytes);
-      expect(File(destPath).readAsStringSync(), 're:vpn\n');
-    });
+              },
+            ],
+          };
+        });
+        final source = FilterRuleChannelSource(
+          client: client,
+          retryDelay: (_) => Duration.zero,
+        );
+        final dir = await Directory.systemTemp.createTemp('rule_owner');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/pack.txt';
+        expect(
+          await source.downloadPack(chatId: -1, messageId: 64, destPath: path),
+          isNull,
+        );
+        expect(client.owners, [1]);
+        expect(File(path).existsSync(), isFalse);
+      },
+    );
 
     test('deleteFile is skipped when the file is still being downloaded by '
         'someone else (a concurrent user download from the chat view must not '
@@ -643,9 +619,7 @@ void main() {
       // of the same file. The reader can be manually downloading the SAME
       // document through the metadata channel chat while our pack batch
       // runs; our automatic download finishing first must not kill their
-      // transfer. The rule: our own completed copy releases the cache
-      // ONLY when nobody else is mid-transfer — otherwise skip the
-      // cleanup entirely (the next automatic download cleans it).
+      // transfer. Leave eviction to TDLib even when its last poll was idle.
       final tmpDir = await Directory.systemTemp.createTemp('filter_rule_busy');
       addTearDown(() => tmpDir.delete(recursive: true));
       final fakeTdPath = '${tmpDir.path}/td-cache.txt';
@@ -1144,16 +1118,21 @@ class _ScriptedTdClient implements TdClient {
   final _Handler handler;
 
   @override
-  int get activeClientId => 1;
+  int activeClientId = 1;
+  final owners = <int>[];
 
   @override
   bool get hasActiveClient => true;
 
   @override
-  Future<Map<String, dynamic>> query(
-    Map<String, dynamic> request, {
+  Future<Map<String, dynamic>> queryTo(
+    Map<String, dynamic> request,
+    int clientId, {
     Duration timeout = TdClient.defaultQueryTimeout,
-  }) => handler(request);
+  }) {
+    owners.add(clientId);
+    return handler(request);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

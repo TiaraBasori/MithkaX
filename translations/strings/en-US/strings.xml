@@ -10,9 +10,13 @@
     <string name="aboutTitle">About</string>
     <string name="aboutUpToDate">Mithka X is up to date</string>
     <string name="aboutUpdateAvailable">Version {value1} is available</string>
+    <string name="aboutUpdateChannel">Update channel</string>
     <string name="aboutUpdateCheckFailed">Couldn’t check for updates</string>
+    <string name="aboutUpdateNightly">Nightly</string>
+    <string name="aboutUpdateOff">Off</string>
     <string name="aboutUpdatePrereleases">Check pre-release builds</string>
     <string name="aboutUpdatePrereleasesDetail">Offer release candidates and beta builds as updates. Off means only official releases are offered.</string>
+    <string name="aboutUpdateStable">Stable</string>
     <string name="aboutVersion">Version {value1}</string>
     <string name="accentColorPickerSave">Save</string>
     <string name="accountBackupCopied">Session copied</string>
@@ -1222,6 +1226,7 @@
     <string name="chatListCreateGroup">Create group</string>
     <string name="chatListDeleteChatQuestion">Delete chat?</string>
     <string name="chatListLeaveAndDeleteGroupConfirmation">Leave “{value1}” and delete its history from your Telegram account on all devices?</string>
+    <string name="chatListLocalPinAbout">Pin more chats than Telegram's limit of {value1}. Extra pins stay on this device and won't sync.</string>
     <string name="chatListLocalPinEnabled">Unlimited pinned chats</string>
     <string name="chatListLocalPinLimitReached">This device only; pin more than {value1} chats.</string>
     <string name="chatListMarkAllRead">Mark all as read</string>
@@ -1341,6 +1346,7 @@
     </plurals>
     <string name="chatSearchSearching">Searching…</string>
     <string name="chatSearchTokenFrom">from:</string>
+    <string name="chatSearchTokenHint">Try from: or has:</string>
     <string name="chatSelectUntilHere">Select up to here</string>
     <string name="chatSelectedMessagesCount">{value1} messages selected</string>
     <string name="chatSendFailedBlocked">This message can’t be sent because one side has blocked the other.</string>
@@ -1776,6 +1782,8 @@ Shall we meet in the garden tomorrow?
     <string name="discardDraftKeep">Keep editing</string>
     <string name="discardDraftMessage">What you wrote or added will be lost.</string>
     <string name="discardDraftTitle">Discard this draft?</string>
+    <string name="doubleClickIncoming">Double-click incoming messages</string>
+    <string name="doubleClickOutgoing">Double-click outgoing messages</string>
     <string name="doubleTapActionNone">None</string>
     <string name="doubleTapActionSendReaction">Send reaction</string>
     <string name="doubleTapIncoming">Double-tap incoming messages</string>
@@ -1881,6 +1889,7 @@ Shall we meet in the garden tomorrow?
     <string name="emojiFontDownloaded">Downloaded</string>
     <string name="emojiFontNotDownloaded">Not downloaded</string>
     <string name="emojiPanelPreview">Emoji preview</string>
+    <string name="emojiPreviewFaceWithTearsOfJoy">Face with tears of joy</string>
     <string name="emojiPreviewPenguin">Penguin emoji preview</string>
     <string name="emojiRecentsSection">Recently Used</string>
     <string name="emojiStatusClear">Clear</string>
@@ -1925,13 +1934,13 @@ Shall we meet in the garden tomorrow?
     <string name="filterRulePackDownloadFailed">Couldn’t download this rule pack.</string>
     <string name="filterRulePackMeta">{value1} rules · risk {value2} · {value3}</string>
     <string name="filterRulePacksBroad">Rule Pack 2</string>
-    <string name="filterRulePacksDescription">Rule packs download from the metadata channel and feed the keyword blocker. Enabled packs hide matching messages; your manual keywords stay separate. Every pack is off by default.</string>
+    <string name="filterRulePacksDescription">Tap Download to get all rule packs from the metadata channel. Each pack stays off until you enable it. Enabled packs hide matching messages. Your own keywords stay separate.</string>
     <string name="filterRulePacksDownload">Download</string>
     <string name="filterRulePacksEmpty">No rule packs are available.</string>
     <string name="filterRulePacksEnabledCount">{value1} enabled</string>
     <string name="filterRulePacksLoadFailed">Couldn’t load rule packs. Check your connection, then refresh.</string>
     <string name="filterRulePacksTargeted">Rule Pack 1</string>
-    <string name="filterRulePacksTitle">Built-in Ad Filter</string>
+    <string name="filterRulePacksTitle">Rule Packs</string>
     <string name="filterRulePacksUpdate">Update</string>
     <string name="filterRuleRiskHigh">High</string>
     <string name="filterRuleRiskLow">Low</string>
@@ -2830,7 +2839,7 @@ Shall we meet in the garden tomorrow?
         <item quantity="one">{count} winner</item>
         <item quantity="other">{count} winners</item>
     </plurals>
-<string name="messageLeaveAComment">Leave a comment</string>
+    <string name="messageLeaveAComment">Leave a comment</string>
     <string name="messageLinkCopied">Link copied</string>
     <string name="messageLinkCopyEmail">Copy email</string>
     <string name="messageLinkCopyHashtag">Copy hashtag</string>
@@ -3473,6 +3482,7 @@ Shall we meet in the garden tomorrow?
     <string name="pushServiceMicroGDescription">Deliver notifications through microG's FCM implementation on de-Googled devices.</string>
     <string name="pushServiceMode">Delivery method</string>
     <string name="pushServiceOpenNotificationSettings">Open notification settings</string>
+    <string name="pushServiceResident">Show resident notification</string>
     <string name="pushServiceRestartNote">Push changes apply immediately. If notifications stop, restart the app.</string>
     <string name="pushServiceRetry">Retry registration</string>
     <string name="pushServiceStatus">Status</string>
@@ -3760,6 +3770,7 @@ Shall we meet in the garden tomorrow?
     <string name="settingsNoResults">No matching settings</string>
     <string name="settingsResetAction">Reset database</string>
     <string name="settingsResetDatabase">Reset database</string>
+    <string name="settingsResetDatabaseDescription">Deletes messages, media, search history, drafts and files kept on this device. Messages download again, and you stay signed in.</string>
     <string name="settingsResetDatabaseDone">Database reset</string>
     <string name="settingsResetDatabaseExitHint">The app closes completely when the reset finishes. Open it again to continue.</string>
     <string name="settingsResetDatabaseFailed">Some accounts could not be reset; their databases were left untouched.</string>
@@ -4692,4 +4703,4 @@ Shall we meet in the garden tomorrow?
     <string name="videoTrimFailed">The trimmed video was not created.</string>
     <string name="vipBadgeLabel">VIP</string>
     <string name="voiceNotePreviewVoiceMessage">Voice message</string>
-    </resources>
+</resources>

@@ -26,14 +26,17 @@ void main() {
   const paths = MethodChannel('plugins.flutter.io/path_provider');
   late Directory temporary;
 
-  setUpAll(() async {
+  // A file left by a previous test must not make a fresh download look ready.
+  setUp(() async {
     EmojiFontCatalog.debugSkipEngineFontLoad = true;
     temporary = await Directory.systemTemp.createTemp('emoji_picker_test');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(paths, (call) async => temporary.path);
   });
 
-  tearDownAll(() async {
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(paths, null);
     EmojiFontCatalog.debugSkipEngineFontLoad = false;
     try {
       await temporary.delete(recursive: true);
@@ -234,20 +237,31 @@ void main() {
     );
   });
 
+  Future<void> selectApple(WidgetTester tester) async {
+    await tester.tap(find.text('Apple Color Emoji'));
+    // File I/O runs outside the fake clock. The initial cache scan can see
+    // the downloaded file before the selection has finished.
+    for (var attempt = 0; attempt < 250; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      if (find.text('Downloaded · 63 B').evaluate().isNotEmpty &&
+          find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+    }
+    expect(find.text('Downloaded · 63 B'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  }
+
   testWidgets('swipe-delete of the selected pack returns to the system face', (
     tester,
   ) async {
     channel = _FakeChannelSource({23: List.filled(63, 1)});
     pickerCatalog = EmojiFontCatalog.forTesting()..debugChannelSource = channel;
     final theme = await pumpPicker(tester);
-    await tester.tapAt(tester.getCenter(find.text('Apple Color Emoji')));
-    for (var attempt = 0; attempt < 100; attempt++) {
-      if (find.text('Downloaded · 63 B').evaluate().isNotEmpty) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-    }
+    await selectApple(tester);
     expect(theme.emojiFontChoice.key, 'apple');
 
     await tester.drag(find.text('Apple Color Emoji'), const Offset(-120, 0));
@@ -276,14 +290,7 @@ void main() {
     channel = _FakeChannelSource({23: List.filled(63, 1)});
     pickerCatalog = EmojiFontCatalog.forTesting()..debugChannelSource = channel;
     final theme = await pumpPicker(tester);
-    await tester.tapAt(tester.getCenter(find.text('Apple Color Emoji')));
-    for (var attempt = 0; attempt < 100; attempt++) {
-      if (find.text('Downloaded · 63 B').evaluate().isNotEmpty) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-    }
+    await selectApple(tester);
     expect(theme.emojiFontChoice.key, 'apple');
 
     // The file disappears behind the picker's back (a locked or vanished
@@ -311,17 +318,7 @@ void main() {
     }
     expect(sawToast, isTrue, reason: 'a failed delete must surface as a toast');
 
-    // The pack is restored: the file was still downloadable, so the reader
-    // keeps their selection instead of being left on the system face. Wait
-    // on the selection itself — the caption only refreshes on the next
-    // size pass, which the restore does not trigger.
-    for (var attempt = 0; attempt < 200; attempt++) {
-      if (theme.emojiFontChoice.key == 'apple') break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-    }
+    // Failed deletion does not change the selection or start a download.
     expect(theme.emojiFontChoice.key, 'apple');
     // Let the failure toast's dismiss timer run out before the tree is
     // disposed (the binding fails the test on a pending timer).

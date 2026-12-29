@@ -356,13 +356,13 @@ typedef _FeedEntry = ({ChatMessage message, ChannelPost? post});
 bool isNativeMomentsFeedUnavailable(Object error) {
   if (error is! TdError) return false;
   final message = error.message.toUpperCase();
-  // The pinned TDLib (1.8.71) has no getMithkaNewsFeed/readMithkaNewsFeed,
-  // so it answers those calls with an unknown-method error. Treat that as
-  // "native feed unavailable" so real devices fall back to channel history.
+  // Older TDLib versions may not expose the native feed methods and answer
+  // with an unknown-method error instead of a permission denial.
   final unknownMethod =
-      (error.code == 400 && message.contains('METHOD')) ||
-      message.contains('METHOD_NOT_FOUND') ||
-      message.contains('METHOD NOT FOUND');
+      error.code == 400 &&
+      (message.contains('UNKNOWN METHOD') ||
+          message.contains('METHOD_NOT_FOUND') ||
+          message.contains('METHOD NOT FOUND'));
   return error.code == 403 ||
       message.contains('ACCESS_DENIED') ||
       message.contains('PREMIUM_ACCOUNT_REQUIRED') ||

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_channel_source.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_pack_store.dart';
 import 'package:mithka/settings/privacy_security/keyword_blocker.dart';
@@ -12,6 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
 
   const paths = MethodChannel('plugins.flutter.io/path_provider');
   final messenger =
@@ -299,6 +307,15 @@ void main() {
       reason: 'initialize reads the cached file, it does not re-download',
     );
     restarted.dispose();
+  });
+
+  test('a truncated pack is never published to the cache', () async {
+    source.rules[64] = 're:vpn';
+    expect(await store.downloadAllPacks(forceRefresh: true), isFalse);
+    expect(store.isDownloaded('targeted-vpn'), isFalse);
+    expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
+    expect(store.isDownloaded('targeted-gambling'), isTrue);
+    expect(KeywordBlocker.shared.packRules, isEmpty);
   });
 
   test(
@@ -682,8 +699,7 @@ void main() {
     );
 
     test(
-      'combined catalog: toggling a category on downloads the combined file once, '
-      'then later toggles are instant',
+      'combined catalog: only explicit download fetches rules and toggles stay offline',
       () async {
         const vpnBody = '# 机场类\nre:vpn|airport\n';
         const gamblingBody = '# 黑产赌博类\nre:casino\n';
@@ -727,7 +743,16 @@ void main() {
         );
 
         expect(source.downloads, isEmpty);
-        // Not yet cached: toggling on downloads the combined file once.
+        expect(store.isSwitchEnabled('targeted-vpn'), isFalse);
+        expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
+        expect(source.downloads, isEmpty);
+        expect(store.enabledPackIds, isEmpty);
+
+        expect(await store.downloadAllPacks(), isTrue);
+        expect(source.downloads, [100]);
+        expect(store.isSwitchEnabled('targeted-vpn'), isTrue);
+        expect(store.enabledPackIds, isEmpty);
+        expect(KeywordBlocker.shared.packRules, isEmpty);
         expect(await store.setPackEnabled('targeted-vpn', true), isTrue);
         expect(source.downloads, [100]);
         expect(store.isEnabled('targeted-vpn'), isTrue);
@@ -779,6 +804,7 @@ void main() {
           combined: const FilterRuleCombined(file: 100, size: 999, count: 2),
         );
 
+        expect(await store.downloadAllPacks(), isFalse);
         expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
         expect(store.isEnabled('targeted-vpn'), isFalse);
         expect(source.downloads, [
@@ -1120,6 +1146,7 @@ void main() {
       store.initialize(prefs);
       await store.loadCatalog();
 
+      expect(await store.downloadAllPacks(), isFalse);
       expect(await store.setPackEnabled('targeted-vpn', true), isFalse);
       expect(store.isEnabled('targeted-vpn'), isFalse);
       expect(store.combinedReady, isFalse);

@@ -737,13 +737,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     MessageActionSource source = MessageActionSource.normal,
   ]) {
     if (_claimDesktopTouchLongPress(message, source)) return;
-    // The revealing long-press ONLY reveals — it must not also open the
-    // action menu. A subsequent long-press on the already-revealed message
-    // opens the normal menu. The reveal is permanent for the session.
-    if (message.isTextFiltered && !widget.bubble.filteredRevealed) {
-      widget.bubble.onRevealFiltered?.call(message);
-      return;
-    }
+    if (_revealFilteredOnHold()) return;
     if (_shouldOfferSensitiveContentUnblock) {
       unawaited(_showSensitiveContentUnblockPrompt(anchor: _bubbleBounds()));
       return;
@@ -858,6 +852,15 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     }
   }
 
+  // The first hold only reveals. Later holds use the usual menu.
+  bool _revealFilteredOnHold() {
+    if (!_showsFilteredPlaceholder) {
+      return false;
+    }
+    widget.bubble.onRevealFiltered?.call(message);
+    return true;
+  }
+
   bool _claimDesktopTouchLongPress(
     ChatMessage target,
     MessageActionSource source,
@@ -870,6 +873,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     _desktopTouchLongPressTriggered = true;
     _clearDesktopTouchSelection();
     if (identical(target, message)) {
+      if (_revealFilteredOnHold()) return true;
       _handleSecondaryPress(position, source);
     } else {
       widget.bubble.onLongPress?.call(
@@ -2030,10 +2034,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       return Opacity(opacity: 0.55, child: child);
     }
     // Filtered messages (placeholder or revealed) share the ghost family's
-    // translucency. Gated on showFilteredMessages, NOT on the §1.4 self-build
-    // flag. A deleted kept copy above already took the ghost wrap — never
-    // double-wrap (0.55 * 0.55).
-    if (message.isTextFiltered &&
+    // translucency. Gated on showFilteredMessages, which is itself disabled
+    // unless the compile-time flag is on. A deleted kept copy above already
+    // took the ghost wrap — never double-wrap (0.55 * 0.55).
+    if (allowTelegramTosViolations &&
+        message.isTextFiltered &&
         MessageFilterSettings.shared.showFilteredMessages) {
       return Opacity(opacity: 0.55, child: child);
     }
@@ -2043,6 +2048,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   /// Whether this bubble renders the filtered hint instead of its content:
   /// a live text-filtered message, the display switch ON, not yet revealed.
   bool get _showsFilteredPlaceholder =>
+      allowTelegramTosViolations &&
       message.mirrorEntry == null &&
       message.isTextFiltered &&
       MessageFilterSettings.shared.showFilteredMessages &&

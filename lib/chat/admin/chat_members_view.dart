@@ -931,7 +931,7 @@ class _ChatMembersViewState extends State<ChatMembersView> {
           ],
           Expanded(
             child: _loading && _visibleMembers.isEmpty
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: AppActivityIndicator(size: 24))
                 : _loadFailed && _visibleMembers.isEmpty
                 ? Center(
                     child: Column(

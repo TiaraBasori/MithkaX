@@ -228,7 +228,7 @@ class EmojiFontCatalog {
         }
       }
       if (selected == null) return null;
-      return downloadAndLoad(selected);
+      return await downloadAndLoad(selected);
     } catch (error) {
       debugPrint(
         '[emoji_font_catalog] redownload failed key=$key '
@@ -300,13 +300,11 @@ class EmojiFontCatalog {
   }
 
   /// Deletes a pack's cached font file (the picker's swipe-to-delete). Safe
-  /// for any key: missing files are a no-op. Returns whether a file was
-  /// removed — a false answer must reach the reader as a failure, not as a
-  /// silent no-op that leaves the row claiming 已下载.
+  /// for any key. The picker reports a failed deletion to the user.
   Future<bool> deleteCachedFont(String key) async {
     if (key == EmojiFontChoice.system.key) return false;
     final file = await _cachedFontFileForKey(key);
-    if (file == null) return false;
+    if (file == null || _inFlightFontLoads.containsKey(key)) return false;
     try {
       await file.delete();
     } catch (_) {
@@ -318,7 +316,11 @@ class EmojiFontCatalog {
     final sizes = await _readSizeIndex();
     if (sizes.containsKey(key)) {
       sizes.remove(key);
-      await _writeSizeIndex(sizes);
+      try {
+        await _writeSizeIndex(sizes);
+      } on FileSystemException {
+        // The font is already gone. A stale size entry cannot restore it.
+      }
     }
     return true;
   }
@@ -326,9 +328,9 @@ class EmojiFontCatalog {
   /// On-disk size of a cached pack, or null when it is not downloaded.
   Future<int?> cachedFontSize(String key) async {
     if (key == EmojiFontChoice.system.key) return null;
-    final file = await _cachedFontFileForKey(key);
-    if (file == null) return null;
     try {
+      final file = await _cachedFontFileForKey(key);
+      if (file == null) return null;
       return await file.length();
     } catch (_) {
       return null;
@@ -580,20 +582,14 @@ class EmojiFontCatalog {
   Future<File?> _cachedFontFileForKey(String key) async {
     final dir = await _cacheDir();
     if (!await dir.exists()) return null;
-    File? match;
-    await for (final entity in dir.list()) {
-      if (entity is! File) continue;
-      final name = entity.uri.pathSegments.last;
-      if (!name.startsWith('$key.')) continue;
-      // Leftover download temporaries are not the pack: deleting one must
-      // not report the pack removed while the real font file survives.
-      if (name.endsWith('.tmp') || name.endsWith('.zip')) continue;
-      final matchName = match?.uri.pathSegments.last;
-      if (matchName == null || name.length < matchName.length) {
-        match = entity;
+    // Match the exact file written by _fontFile. A partial download or
+    // another pack with the same prefix must never count as this pack.
+    await for (final entity in dir.list(followLinks: false)) {
+      if (entity is File && entity.uri.pathSegments.last == '$key.ttf') {
+        return entity;
       }
     }
-    return match;
+    return null;
   }
 
   /// The downloaded font files live under the app-support directory in this

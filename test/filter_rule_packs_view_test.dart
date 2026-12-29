@@ -1,7 +1,7 @@
 //
 //  filter_rule_packs_view_test.dart
 //
-//  The built-in ad-filter page: one master button downloads every pack
+//  The optional rule packs page: one master button downloads every pack
 //  (下载 / Download) and later updates them (更新 / Update); per-category
 //  switch rows in two edition groups (规则包1 targeted first, 规则包2 broad)
 //  are fail-closed until their rule file is cached, then toggle instantly
@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/components/ui_components.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_channel_source.dart';
 import 'package:mithka/settings/privacy_security/filter_rule_pack_store.dart';
@@ -29,6 +30,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
 
   const paths = MethodChannel('plugins.flutter.io/path_provider');
   final messenger =
@@ -106,7 +114,6 @@ void main() {
     );
     store = FilterRulePackStore()..debugChannelSource = source;
     store.initialize(prefs);
-    await store.loadCatalog();
   });
 
   tearDown(() async {
@@ -117,7 +124,8 @@ void main() {
     store.dispose();
   });
 
-  Future<void> pumpView(WidgetTester tester) async {
+  Future<void> pumpView(WidgetTester tester, {bool preload = true}) async {
+    if (preload) await tester.runAsync(() => store.loadCatalog());
     final theme = ThemeController(prefs);
     addTearDown(theme.dispose);
     await tester.pumpWidget(
@@ -163,6 +171,26 @@ void main() {
   AppSwitch packSwitch(WidgetTester tester, String id) => tester.widget(
     find.descendant(of: packRow(id), matching: find.byType(AppSwitch)),
   );
+
+  testWidgets('opening Rule Packs stays offline until Download is tapped', (
+    tester,
+  ) async {
+    await pumpView(tester, preload: false);
+    await settleIo(tester);
+    expect(find.text('Rule Packs'), findsOneWidget);
+    expect(source.fetchCalls, 0);
+    expect(source.downloads, isEmpty);
+    expect(store.packs, isEmpty);
+
+    await tester.tap(find.text('Download'));
+    await settleIo(tester);
+    expect(source.fetchCalls, 1);
+    expect(source.downloads, [64, 68, 72]);
+    expect(store.allPacksDownloaded, isTrue);
+    expect(store.enabledPackIds, isEmpty);
+    expect(KeywordBlocker.shared.packRules, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('two edition groups, verbatim names, no recommended suffix', (
     tester,

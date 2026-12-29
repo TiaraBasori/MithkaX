@@ -1,22 +1,22 @@
 //
 //  filter_rule_packs_view.dart
 //
-//  Settings page for the built-in ad filter: per-category rule packs served
-//  from the @mithka_metadata channel, grouped into two editions — 规则包1
-//  (targeted) shown first and 规则包2 (broad). One master button downloads
-//  every pack at once (下载) and later updates them (更新); until a pack's
-//  rule file is cached its switch is disabled (fail-closed). Once cached,
-//  toggling is instant and offline — no download, no spinner — and the
-//  switch row stays mounted through every state change so AppSwitch's
-//  animation runs on the same element. Manual keywords live in
-//  KeywordBlockerView and stay separate from these packs.
+//  Settings page for the optional rule packs: per-category rule packs served
+//  from the metadata channel, grouped into two editions — targeted packs
+//  shown first and broad packs after. One master button downloads every pack
+//  at once and later updates them; until a pack's rule file is cached its
+//  switch is disabled (fail-closed). Once cached, toggling is instant and
+//  offline — no download, no spinner — and the switch row stays mounted
+//  through every state change so AppSwitch's animation runs on the same
+//  element. Manual keywords live in KeywordBlockerView and stay separate
+//  from these packs.
 //
 
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../components/app_icons.dart';
 import '../../components/toast.dart';
 import '../../components/ui_components.dart';
+import '../../config/build_flags.dart';
 import '../../l10n/app_localizations.dart';
 import '../../media/media_metadata.dart';
 import '../../theme/app_theme.dart';
@@ -40,15 +40,17 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
   @override
   void initState() {
     super.initState();
+    if (!allowTelegramTosViolations) return;
     _store.addListener(_onChanged);
-    if (!_store.catalogLoaded) {
-      unawaited(_store.loadCatalog());
-    }
+    // Startup restores the local cache. Opening this page must not contact
+    // the metadata channel, even when there is no cached catalog.
   }
 
   @override
   void dispose() {
-    _store.removeListener(_onChanged);
+    if (allowTelegramTosViolations) {
+      _store.removeListener(_onChanged);
+    }
     super.dispose();
   }
 
@@ -56,14 +58,11 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
     if (mounted) setState(() {});
   }
 
-  /// The master button: 下载 fetches every pack, 更新 re-fetches the catalog
-  /// The master button: 每次用户点击都先尝试直连频道拉取最新目录
-  /// (v4 / combined)，只有在频道不可达时才回退到本地缓存目录，这样
-  /// 离线启动和离线下载的行为与之前完全一致。不再按
-  /// allPacksDownloaded 决定是否刷新目录：一个处于缓存目录（甚至
-  /// 是旧版无 combined 的缓存）但尚未下载的用户，必须能走到直连
-  /// 路径，否则会被缓存困住，永远无法触发 forceRefresh 更新。
-  /// The store reports progress and disables the button while in flight.
+  /// The master button: download fetches every pack and update re-fetches
+  /// the catalog. Each tap tries the live channel catalog first and falls
+  /// back to the cached catalog only when the channel is unreachable, so an
+  /// offline start or download behaves the same way. The store reports
+  /// progress and disables the button while in flight.
   Future<void> _downloadAll() async {
     if (_store.downloadingAll) return;
     final ok = await _store.downloadAllPacks(
@@ -109,6 +108,7 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
 
   @override
   Widget build(BuildContext context) {
+    if (!allowTelegramTosViolations) return const SizedBox.shrink();
     final targeted = _store.packs.where((p) => p.isTargeted).toList();
     final broad = _store.packs.where((p) => !p.isTargeted).toList();
     return SettingsPageScaffold(
@@ -118,12 +118,7 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
         children: [
           _downloadCard(),
           const SizedBox(height: AppSpacing.lg),
-          if (!_store.catalogLoaded)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: Center(child: AppActivityIndicator(size: 24)),
-            )
-          else if (_store.packs.isEmpty)
+          if (_store.catalogLoaded && _store.packs.isEmpty)
             SettingsNote(
               text: _store.hasCatalogError
                   ? AppStringKeys.filterRulePacksLoadFailed
@@ -145,7 +140,6 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
 
   Widget _downloadCard() {
     final busy = _store.downloadingAll;
-    final ready = _store.catalogLoaded && _store.packs.isNotEmpty;
     final update = _store.allPacksDownloaded;
     return SettingsCard.rows(
       rows: [
@@ -157,7 +151,7 @@ class _FilterRulePacksViewState extends State<FilterRulePacksView> {
             icon: update ? HeroAppIcons.arrowsRotate : HeroAppIcons.download,
           ),
           showChevron: false,
-          onTap: busy || !ready ? null : _downloadAll,
+          onTap: busy ? null : _downloadAll,
           trailing: busy
               ? SizedBox(
                   width: 20,

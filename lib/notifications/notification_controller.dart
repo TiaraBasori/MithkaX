@@ -17,6 +17,7 @@ import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/platform/app_haptics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app/chat_deep_link_controller.dart';
+import '../config/build_flags.dart';
 import '../settings/privacy_security/country_chat_blocker.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/keyword_blocker.dart';
@@ -170,7 +171,8 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
 
   /// The newest message each chat's system notification displays, so a read
   /// boundary can tell whether it covers what is on screen.
-  final Map<(int, int), int> _notifiedMessageIds = {};
+  final Map<(int, int), ({int messageId, int notificationId})>
+  _notifiedMessageIds = {};
   final Map<(int, int), Map<String, dynamic>> _backlogMessages = {};
   final Map<int, Timer> _backlogTimers = {};
   final Set<int> _syncedClients = {};
@@ -528,20 +530,24 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
       content,
       isChannel: kind == ChatKind.channel,
     );
-    // The exemption policy gates ONLY keyword/pack text filtering; the
-    // hidden-sender check below stays active in every chat.
-    final filterSettings = MessageFilterSettings.shared;
-    final isManaged =
-        filterSettings.exemptManagedChats &&
-            (kind == ChatKind.group || kind == ChatKind.channel)
-        ? await isManagedGroupOrChannelChat(
-            chatId,
-            chat: chat,
-            clientId: clientId,
-          )
-        : false;
-    if (filterSettings.textFilterApplies(kind: kind, isManaged: isManaged) &&
-        KeywordBlocker.shared.matches(messageText)) {
+    if (allowTelegramTosViolations) {
+      // The exemption policy gates ONLY keyword/pack text filtering; the
+      // hidden-sender check below stays active in every chat.
+      final filterSettings = MessageFilterSettings.shared;
+      final isManaged =
+          filterSettings.exemptManagedChats &&
+              (kind == ChatKind.group || kind == ChatKind.channel)
+          ? await isManagedGroupOrChannelChat(
+              chatId,
+              chat: chat,
+              clientId: clientId,
+            )
+          : false;
+      if (filterSettings.textFilterApplies(kind: kind, isManaged: isManaged) &&
+          KeywordBlocker.shared.matches(messageText)) {
+        return;
+      }
+    } else if (KeywordBlocker.shared.matches(messageText)) {
       return;
     }
     // Same id space as ChatMessage.senderId: users positive, chats negative.
@@ -679,7 +685,20 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
         : title;
 
     final notificationId = _notificationIdFor(clientId, chatId);
-    _notifiedMessageIds[(clientId, chatId)] = messageId;
+    // The read may have arrived during the sender or icon lookups.
+    final key = (clientId, chatId);
+    if (_isReadMessage(
+          clientId: clientId,
+          chatId: chatId,
+          messageId: messageId,
+        ) ||
+        (_notifiedMessageIds[key]?.messageId ?? 0) > messageId) {
+      return;
+    }
+    _notifiedMessageIds[key] = (
+      messageId: messageId,
+      notificationId: notificationId,
+    );
     try {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         await _iosCommunicationNotifications.show(
@@ -1059,11 +1078,16 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     final notified = _notifiedMessageIds[key];
     if (notified != null &&
         notificationReadCovers(
-          notifiedMessageId: notified,
+          notifiedMessageId: notified.messageId,
           lastReadMessageId: lastReadMessageId,
         )) {
       _notifiedMessageIds.remove(key);
-      unawaited(_dismissChatNotification(clientId: clientId, chatId: chatId));
+      unawaited(
+        _dismissChatNotification(
+          notificationId: notified.notificationId,
+          chatId: chatId,
+        ),
+      );
     }
 
     final held = _backlogMessages[key]?.obj('message')?.int64('id');
@@ -1093,13 +1117,15 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
   /// Cancels this chat's local notification and, on Android, the native
   /// fallback posted by a process that had no engine to render the push.
   Future<void> _dismissChatNotification({
-    required int clientId,
+    required int notificationId,
     required int chatId,
   }) async {
     try {
-      await _plugin.cancel(id: _notificationIdFor(clientId, chatId));
+      await _plugin.cancel(id: notificationId);
+    } on MissingPluginException {
+      // Some targets have no local notification backend.
     } on PlatformException catch (error) {
-      debugPrint('Notification cancel failed: $error');
+      debugPrint('Notification cancel failed: ${error.code}');
     }
     try {
       await _pushChannel.invokeMethod<void>('cancelFallbackNotification', {
@@ -1202,9 +1228,16 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     required int messageId,
     int? clientId,
   }) {
-    _notifiedMessageIds[(clientId ?? _client.activeClientId, chatId)] =
-        messageId;
+    final client = clientId ?? _client.activeClientId;
+    _notifiedMessageIds[(client, chatId)] = (
+      messageId: messageId,
+      notificationId: _notificationIdFor(client, chatId),
+    );
   }
+
+  @visibleForTesting
+  int notificationIdForTesting(int clientId, int chatId) =>
+      _notificationIdFor(clientId, chatId);
 
   @visibleForTesting
   void applyChatReadInboxUpdateForTesting(Map<String, dynamic> update) {

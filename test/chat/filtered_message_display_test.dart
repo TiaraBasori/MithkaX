@@ -19,6 +19,8 @@ import 'package:mithka/chat/chat_view.dart';
 import 'package:mithka/chat/chat_view_model.dart';
 import 'package:mithka/chat/messages/image_media_album_bubble.dart';
 import 'package:mithka/chat/messages/message_action_menu.dart';
+import 'package:mithka/chat/messages/message_bubble.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/ai_translation/translation_controller.dart';
@@ -97,6 +99,13 @@ Map<String, dynamic> _rawAlbumPhoto(int id, {String caption = ''}) => {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
 
   final updates = StreamController<Map<String, dynamic>>.broadcast();
   late FutureOr<Map<String, dynamic>> Function(Map<String, dynamic> request)
@@ -195,7 +204,11 @@ void main() {
     MessageFilterSettings.shared.setShowFilteredMessages(false);
   });
 
-  Future<void> pumpChatView(WidgetTester tester) async {
+  Future<void> pumpChatView(
+    WidgetTester tester, {
+    TargetPlatform platform = TargetPlatform.iOS,
+    Widget? home,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -228,7 +241,7 @@ void main() {
           theme: ThemeData(
             brightness: Brightness.dark,
             extensions: [AppColors.dark],
-            platform: TargetPlatform.iOS,
+            platform: platform,
           ),
           locale: const Locale('zh', 'CN'),
           localizationsDelegates: const [
@@ -238,7 +251,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const ChatView(chatId: _chatId, title: 'Group'),
+          home: home ?? const ChatView(chatId: _chatId, title: 'Group'),
         ),
       ),
     );
@@ -289,6 +302,48 @@ void main() {
 
     await endChatView(tester);
   });
+
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+    testWidgets('$platform touch hold reveals once before opening the menu', (
+      tester,
+    ) async {
+      MessageFilterSettings.shared.setShowFilteredMessages(true);
+      final message = ChatMessage(
+        id: 101,
+        chatId: _chatId,
+        isOutgoing: false,
+        text: _filteredText,
+        date: 1,
+      )..isTextFiltered = true;
+      final actions = <String>[];
+      await pumpChatView(
+        tester,
+        platform: platform,
+        home: Scaffold(
+          body: Center(
+            child: StatefulBuilder(
+              builder: (_, setState) => MessageBubble(
+                message: message,
+                peerTitle: 'Group',
+                isGroup: false,
+                filteredRevealed: actions.isNotEmpty,
+                onRevealFiltered: (_) => setState(() => actions.add('reveal')),
+                onLongPress: (_, _, _) => actions.add('menu'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(hintFinder());
+      await tester.pump();
+      expect(actions, ['reveal']);
+      expect(contentFinder(), findsOneWidget);
+      await tester.longPress(contentFinder());
+      await tester.pump();
+      expect(actions, ['reveal', 'menu']);
+      await endChatView(tester);
+    });
+  }
 
   testWidgets(
     'the revealing long-press reveals at 0.55 WITHOUT the menu; a second '

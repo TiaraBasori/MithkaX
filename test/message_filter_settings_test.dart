@@ -8,6 +8,7 @@
 //
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/settings/privacy_security/keyword_blocker.dart';
 import 'package:mithka/settings/privacy_security/message_filter_settings.dart';
 import 'package:mithka/tdlib/td_models.dart';
@@ -15,6 +16,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
 
   late SharedPreferences prefs;
   late MessageFilterSettings settings;

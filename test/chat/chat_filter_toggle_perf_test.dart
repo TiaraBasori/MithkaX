@@ -13,6 +13,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/chat_view.dart';
 import 'package:mithka/chat/chat_view_model.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/settings/privacy_security/hidden_sender_store.dart';
 import 'package:mithka/settings/privacy_security/keyword_blocker.dart';
 import 'package:mithka/settings/privacy_security/message_filter_settings.dart';
@@ -45,6 +46,13 @@ List<String> _packUnion(int count) => [
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -201,6 +209,23 @@ void main() {
       expect(vm.messages.length, _largeTranscript - _largeTranscript ~/ 10);
     },
   );
+
+  test('a superseded snapshot cannot evict a 4097-message rebuild', () async {
+    const count = 4097;
+    final blocker = KeywordBlocker.shared;
+    final vm = await openVm(_transcript(count));
+    expect(vm.messages, hasLength(count));
+    final scans = blocker.debugPackRegexScans;
+    final hits = blocker.debugMatchCacheHits;
+    blocker.setPackRules(['re:clean']);
+    blocker.setPackRules(['re:(packtoken7)', r're:(b)\1']);
+    await waitForVisibleCount(vm, count - count ~/ 10);
+    expect(vm.messages, hasLength(count - count ~/ 10));
+    expect(vm.messages.every((m) => m.id % 10 != 0), isTrue);
+    expect(blocker.debugPackRegexScans - scans, 0);
+    expect(blocker.debugMatchCacheHits - hits, greaterThanOrEqualTo(count));
+    expect(blocker.debugMatchCacheLength, lessThanOrEqualTo(4096));
+  });
 
   test('a small transcript keeps the synchronous toggle rebuild', () async {
     final blocker = KeywordBlocker.shared;

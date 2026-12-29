@@ -436,7 +436,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                       // administration section only offers the supergroup
                       // pages (advanced controls, topics, statistics, boosts).
                       if (_canInviteUsers || _supergroupId != null) ...[
-                        _gap(),
                         _section(
                           AppStrings.t(
                             AppStringKeys.groupManagementAdministrationSection,
@@ -455,7 +454,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                                   ),
                                 ),
                               ),
-                              _divider(),
                               _navRow(
                                 AppStrings.t(
                                   AppStringKeys.groupManagementJoinRequests,
@@ -470,7 +468,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                               ),
                             ],
                             if (_supergroupId != null) ...[
-                              if (_canInviteUsers) _divider(),
                               _navRow(
                                 AppStrings.t(
                                   AppStringKeys.groupManagementAdvancedControls,
@@ -486,7 +483,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                               ),
                             ],
                             if (_isForum) ...[
-                              _divider(),
                               _navRow(
                                 AppStrings.t(
                                   AppStringKeys.groupManagementForumTopics,
@@ -501,7 +497,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                               ),
                             ],
                             if (_canGetStatistics) ...[
-                              _divider(),
                               _navRow(
                                 AppStrings.t(
                                   AppStringKeys.groupManagementStatistics,
@@ -516,7 +511,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                               ),
                             ],
                             if (_supergroupId != null) ...[
-                              _divider(),
                               _navRow(
                                 AppStrings.t(
                                   AppStringKeys
@@ -534,7 +528,6 @@ class _GroupManagementViewState extends State<GroupManagementView> {
                           ],
                         ),
                       ],
-                      _gap(),
                       _section(
                         AppStrings.t(
                           AppStringKeys.groupManagementMembersSection,
@@ -639,12 +632,8 @@ class _GroupManagementViewState extends State<GroupManagementView> {
     );
   }
 
-  Widget _gap() => const SizedBox(height: 22);
-
   Widget _section(String title, List<Widget> children) =>
       SettingsSection(title: title, rows: children);
-
-  Widget _divider() => const InsetDivider(leadingInset: 14);
 
   Widget _deleteChatCard() => SettingsButton(
     key: const ValueKey('group-management-delete-chat'),
