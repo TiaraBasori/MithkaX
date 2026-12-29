@@ -72,6 +72,7 @@ const _coveredPrefixes = [
   'contactShareEmpty',
   'appIconMotif',
   'contentSize',
+  'errorLogs',
 ];
 
 /// Formats that carry no words of their own.
@@ -80,6 +81,7 @@ const _untranslatable = {
   'stickerStudioLinkPrefixStickers',
   'stickerStudioFormatFile',
   'scheduledMessagesContentAnimation',
+  'errorLogsEntryMeta',
 };
 
 void main() {

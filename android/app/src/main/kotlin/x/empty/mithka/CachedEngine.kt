@@ -55,6 +55,10 @@ object CachedEngine {
         // main() would die before runApp. The window that attaches later finds
         // the engine warm instead of stuck on a dead isolate.
         AppPluginRegistrant.register(engine)
+        ErrorLogBridge.attach(
+            context.applicationContext,
+            engine.dartExecutor.binaryMessenger,
+        )
         engine.dartExecutor.executeDartEntrypoint(
             DartExecutor.DartEntrypoint.createDefault(),
         )
