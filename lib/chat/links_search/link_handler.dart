@@ -1047,7 +1047,7 @@ Future<bool> _openPublicChat(
     if (chatType?.str('@type') == 'chatTypePrivate') {
       final userId = chatType?.int64('user_id');
       if (userId != null) {
-        return _openUser(context, userId, query: queryAccount);
+        return await _openUser(context, userId, query: queryAccount);
       }
     }
     final chatId = chat.int64('id');
