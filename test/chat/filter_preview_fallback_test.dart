@@ -9,9 +9,12 @@
 //  known.
 //
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chats/chat_list_view_model.dart';
 import 'package:mithka/chats/filter_preview_resolver.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/privacy_security/hidden_sender_store.dart';
 import 'package:mithka/settings/privacy_security/keyword_blocker.dart';
@@ -94,6 +97,13 @@ String get _placeholder => AppStringKeys.chatListBlockedPlaceholder;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
+
   late SharedPreferences prefs;
   late List<Map<String, dynamic>> requests;
   late Map<int, List<Map<String, dynamic>>> history;
@@ -141,6 +151,41 @@ void main() {
 
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 120));
+
+  test(
+    'preview results stay with their client and ignore stale policy',
+    () async {
+      final resolver = FilterPreviewResolver.shared;
+      final pending = Completer<Map<String, dynamic>>();
+      void resolve(int clientId, Future<Map<String, dynamic>> response) {
+        resolver.resolve(
+          chatId: 900,
+          lastMessageId: 300,
+          clientId: clientId,
+          isChannel: false,
+          query: (_) => response,
+        );
+      }
+
+      resolve(1, pending.future);
+      resolve(
+        2,
+        Future.value({
+          'messages': [_textMessage(295, 900, 'second')],
+        }),
+      );
+      await pumpEventQueue();
+      expect(resolver.fallbackFor(900, 300, clientId: 1), isNull);
+      expect(resolver.fallbackFor(900, 300, clientId: 2)?.text, 'second');
+      KeywordBlocker.shared.add('changed');
+      pending.complete({
+        'messages': [_textMessage(290, 900, 'late')],
+      });
+      await pumpEventQueue();
+      expect(resolver.isResolved(900, 300, clientId: 1), isFalse);
+      expect(resolver.isResolved(900, 300, clientId: 2), isFalse);
+    },
+  );
 
   test('filtered last message falls back to the latest unfiltered', () async {
     MessageFilterSettings.shared.setExemptPrivateChats(false);

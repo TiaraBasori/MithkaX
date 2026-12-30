@@ -619,4 +619,11 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     searchTerms: ['experimental', 'kept messages', 'ghost mode'],
     available: _tosGuarded,
   ),
+
+  // ── 关于 ──────────────────────────────────────────────────────────────
+  SettingsSearchEntry(
+    titleKey: AppStringKeys.errorLogsTitle,
+    destinationId: 'mithka-about',
+    searchTerms: ['error', 'crash', 'exception', 'logs'],
+  ),
 ];

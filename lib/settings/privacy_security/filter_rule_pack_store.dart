@@ -1,7 +1,7 @@
 //
 //  filter_rule_pack_store.dart
 //
-//  Downloads message-filter rule packs from the @mithka_metadata channel
+//  Downloads message-filter rule packs from the metadata channel
 //  (#filtersv1) and feeds the enabled packs' rules into KeywordBlocker.
 //  Mirrors the emoji font catalog's cache/offline shape: an on-disk catalog
 //  cache keeps the last manifest for offline starts, rule files are verified
@@ -27,6 +27,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../config/build_flags.dart';
 import 'filter_rule_channel_source.dart';
 import 'keyword_blocker.dart';
 
@@ -62,11 +63,11 @@ class FilterRulePackStore extends ChangeNotifier {
   /// alone decides there, preserving the old shape for tests.
   static const _startupDelay = Duration(milliseconds: 200);
 
-  /// Pluggable channel source; production shares one instance so the channel
-  /// chat id resolves once per process. Tests inject a fake.
+  /// A batch retains one source for its entire lifetime, including retries.
   @visibleForTesting
   FilterRuleChannelSource? debugChannelSource;
-  final FilterRuleChannelSource _channelSource = FilterRuleChannelSource();
+  FilterRuleChannelSource get _source =>
+      debugChannelSource ?? FilterRuleChannelSource.forActiveClient();
 
   SharedPreferences? _prefs;
   Set<String> _enabled = <String>{};
@@ -92,17 +93,15 @@ class FilterRulePackStore extends ChangeNotifier {
   /// sections parsed into the per-pack rule cache.
   bool _combinedReady = false;
 
-  /// Serializes concurrent combined downloads so the combined file is fetched
-  /// at most once per catalog lifecycle (until its size changes).
-  Completer<void>? _combinedGate;
-
-  Set<String> get enabledPackIds => Set.unmodifiable(_enabled);
-  int get enabledCount => _enabled.length;
+  Set<String> get enabledPackIds =>
+      allowTelegramTosViolations ? Set.unmodifiable(_enabled) : const {};
+  int get enabledCount => allowTelegramTosViolations ? _enabled.length : 0;
   List<FilterRulePack> get packs => List.unmodifiable(_packs);
   bool get catalogLoaded => _catalogLoaded;
   bool get loadingCatalog => _loadingCatalog;
   bool get hasCatalogError => _catalogError;
-  bool isEnabled(String id) => _enabled.contains(id);
+  bool isEnabled(String id) =>
+      allowTelegramTosViolations && _enabled.contains(id);
 
   /// A pack is downloaded when its verified rule file has been read into the
   /// in-memory cache and the catalog has not moved past it. Only downloaded
@@ -131,20 +130,19 @@ class FilterRulePackStore extends ChangeNotifier {
   /// parsed into the per-pack rule cache.
   bool get combinedReady => _combinedReady;
 
-  /// Whether the pack's switch may be toggled. With a combined catalog the
-  /// switch is tappable as soon as the catalog has loaded — toggling ON
-  /// downloads the single combined file once. Legacy catalogs stay
-  /// fail-closed until the pack's own rule file is cached.
-  bool isSwitchEnabled(String id) {
-    return _usingCombined ? _catalogLoaded : isDownloaded(id);
-  }
+  /// A previously enabled pack can always be switched off, even if the
+  /// cache has been cleared. Only Download or Update can retrieve rules.
+  bool isSwitchEnabled(String id) => isEnabled(id) || isDownloaded(id);
 
   /// Seeds the enabled set from preferences, then defers the cached-file
   /// reads and the first union push past the first frame. The default is
   /// none enabled, so a fresh install applies no pack rules.
   void initialize(SharedPreferences prefs) {
+    if (!allowTelegramTosViolations) return;
     _prefs = prefs;
-    _enabled = (prefs.getStringList(_enabledKey) ?? const []).toSet();
+    _enabled = (prefs.getStringList(_enabledKey) ?? const [])
+        .where(FilterRuleChannelSource.validPackId)
+        .toSet();
     notifyListeners();
     _observeFirstFrame();
     _startupTimer?.cancel();
@@ -177,14 +175,22 @@ class FilterRulePackStore extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _startupTimer?.cancel();
-    _combinedGate = null;
     super.dispose();
   }
 
   /// Loads the catalog: on-disk cache first, then the channel, falling back to
   /// the cache when the channel is unreachable (offline). [forceRefresh] skips
   /// the cache read and re-fetches from the channel.
+  @visibleForTesting
   Future<void> loadCatalog({bool forceRefresh = false}) async {
+    if (!allowTelegramTosViolations) return;
+    await _loadCatalog(_source, forceRefresh: forceRefresh);
+  }
+
+  Future<void> _loadCatalog(
+    FilterRuleChannelSource source, {
+    required bool forceRefresh,
+  }) async {
     if (_loadingCatalog) return;
     _loadingCatalog = true;
     _catalogError = false;
@@ -200,8 +206,7 @@ class FilterRulePackStore extends ChangeNotifier {
           return;
         }
       }
-      final fetched = await (debugChannelSource ?? _channelSource)
-          .fetchCatalog();
+      final fetched = await source.fetchCatalog();
       if (fetched == null || fetched.packs.isEmpty) {
         if (await cacheFile.exists()) {
           final cached = await _readCachedPacks(cacheFile);
@@ -245,23 +250,16 @@ class FilterRulePackStore extends ChangeNotifier {
     // A new (or refreshed) catalog invalidates the combined readiness until
     // the cached combined file is re-verified against the new byte size.
     _combinedReady = false;
-    _combinedGate = null;
   }
 
   /// Enables or disables a pack. Disabling is always instant and offline.
   /// Enabling requires the pack's rules to already be cached.
-  ///
-  /// With a combined catalog, enabling a not-yet-downloaded pack downloads
-  /// the ONE combined file once, parses its section, then enables — a toggle
-  /// never starts 15 separate downloads. With a legacy catalog (no
-  /// `combined`), enabling stays fail-closed and never touches the network.
   Future<bool> setPackEnabled(String id, bool enabled) async {
+    if (!allowTelegramTosViolations) return false;
     if (enabled) {
       if (_enabled.contains(id)) return true;
-      if (!isDownloaded(id)) {
-        if (!_usingCombined) return false;
-        final ok = await _ensureCombinedDownloaded();
-        if (!ok || !isDownloaded(id)) return false;
+      if (!isDownloaded(id) || !_packs.any((pack) => pack.id == id)) {
+        return false;
       }
       _enabled = {..._enabled, id};
     } else {
@@ -295,18 +293,21 @@ class FilterRulePackStore extends ChangeNotifier {
     bool forceRefresh = false,
     void Function(double progress)? onProgress,
   }) async {
+    if (!allowTelegramTosViolations) return false;
     if (_downloadingAll) return false;
+    final source = _source;
     _downloadingAll = true;
     _downloadProgress = null;
     notifyListeners();
     try {
       if (forceRefresh || !_catalogLoaded) {
-        await loadCatalog(forceRefresh: forceRefresh);
+        await _loadCatalog(source, forceRefresh: forceRefresh);
       }
       if (_packs.isEmpty) return false;
       if (_usingCombined) {
         // ONE download: the combined document holds every pack's sections.
-        final ok = await _ensureCombinedDownloaded(
+        final ok = await _downloadCombinedFile(
+          source: source,
           onProgress: (progress) {
             _downloadProgress = progress;
             onProgress?.call(progress);
@@ -334,6 +335,7 @@ class FilterRulePackStore extends ChangeNotifier {
           continue;
         }
         final downloaded = await _downloadPackFile(
+          source,
           pack,
           onProgress: (progress) {
             final overall = (done + progress) / total;
@@ -357,7 +359,7 @@ class FilterRulePackStore extends ChangeNotifier {
       // transient network blip during a 15-pack sweep should not surface the
       // failure toast when the pack is one re-request away.
       for (final pack in failed.toList()) {
-        if (await _downloadPackFile(pack)) {
+        if (await _downloadPackFile(source, pack)) {
           failed.remove(pack);
           debugPrint(
             '[filter_rule_pack_store] pack recovered on retry id=${pack.id}',
@@ -391,6 +393,7 @@ class FilterRulePackStore extends ChangeNotifier {
   /// KeywordBlocker's compile cache reuses the regexes of unchanged rules.
   /// Manual keywords are untouched.
   void syncPackRules() {
+    if (!allowTelegramTosViolations) return;
     final seen = <String>{};
     final out = <String>[];
     for (final id in _enabled) {
@@ -407,6 +410,7 @@ class FilterRulePackStore extends ChangeNotifier {
   /// without touching the network, read every cached rule file into the
   /// per-pack cache, then push the enabled union once.
   Future<void> _loadFromDisk() async {
+    if (!allowTelegramTosViolations) return;
     await _firstFramePassedOrNever;
     if (_isDisposed) return;
     if (!_catalogLoaded) {
@@ -419,21 +423,30 @@ class FilterRulePackStore extends ChangeNotifier {
         }
       }
     }
-    await _refreshCacheFromDisk();
-    // Enabled ids the catalog does not know (older catalog, removed pack)
-    // still load by existence alone, matching the no-size verification rule.
-    final dir = await _cacheDir();
-    for (final id in _enabled) {
-      if (_ruleCache.containsKey(id)) continue;
-      final file = File('${dir.path}/$id.txt');
-      if (!await file.exists()) continue;
-      try {
-        final rules = parseRules(await file.readAsString());
-        _ruleCache[id] = _PackRuleCache(rules: rules, catalogSize: null);
-      } catch (_) {
-        continue;
+    // With a combined catalog, combined.txt is the sole source of truth and
+    // per-pack files are irrelevant. A stale legacy per-pack file sitting next
+    // to combined.txt must not make a pack "downloaded" or inject its stale
+    // rules into KeywordBlocker — only legacy (per-pack) catalogs load cached
+    // rule files by existence. This runs before _refreshCacheFromDisk so the
+    // authoritative combined pass (which clears stale legacy entries) always
+    // has the last word, even if this load races with loadCatalog.
+    if (!_usingCombined) {
+      final dir = await _cacheDir();
+      for (final id in _enabled) {
+        if (_usingCombined) break;
+        if (_ruleCache.containsKey(id)) continue;
+        final file = File('${dir.path}/$id.txt');
+        if (!await file.exists()) continue;
+        try {
+          final rules = parseRules(await file.readAsString());
+          if (_usingCombined) continue;
+          _ruleCache[id] = _PackRuleCache(rules: rules, catalogSize: null);
+        } catch (_) {
+          continue;
+        }
       }
     }
+    await _refreshCacheFromDisk();
     syncPackRules();
     notifyListeners();
   }
@@ -447,6 +460,7 @@ class FilterRulePackStore extends ChangeNotifier {
   /// `combined.txt` is byte-verified against the catalog `combined.size` and
   /// its sections are parsed into the per-pack cache by exact pack name.
   Future<void> _refreshCacheFromDisk() async {
+    if (!allowTelegramTosViolations) return;
     if (_packs.isEmpty) return;
     final dir = await _cacheDir();
     if (_usingCombined) {
@@ -454,22 +468,28 @@ class FilterRulePackStore extends ChangeNotifier {
       if (await _verifyCombinedFile(combinedFile)) {
         try {
           final sections = parseCombinedBody(await combinedFile.readAsString());
+          // combined.txt is the sole source of truth: rebuild the per-pack
+          // cache from its sections only, dropping any stale legacy per-pack
+          // entries (e.g. from a previous version) that sit next to it.
+          final next = <String, _PackRuleCache>{};
           for (final pack in _packs) {
             final sectionRules = sections[pack.name];
             if (sectionRules == null) continue;
-            _ruleCache[pack.id] = _PackRuleCache(
+            next[pack.id] = _PackRuleCache(
               rules: sectionRules,
               catalogSize: _combined!.size,
             );
           }
+          _ruleCache.clear();
+          _ruleCache.addAll(next);
           _combinedReady = true;
         } catch (_) {
+          _ruleCache.clear();
           _combinedReady = false;
-          _markCombinedStale();
         }
       } else {
+        _ruleCache.clear();
         _combinedReady = false;
-        _markCombinedStale();
       }
       return;
     }
@@ -513,6 +533,7 @@ class FilterRulePackStore extends ChangeNotifier {
   /// Downloads one pack's rule file and populates its in-memory rule cache.
   /// Only the master download/update button reaches this — never a toggle.
   Future<bool> _downloadPackFile(
+    FilterRuleChannelSource source,
     FilterRulePack pack, {
     void Function(double progress)? onProgress,
   }) async {
@@ -524,15 +545,14 @@ class FilterRulePackStore extends ChangeNotifier {
         '[filter_rule_pack_store] resolving chat id for id=${pack.id} '
         'entryChatId=${pack.chatId} lastChatId=$_channelLastChatId',
       );
-      final refreshed = await (debugChannelSource ?? _channelSource)
-          .fetchCatalog();
+      final refreshed = await source.fetchCatalog();
       if (refreshed != null && refreshed.packs.isNotEmpty) {
         _channelLastChatId = refreshed.packs.first.chatId;
         chatId = refreshed.packs.first.chatId;
       }
     }
     if (chatId == null || chatId == 0) return false;
-    final bytes = await (debugChannelSource ?? _channelSource).downloadPack(
+    final bytes = await source.downloadPack(
       chatId: chatId,
       messageId: pack.channelMessageId,
       destPath: '${file.path}.tmp',
@@ -545,8 +565,9 @@ class FilterRulePackStore extends ChangeNotifier {
       onProgress: onProgress,
     );
     if (bytes == null || bytes <= 0) return false;
+    final expected = pack.sizeBytes;
+    if (expected != null && expected > 0 && bytes != expected) return false;
     await file.parent.create(recursive: true);
-    if (await file.exists()) await file.delete();
     await File('${file.path}.tmp').rename(file.path);
     // The copy has landed and was renamed into place: the pack's own
     // progress closes here, AFTER the artifact exists.
@@ -563,13 +584,6 @@ class FilterRulePackStore extends ChangeNotifier {
     return true;
   }
 
-  void _markCombinedStale() {
-    for (final pack in _packs) {
-      final entry = _ruleCache[pack.id];
-      if (entry != null) entry.stale = true;
-    }
-  }
-
   /// The combined copy is valid when its byte length matches the catalog's
   /// `combined.size`. A missing file or a size mismatch means re-download.
   Future<bool> _verifyCombinedFile(File file) async {
@@ -583,45 +597,23 @@ class FilterRulePackStore extends ChangeNotifier {
     }
   }
 
-  /// Ensures the combined file is cached and parsed, downloading it once if
-  /// needed. Concurrent callers share a single in-flight download.
-  Future<bool> _ensureCombinedDownloaded({
-    void Function(double)? onProgress,
-  }) async {
-    if (_combinedReady) return true;
-    final gate = _combinedGate;
-    if (gate != null) {
-      await gate.future;
-      return _combinedReady;
-    }
-    final completer = Completer<void>();
-    _combinedGate = completer;
-    try {
-      final ok = await _downloadCombinedFile(onProgress: onProgress);
-      _combinedReady = ok;
-      return ok;
-    } finally {
-      _combinedGate = null;
-      completer.complete();
-    }
-  }
-
   /// Downloads the ONE combined document holding all pack sections, verifies
   /// its byte size against `combined.size`, and parses each section into the
   /// per-pack rule cache keyed by exact pack name. Reuses the proven
   /// channel-document pipeline (getMessages → document → downloadFile → poll)
   /// with its dead-shape guards and bounded retries.
   Future<bool> _downloadCombinedFile({
+    required FilterRuleChannelSource source,
     void Function(double)? onProgress,
   }) async {
+    if (_combinedReady) return true;
     final combined = _combined;
     if (combined == null) return false;
     final dir = await _cacheDir();
     final file = File('${dir.path}/combined.txt');
     var chatId = _channelLastChatId;
     if (chatId == null || chatId == 0) {
-      final refreshed = await (debugChannelSource ?? _channelSource)
-          .fetchCatalog();
+      final refreshed = await source.fetchCatalog();
       if (refreshed != null && refreshed.packs.isNotEmpty) {
         _channelLastChatId = refreshed.packs.first.chatId;
         chatId = refreshed.packs.first.chatId;
@@ -629,7 +621,7 @@ class FilterRulePackStore extends ChangeNotifier {
       }
     }
     if (chatId == null || chatId == 0) return false;
-    final bytes = await (debugChannelSource ?? _channelSource).downloadPack(
+    final bytes = await source.downloadPack(
       chatId: chatId,
       messageId: combined.file,
       destPath: '${file.path}.tmp',
@@ -638,18 +630,22 @@ class FilterRulePackStore extends ChangeNotifier {
     if (bytes == null || bytes <= 0) return false;
     if (combined.size > 0 && bytes != combined.size) return false;
     await file.parent.create(recursive: true);
-    if (await file.exists()) await file.delete();
     await File('${file.path}.tmp').rename(file.path);
     try {
       final sections = parseCombinedBody(await file.readAsString());
+      // combined.txt is the sole source of truth: rebuild the per-pack cache
+      // from its sections only, dropping any stale legacy per-pack entries.
+      final next = <String, _PackRuleCache>{};
       for (final pack in _packs) {
         final sectionRules = sections[pack.name];
         if (sectionRules == null) continue;
-        _ruleCache[pack.id] = _PackRuleCache(
+        next[pack.id] = _PackRuleCache(
           rules: sectionRules,
           catalogSize: combined.size,
         );
       }
+      _ruleCache.clear();
+      _ruleCache.addAll(next);
     } catch (_) {
       return false;
     }

@@ -3,6 +3,9 @@ name: Quality
 on:
   workflow_call:
     inputs:
+      flutter_upgrade:
+        type: boolean
+        default: false
       source_commit:
         description: Exact store snapshot; only App Review or Multi-platform Releases may override it
         type: string
@@ -80,6 +83,8 @@ jobs:
           ref: ${{ inputs.source_commit || github.sha }}
           fetch-depth: 2
           persist-credentials: false
+      - uses: ./.github/actions/apply-flutter-upgrade
+        if: inputs.flutter_upgrade == true
 
       - name: Verify the event's exact merge snapshot before executing PR code
         if: github.event_name == 'pull_request'
@@ -105,6 +110,12 @@ jobs:
           node --test .github/scripts/pr-review.test.mjs
           node --test .github/scripts/nightly-summary.test.mjs
           python3 -m unittest discover -s test/scripts -p 'pr_review_output_test.py' -v
+
+      - name: Use the original SDK for snapshots predating .fvmrc
+        if: inputs.source_commit != ''
+        shell: bash
+        run: |
+          if [ ! -f .fvmrc ]; then echo '{"flutter":"3.44.2"}' > .fvmrc; fi
 
       - uses: subosito/flutter-action@v2
         with:
@@ -197,9 +208,9 @@ jobs:
 
       - name: Verify guarded self-build features against every define state
         run: |
-          flutter test test/feature_gate_audit_test.dart test/ghost_transcript_test.dart test/history_recording_suite_test.dart test/history_ownership_regression_test.dart test/local_premium_test.dart test/local_premium_read_sites_test.dart test/protected_forward_test.dart test/protected_forward_menu_test.dart test/message_history_revision_view_test.dart test/app_presence_controller_test.dart --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
-          flutter test test/message_history_store_test.dart test/message_history_view_test.dart test/ghost_mode_enabled_test.dart test/ghost_mode_settings_enabled_test.dart test/ghost_mode_story_viewer_enabled_test.dart test/feature_gate_audit_test.dart test/ghost_transcript_test.dart test/history_recording_suite_test.dart test/history_ownership_regression_test.dart test/local_premium_test.dart test/local_premium_read_sites_test.dart test/protected_forward_test.dart test/protected_forward_menu_test.dart test/message_history_revision_view_test.dart test/app_presence_controller_test.dart --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=true --dart-define=EXPECT_TOS_VIOLATIONS=true
-          flutter test test/feature_gate_audit_test.dart test/ghost_transcript_test.dart test/history_recording_suite_test.dart test/history_ownership_regression_test.dart test/local_premium_test.dart test/local_premium_read_sites_test.dart test/protected_forward_test.dart test/protected_forward_menu_test.dart test/message_history_revision_view_test.dart test/app_presence_controller_test.dart --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=invalid
+          flutter test test/message_filter_gate_test.dart test/settings/settings_search_platform_test.dart test/feature_gate_audit_test.dart test/ghost_transcript_test.dart test/history_recording_suite_test.dart test/history_ownership_regression_test.dart test/local_premium_test.dart test/local_premium_read_sites_test.dart test/protected_forward_test.dart test/protected_forward_menu_test.dart test/message_history_revision_view_test.dart test/app_presence_controller_test.dart --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=false
+                    flutter test test/message_filter_gate_test.dart test/settings/settings_search_platform_test.dart test/filter_rule_pack_store_test.dart test/filter_rule_channel_source_test.dart test/filter_rule_packs_view_test.dart test/message_filter_settings_test.dart test/keyword_blocker_pack_rules_test.dart test/keyword_blocker_match_perf_test.dart test/chat/filtered_message_display_test.dart test/chat/filter_preview_fallback_test.dart test/chat/chat_filter_toggle_perf_test.dart test/message_history_store_test.dart test/message_history_view_test.dart test/ghost_mode_enabled_test.dart test/ghost_mode_settings_enabled_test.dart test/ghost_mode_story_viewer_enabled_test.dart test/feature_gate_audit_test.dart test/ghost_transcript_test.dart test/history_recording_suite_test.dart test/history_ownership_regression_test.dart test/local_premium_test.dart test/local_premium_read_sites_test.dart test/protected_forward_test.dart test/protected_forward_menu_test.dart test/message_history_revision_view_test.dart test/app_presence_controller_test.dart --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=true --dart-define=EXPECT_TOS_VIOLATIONS=true
+                    flutter test test/message_filter_gate_test.dart test/settings/settings_search_platform_test.dart test/feature_gate_audit_test.dart test/ghost_transcript_test.dart test/history_recording_suite_test.dart test/history_ownership_regression_test.dart test/local_premium_test.dart test/local_premium_read_sites_test.dart test/protected_forward_test.dart test/protected_forward_menu_test.dart test/message_history_revision_view_test.dart test/app_presence_controller_test.dart --dart-define=I_DONT_FUCKING_CARE_ABOUT_TOS=invalid
 
       - name: Verify Telegram API Terms compile-time gate
         run: |

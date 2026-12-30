@@ -10,6 +10,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../config/build_flags.dart';
+
 class KeywordBlocker extends ChangeNotifier {
   KeywordBlocker._();
   static final KeywordBlocker shared = KeywordBlocker._();
@@ -29,8 +31,9 @@ class KeywordBlocker extends ChangeNotifier {
   List<String> _plainLowered = const [];
 
   // Channel rule-pack rules (the deduped union of the enabled packs). Kept
-  // apart from the user's manual keywords: never persisted to spamBlockKeywords
-  // and never mixed into _keywords, so the two sources stay independent.
+  // apart from the user's manual keywords: never persisted to
+  // spamBlockKeywords and never mixed into _keywords, so the two sources
+  // stay independent.
   List<String> _packRules = const [];
   List<RegExp> _packInsensitiveRules = const [];
   List<RegExp> _packSensitiveRules = const [];
@@ -44,6 +47,13 @@ class KeywordBlocker extends ChangeNotifier {
   // per-rule list for that group is scanned instead.
   RegExp? _combinedPackRegex;
   RegExp? _combinedPackCaseSensitiveRegex;
+
+  // Backreferences (`\1`, `\k<name>`) only keep their meaning inside one
+  // rule. Once several rules are folded into a single alternation the group
+  // numbers are renumbered across alternatives, so a capture-dependent rule
+  // must stay out of the union and keep its own per-rule scan.
+  List<RegExp> _packInsensitiveStandalone = const [];
+  List<RegExp> _packSensitiveStandalone = const [];
 
   // Per-rule compile cache keyed by the trimmed rule text. Re-deriving the
   // enabled union (every pack toggle, every startup sync) reuses the RegExp
@@ -59,7 +69,9 @@ class KeywordBlocker extends ChangeNotifier {
   // Any rule-list change bumps the revision and clears the cache.
   static const _matchCacheLimit = 4096;
   final Map<String, bool> _matchCache = {};
+  Map<String, bool>? _snapshot;
   int _rulesRevision = 0;
+  bool exceedsCacheCapacity(int count) => count > _matchCacheLimit;
   int _packRegexScans = 0;
   int _matchEvaluations = 0;
   int _matchCacheHits = 0;
@@ -97,12 +109,16 @@ class KeywordBlocker extends ChangeNotifier {
   int get debugMatchCacheLength => _matchCache.length;
 
   List<String> get keywords => List.unmodifiable(_keywords);
-  List<String> get packRules => List.unmodifiable(_packRules);
-  bool get hasTextRules => _keywords.isNotEmpty || _packRules.isNotEmpty;
+  List<String> get packRules => allowTelegramTosViolations
+      ? List.unmodifiable(_packRules)
+      : const <String>[];
+  bool get hasTextRules =>
+      _keywords.isNotEmpty ||
+      (allowTelegramTosViolations && _packRules.isNotEmpty);
   String get listUrl => _listUrl;
   bool get isEnabled =>
       _keywords.isNotEmpty ||
-      _packRules.isNotEmpty ||
+      (allowTelegramTosViolations && _packRules.isNotEmpty) ||
       _blockedSenderIds.isNotEmpty;
 
   void initialize(SharedPreferences prefs) {
@@ -118,13 +134,16 @@ class KeywordBlocker extends ChangeNotifier {
 
   bool matches(String text) {
     if (text.trim().isEmpty) return false;
-    if (_keywords.isEmpty && _packRules.isEmpty) return false;
-    final cached = _matchCache[text];
+    if (_keywords.isEmpty &&
+        (!allowTelegramTosViolations || _packRules.isEmpty)) {
+      return false;
+    }
+    final cached = _snapshot?[text] ?? _matchCache[text];
     if (cached != null) {
       _matchCacheHits++;
       // Refresh recency so the hot transcript texts survive eviction.
       _matchCache.remove(text);
-      _matchCache[text] = cached;
+      _storeMatch(text, cached);
       return cached;
     }
     _matchEvaluations++;
@@ -135,6 +154,8 @@ class KeywordBlocker extends ChangeNotifier {
       packSensitive: _packSensitiveRules,
       combinedPack: _combinedPackRegex,
       combinedPackCaseSensitive: _combinedPackCaseSensitiveRegex,
+      packInsensitiveStandalone: _packInsensitiveStandalone,
+      packSensitiveStandalone: _packSensitiveStandalone,
       plain: _plainLowered,
       plainPack: _plainPackLowered,
       onPackScan: () => _packRegexScans++,
@@ -150,13 +171,29 @@ class KeywordBlocker extends ChangeNotifier {
     }
   }
 
-  /// Seeds the memo with results computed off the UI isolate. Only the
-  /// current revision's results are accepted: a rule change during the
-  /// computation supersedes them.
-  void seedMatchCache(Map<String, bool> results, {required int revision}) {
-    if (revision != _rulesRevision) return;
-    for (final entry in results.entries) {
-      _storeMatch(entry.key, entry.value);
+  /// Use the complete result during one synchronous pass. Only accessed
+  /// entries enter the LRU, so eviction cannot invalidate the next lookup.
+  /// When [seedAll] is true, also seed unaccessed snapshot results such as
+  /// fallback texts into the LRU after [rebuild], for callers whose later
+  /// async work re-reads them outside [rebuild].
+  void withMatchSnapshot(
+    Map<String, bool> results, {
+    required int revision,
+    bool seedAll = false,
+    required VoidCallback rebuild,
+  }) {
+    if (!allowTelegramTosViolations || revision != _rulesRevision) return;
+    final previous = _snapshot;
+    _snapshot = results;
+    try {
+      rebuild();
+    } finally {
+      _snapshot = revision == _rulesRevision ? previous : null;
+    }
+    if (seedAll && revision == _rulesRevision) {
+      for (final entry in results.entries) {
+        _storeMatch(entry.key, entry.value);
+      }
     }
   }
 
@@ -168,7 +205,10 @@ class KeywordBlocker extends ChangeNotifier {
   static Map<String, bool> computeMatchesSnapshot(
     (List<String>, List<String>, List<String>) payload,
   ) {
-    final (manualRules, packRules, texts) = payload;
+    final (manualRules, rawPackRules, texts) = payload;
+    final packRules = allowTelegramTosViolations
+        ? rawPackRules
+        : const <String>[];
     final manual = <RegExp>[];
     final plain = <String>[];
     for (final rule in manualRules) {
@@ -192,6 +232,8 @@ class KeywordBlocker extends ChangeNotifier {
     }
     final combined = _combineRegexes(insensitive);
     final combinedCaseSensitive = _combineRegexes(sensitive);
+    final standalone = insensitive.where(_usesBackReference).toList();
+    final standaloneSensitive = sensitive.where(_usesBackReference).toList();
     final out = <String, bool>{};
     for (final text in texts) {
       if (out.containsKey(text)) continue;
@@ -206,6 +248,8 @@ class KeywordBlocker extends ChangeNotifier {
         packSensitive: sensitive,
         combinedPack: combined,
         combinedPackCaseSensitive: combinedCaseSensitive,
+        packInsensitiveStandalone: standalone,
+        packSensitiveStandalone: standaloneSensitive,
         plain: plain,
         plainPack: plainPack,
       );
@@ -224,6 +268,8 @@ class KeywordBlocker extends ChangeNotifier {
     required List<RegExp> packSensitive,
     required RegExp? combinedPack,
     required RegExp? combinedPackCaseSensitive,
+    required List<RegExp> packInsensitiveStandalone,
+    required List<RegExp> packSensitiveStandalone,
     required List<String> plain,
     required List<String> plainPack,
     void Function()? onPackScan,
@@ -234,6 +280,10 @@ class KeywordBlocker extends ChangeNotifier {
     if (combinedPack != null) {
       onPackScan?.call();
       if (combinedPack.hasMatch(text)) return true;
+      for (final regex in packInsensitiveStandalone) {
+        onPackScan?.call();
+        if (regex.hasMatch(text)) return true;
+      }
     } else {
       for (final regex in packInsensitive) {
         onPackScan?.call();
@@ -243,6 +293,10 @@ class KeywordBlocker extends ChangeNotifier {
     if (combinedPackCaseSensitive != null) {
       onPackScan?.call();
       if (combinedPackCaseSensitive.hasMatch(text)) return true;
+      for (final regex in packSensitiveStandalone) {
+        onPackScan?.call();
+        if (regex.hasMatch(text)) return true;
+      }
     } else {
       for (final regex in packSensitive) {
         onPackScan?.call();
@@ -266,7 +320,17 @@ class KeywordBlocker extends ChangeNotifier {
   /// union is a no-op: listeners (chat-list previews, open transcripts) must
   /// not re-filter when nothing changed, e.g. the second startup sync.
   void setPackRules(List<String> rules) {
-    final next = _normalizeList(rules);
+    if (!allowTelegramTosViolations) {
+      _packRules = const [];
+      return;
+    }
+    // Regex source is case-sensitive even when matching ignores case:
+    // for example, \d and \D describe opposite sets of characters.
+    final next = rules
+        .map((rule) => rule.trim())
+        .where((rule) => rule.isNotEmpty)
+        .toSet()
+        .toList();
     if (listEquals(_packRules, next)) return;
     _packRules = next;
     _rebuildPackRules();
@@ -287,6 +351,8 @@ class KeywordBlocker extends ChangeNotifier {
     }
     _packInsensitiveRules = insensitive;
     _packSensitiveRules = sensitive;
+    _packInsensitiveStandalone = insensitive.where(_usesBackReference).toList();
+    _packSensitiveStandalone = sensitive.where(_usesBackReference).toList();
     _plainPackLowered = plain;
     _combinedPackRegex = _combineRegexes(insensitive);
     _combinedPackCaseSensitiveRegex = _combineRegexes(sensitive);
@@ -294,15 +360,25 @@ class KeywordBlocker extends ChangeNotifier {
   }
 
   /// Folds a group of same-flag regexes into one alternation. Each pattern
-  /// rides in a non-capturing group so alternation precedence and capture
-  /// numbering (backreferences) survive; a single rule reuses its cached
-  /// instance. A compile failure (e.g. duplicate named groups across rules)
-  /// returns null and the caller falls back to the per-rule scans.
+  /// rides in a non-capturing group so alternation precedence survives; a
+  /// single rule reuses its cached instance. Rules that refer to their own
+  /// captures (`\1`, `\k<name>`) are not folded in: after merging, their
+  /// backreferences would point at a capture from another rule (or none), so
+  /// they keep an independent per-rule scan instead. A compile failure
+  /// (e.g. duplicate named groups across rules) returns null and the caller
+  /// falls back to the per-rule scans.
   static RegExp? _combineRegexes(List<RegExp> rules) {
-    if (rules.isEmpty) return null;
-    if (rules.length == 1) return rules.first;
-    final pattern = rules.map((r) => '(?:${r.pattern})').join('|');
-    return _safeRegex(pattern, caseSensitive: rules.first.isCaseSensitive);
+    final combinable = rules.where((r) => !_usesBackReference(r)).toList();
+    if (combinable.isEmpty) return null;
+    if (combinable.length == 1) return combinable.first;
+    final pattern = combinable.map((r) => '(?:${r.pattern})').join('|');
+    return _safeRegex(pattern, caseSensitive: combinable.first.isCaseSensitive);
+  }
+
+  /// True when [rule] refers to its own captures, so merging it into a
+  /// shared alternation would change what its backreferences resolve to.
+  static bool _usesBackReference(RegExp rule) {
+    return RegExp(r'\\([1-9]|k<[^>]*>)').hasMatch(rule.pattern);
   }
 
   void _rebuildRules() {
@@ -323,6 +399,7 @@ class KeywordBlocker extends ChangeNotifier {
 
   void _invalidateMatchCache() {
     _rulesRevision++;
+    _snapshot = null;
     _matchCache.clear();
   }
 

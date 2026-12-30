@@ -337,7 +337,7 @@ void main() {
   });
 
   testWidgets(
-    'the hit lane stays transparent below the painted strip and the search pill keeps the strip gap',
+    'the tab lane is one painted surface with its bottom divider and a compact 4pt search gap',
     (tester) async {
       await _pumpChatList(tester, updates);
       final lane = tester.getRect(
@@ -347,11 +347,12 @@ void main() {
         find.byKey(const ValueKey('chat-folder-tabs-visual')),
       );
       expect(lane.height, greaterThanOrEqualTo(44));
-      expect(visual.height, lessThan(40));
-      expect(lane.bottom, greaterThan(visual.bottom));
-      // The lane is a plain height box, not a painted surface: only the 38pt
-      // visual strip carries the header wash and its divider, so no tinted
-      // band shows below the hairline above the rows.
+      expect(visual.height, closeTo(lane.height, 0.5));
+      expect(visual.bottom, moreOrLessEquals(lane.bottom));
+      expect(visual.top, moreOrLessEquals(lane.top));
+      // One DecoratedBox paints the whole lane's header wash with the single
+      // hairline divider at the lane bottom — no divider floating above a
+      // background-coloured tail.
       final laneBox = tester.widget<SizedBox>(
         find.byKey(const ValueKey('chat-folder-tabs-lane')),
       );
@@ -362,13 +363,17 @@ void main() {
       final visualDeco = visualBox.decoration as BoxDecoration;
       expect(visualDeco.color, AppColors.light.listHeaderTint);
       expect(visualDeco.border!.bottom.color, AppColors.light.divider);
+      expect(visualDeco.border!.bottom.width, 0.5);
+      final searchBox = tester.widget<Container>(
+        find.byKey(const ValueKey('chat-list-inline-search')),
+      );
+      expect(searchBox.color, AppColors.light.listHeaderTint);
       final searchHit = tester.getRect(
         find.byKey(const ValueKey('chat-list-search-hit')),
       );
-      // Original 38pt-strip gap: the 44pt hit lane tucks into the search
-      // slot so the pill stays ~8.5pt below the painted strip, not 14.5pt.
-      expect(searchHit.top - visual.bottom, lessThan(10));
-      expect(searchHit.top - visual.bottom, greaterThan(6));
+      // Compact uniform breathing room below the single lane divider.
+      expect(searchHit.top - visual.bottom, closeTo(4, 0.5));
+      expect(searchHit.top - visual.bottom, lessThan(6));
       await _dispose(tester);
     },
   );

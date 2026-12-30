@@ -426,11 +426,11 @@ def prepare(key, state, play, apply=False, base_validator=None, *, existing_only
     if not match:
         raise Error("master has no normal version and numeric build metadata")
     used = [item["version"] for item in state["versions"] + state["trains"]]
-    # AppGallery-only builds also have immutable store tags. Do not reuse
-    # their versions even when the other stores have not seen them.
+    # The public version tag reserves a patch even before store APIs see
+    # the build. Include older store-only snapshot markers as well.
     used.extend(
-        tag.removeprefix("store-v") for tag in tags
-        if re.fullmatch(r"store-v\d+\.\d+\.\d+", tag)
+        tag.removeprefix("store-").removeprefix("v") for tag in tags
+        if re.fullmatch(r"(?:store-)?v\d+\.\d+\.\d+", tag)
     )
     nightly_raw = command("git", "show", "origin/nightly:pubspec.yaml")
     nightly_version = re.search(
@@ -844,14 +844,6 @@ def advance_development_version(
         f"Advanced master to {raw}; submitted stores remain {plan['version']}.",
         flush=True,
     )
-
-
-def request_immediate_update():
-    # A new minor's X.Y.0 goes to TestFlight and the Play beta the same day as
-    # an immediate update instead of waiting for the next daily sync. The sync
-    # shares this job's lock, so it starts once this release finishes, and it
-    # does nothing when nightly already holds master.
-    api("actions/workflows/sync-nightly.yml/dispatches", {"ref": "master", "inputs": {}})
 
 
 def github_release(tag):
@@ -1293,7 +1285,6 @@ def main():
         start_github_packages(plan)
         result = submit(plan)
         advance_development_version(plan)
-        request_immediate_update()
         publish_github_release(plan)
     if args.operation == "packages":
         result = submitted_snapshot(plan)

@@ -1,10 +1,9 @@
 //
 //  notification_read_cancel_test.dart
 //
-//  A read boundary from another client retires this device's notification for
-//  that chat, including the native fallback a cold process posted before the
-//  engine existed. A boundary that does not cover the shown message must leave
-//  it alone (a newer message is still unread).
+//  A read boundary retires this device's local notification for that chat and
+//  the native fallback a cold process posted before the engine existed. A
+//  boundary that does not cover the shown message leaves it alone.
 //
 
 import 'package:flutter/services.dart';
@@ -46,6 +45,7 @@ void main() {
           .setMockMethodCallHandler(_notifications, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_push, null);
+      NotificationController.shared.resetSyncStateForTesting();
     });
   });
 
@@ -72,11 +72,23 @@ void main() {
   test('a read on another client cancels the chat notification', () async {
     const chatId = 4242;
     const clientId = 7;
+    final expectedId = NotificationController.shared.notificationIdForTesting(
+      clientId,
+      chatId,
+    );
     NotificationController.shared.markChatNotificationForTesting(
       chatId: chatId,
       messageId: 900,
       clientId: clientId,
     );
+
+    NotificationController.shared.applyChatReadInboxUpdateForTesting({
+      '@client_id': clientId + 1,
+      'chat_id': chatId,
+      'last_read_inbox_message_id': 1000,
+    });
+    await settle();
+    expect(calls, isNot(contains('cancel')));
 
     NotificationController.shared.applyChatReadInboxUpdateForTesting({
       '@client_id': clientId,
@@ -87,6 +99,10 @@ void main() {
     await settle();
 
     expect(calls, contains('cancel'));
+    expect(
+      arguments.whereType<Map>().any((map) => map['id'] == expectedId),
+      isTrue,
+    );
     // The native fallback is keyed by chat id, not by the Dart notification id.
     expect(calls, contains('cancelFallbackNotification'));
     expect(

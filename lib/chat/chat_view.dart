@@ -33,7 +33,10 @@ import '../app/top_corner_cluster.dart';
 import '../app/video_split_controller.dart';
 import '../auth/account_store.dart';
 import '../auth/telegram_country_names.dart';
+import '../call/call_availability.dart';
 import '../call/call_manager.dart';
+import '../call/remote_assist/remote_assist_actions.dart';
+import '../call/remote_assist/remote_assist_protocol.dart';
 import '../channels/bot_topic_prompt.dart';
 import '../channels/topic_list_actions.dart';
 import '../channels/topic_list_host.dart';
@@ -124,6 +127,7 @@ import 'chat_auto_scroll_policy.dart';
 import 'chat_first_contact_card.dart';
 import 'chat_first_contact_info.dart';
 import 'chat_frame_scheduler.dart';
+import 'chat_jump_waiting_controller.dart';
 import 'chat_message_merge.dart';
 import 'chat_open_performance.dart';
 import 'chat_picker_view.dart';
@@ -1013,6 +1017,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   int? _scrollTargetId;
 
   int _scrollTargetGeneration = 0;
+
+  /// Shared "a message jump is in flight" state for this view's jump entry
+  /// points (search result, date jump, reply tap, pinned message, internal
+  /// link, first-unread). The transcript paints the waiting indicator while
+  /// [ChatJumpWaitingController.shouldShow] is showing.
+  final ChatJumpWaitingController _jumpWaiting = ChatJumpWaitingController();
 
   /// See [_ChatJumpOrigin]. Live from the moment a reply/View in Chat jump
 
@@ -2050,6 +2060,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     _vm.onDisappear();
     _vm.dispose();
     _scroll.dispose();
+    _jumpWaiting.dispose();
     super.dispose();
   }
 
@@ -2874,6 +2885,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                                 _actionOverlaySnapshot != null) &&
                             !_isSelecting)
                           _actionMenuOverlay(),
+                        _jumpWaitingLayer(),
                       ],
                     ),
                   ),
@@ -3837,6 +3849,27 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     );
   }
 
+  Widget _jumpWaitingLayer() => ListenableBuilder(
+    listenable: _jumpWaiting,
+    builder: (context, _) {
+      if (!_jumpWaiting.shouldShow) return const SizedBox.shrink();
+      return const Positioned.fill(
+        child: Center(
+          child: AppJumpWaitingIndicator(
+            key: ValueKey('chatJumpWaitingIndicator'),
+          ),
+        ),
+      );
+    },
+  );
+
+  /// A jump the reader asked for ended without landing: say so instead of
+  /// leaving the transcript silent once the waiting indicator comes down.
+  void _reportJumpFailure() {
+    if (!context.mounted) return;
+    showToast(context, AppStringKeys.errorGeneric);
+  }
+
   /// Unread/new-message pill. In latest-on-open mode it points up to the
 
   /// unread boundary; in unread-boundary mode it points down to the newest.
@@ -4537,9 +4570,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                   if (wideGroupHeader)
                     WideGroupChatHeaderActions(
                       onStartCall: (isVideo) => unawaited(_startCall(isVideo)),
-                      showCallActions:
-                          !isOhosTarget &&
-                          Theme.of(context).platform != TargetPlatform.macOS,
+                      showCallActions: callsAvailableIn(context),
                       isChannel: _vm.isChannel,
                       onToggleContext: widget.onInfoPressed == null
                           ? null
@@ -5083,6 +5114,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     showSteppers: showSteppers,
     onClose: _closeSearch,
     onJumpToMessage: _jumpToDateMessage,
+    onDateJump: _jumpToDate,
   );
 
   /// Lands the transcript on the message a calendar date resolved to.
@@ -5766,7 +5798,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     // rebuilds into the full album (still translucent, below).
     for (var i = 0; i < group.length; i++) {
       final member = group[i];
-      if (member.isTextFiltered && !_vm.isFilteredRevealed(member.id)) {
+      if (allowTelegramTosViolations &&
+          member.isTextFiltered &&
+          !_vm.isFilteredRevealed(member.id)) {
         return _buildMessageBubble(
           member,
           startIndex + i,
@@ -5863,10 +5897,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
         targetKey: targetKey,
       ),
     );
-    // A revealed filtered album keeps the ghost family's 0.55 translucency,
-    // gated on showFilteredMessages (NOT the §1.4 flag). A deleted kept copy
-    // keeps its own ghost styling — never double-wrap (0.55 * 0.55).
-    if (MessageFilterSettings.shared.showFilteredMessages &&
+    // A revealed filtered album keeps the ghost family's 0.55 translucency.
+    if (allowTelegramTosViolations &&
+        MessageFilterSettings.shared.showFilteredMessages &&
         group.any((message) => message.isTextFiltered) &&
         !(allowTelegramTosViolations &&
             group.any((message) => message.mirrorEntry != null))) {

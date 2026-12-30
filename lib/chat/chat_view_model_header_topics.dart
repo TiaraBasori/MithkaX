@@ -7,8 +7,12 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     // The exemption policy reads chatKind + canManageGroup; both are refined
     // below, so a transcript filtered before the header landed must re-filter
     // once the chat's real kind / management status is known.
-    final textFilterAppliedBefore = MessageFilterSettings.shared
-        .textFilterApplies(kind: chatKind, isManaged: canManageGroup);
+    final textFilterAppliedBefore =
+        allowTelegramTosViolations &&
+        MessageFilterSettings.shared.textFilterApplies(
+          kind: chatKind,
+          isManaged: canManageGroup,
+        );
     Map<String, dynamic> chat;
     try {
       chat = await _client.query({'@type': 'getChat', 'chat_id': chatId});
@@ -196,7 +200,12 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
               unawaited(_resolvePendingPeerBotCapabilities(uid));
             }
             if (peerIsBot) {
-              await _loadBotInfo(uid);
+              await _loadBotInfo(
+                uid,
+                refreshTopics:
+                    peerUser != null &&
+                    TDParse.botUserTopicsAreUnresolved(peerUser),
+              );
               if (_chatOpenWorkIsStale) return;
             }
           }
@@ -280,11 +289,12 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     _relabelChannelServiceMessages();
     _fillPeerRestrictedSendReason();
     _storeHeaderSnapshot();
-    if (MessageFilterSettings.shared.textFilterApplies(
-          kind: chatKind,
-          isManaged: canManageGroup,
-        ) !=
-        textFilterAppliedBefore) {
+    if (allowTelegramTosViolations &&
+        MessageFilterSettings.shared.textFilterApplies(
+              kind: chatKind,
+              isManaged: canManageGroup,
+            ) !=
+            textFilterAppliedBefore) {
       _applyKeywordFilter();
     }
     notifyListeners();
@@ -1350,6 +1360,8 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     Map<String, dynamic> user, {
     bool notify = true,
   }) {
+    if (user.int64('id') != peerUserId) return;
+    _botCapabilityRevision++;
     if (_mergePeerBotCapabilities(user) && notify) notifyListeners();
   }
 
@@ -1502,14 +1514,16 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     return null;
   }
 
-  Future<void> _loadBotInfo(int userId) async {
+  Future<void> _loadBotInfo(int userId, {required bool refreshTopics}) async {
+    final revision = _botCapabilityRevision;
     try {
       final full = await _client.query({
         '@type': 'getUserFullInfo',
         'user_id': userId,
       });
+      if (_chatOpenWorkIsStale || peerUserId != userId) return;
       final info = full.obj('bot_info');
-      if (info == null) return;
+      if (info == null && !refreshTopics) return;
       // The bot's own identity travels with every command: the suggestion
       // list shows its avatar next to the command, the same way a group's
       // member bots do, and the row knows which bot it belongs to.
@@ -1517,6 +1531,19 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
       try {
         user = await _client.query({'@type': 'getUser', 'user_id': userId});
       } catch (_) {}
+      if (_chatOpenWorkIsStale || peerUserId != userId) return;
+      // Reuse the full-info refresh. A live updateUser wins over a late reply.
+      if (refreshTopics &&
+          revision == _botCapabilityRevision &&
+          user != null &&
+          !TDParse.botUserTopicsAreUnresolved(user) &&
+          _mergePeerBotCapabilities(user)) {
+        if (supportsTopics && forumTopics.isEmpty && !forumTopicsLoading) {
+          unawaited(loadForumTopics());
+        }
+        notifyListeners();
+      }
+      if (info == null) return;
       final username = user == null ? '' : ChatViewModel._primaryUsername(user);
       final parsedName = user == null ? '' : TDParse.userName(user).trim();
       final botName = parsedName.isNotEmpty
@@ -1669,7 +1696,7 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     isChatCreator = false;
     _applyGroupStatus(status);
     _fillPeerRestrictedSendReason();
-    if (canManageGroup != managedBefore) {
+    if (allowTelegramTosViolations && canManageGroup != managedBefore) {
       // Management status gates the text-filter exemption: a promotion or
       // demotion must re-filter the loaded transcript.
       _applyKeywordFilter();

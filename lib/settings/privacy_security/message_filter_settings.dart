@@ -11,6 +11,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../config/build_flags.dart';
 import '../../tdlib/td_models.dart';
 
 class MessageFilterSettings extends ChangeNotifier {
@@ -27,11 +28,13 @@ class MessageFilterSettings extends ChangeNotifier {
   bool _exemptPrivateChats = true;
   bool _exemptManagedChats = true;
 
-  bool get showFilteredMessages => _showFilteredMessages;
+  bool get showFilteredMessages =>
+      allowTelegramTosViolations && _showFilteredMessages;
   bool get exemptPrivateChats => _exemptPrivateChats;
   bool get exemptManagedChats => _exemptManagedChats;
 
   void initialize(SharedPreferences prefs) {
+    if (!allowTelegramTosViolations) return;
     _prefs = prefs;
     _showFilteredMessages = prefs.getBool(_showFilteredKey) ?? false;
     _exemptPrivateChats = prefs.getBool(_exemptPrivateKey) ?? true;
@@ -40,6 +43,7 @@ class MessageFilterSettings extends ChangeNotifier {
   }
 
   void setShowFilteredMessages(bool value) {
+    if (!allowTelegramTosViolations) return;
     if (_showFilteredMessages == value) return;
     _showFilteredMessages = value;
     _prefs?.setBool(_showFilteredKey, value);
@@ -47,6 +51,7 @@ class MessageFilterSettings extends ChangeNotifier {
   }
 
   void setExemptPrivateChats(bool value) {
+    if (!allowTelegramTosViolations) return;
     if (_exemptPrivateChats == value) return;
     _exemptPrivateChats = value;
     _prefs?.setBool(_exemptPrivateKey, value);
@@ -54,6 +59,7 @@ class MessageFilterSettings extends ChangeNotifier {
   }
 
   void setExemptManagedChats(bool value) {
+    if (!allowTelegramTosViolations) return;
     if (_exemptManagedChats == value) return;
     _exemptManagedChats = value;
     _prefs?.setBool(_exemptManagedKey, value);
@@ -71,6 +77,7 @@ class MessageFilterSettings extends ChangeNotifier {
   /// the account is creator or administrator of the chat. Sender blocks and
   /// hidden-sender entries are deliberately NOT gated here.
   bool textFilterApplies({ChatKind? kind, bool isManaged = false}) {
+    if (!allowTelegramTosViolations) return true;
     if (_exemptPrivateChats && isPrivateKind(kind)) return false;
     if (_exemptManagedChats && isManaged) return false;
     return true;

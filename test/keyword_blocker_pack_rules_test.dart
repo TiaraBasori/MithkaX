@@ -1,9 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mithka/config/build_flags.dart';
 import 'package:mithka/settings/privacy_security/keyword_blocker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  if (!allowTelegramTosViolations) {
+    test('message-filter feature requires the compile-time opt-in', () {
+      expect(allowTelegramTosViolations, isFalse);
+    });
+    return;
+  }
 
   late SharedPreferences prefs;
   late KeywordBlocker blocker;
@@ -134,6 +142,61 @@ void main() {
       blocker.debugRegexCompiles,
       compiles + 1,
       reason: 'only the new valid rule compiles; the invalid one is memoized',
+    );
+  });
+
+  test(
+    'capture-dependent pack rules stay independent of the combined union',
+    () {
+      // `(b)\1` needs two identical characters; merged with `(a)` its back
+      // reference must not resolve against another rule's capture group, so a
+      // lone `b` stays unmatched while `bb` still matches.
+      blocker.setPackRules(['re:(a)', r're:(b)\1']);
+      expect(
+        blocker.matches('b'),
+        isFalse,
+        reason: 'no rule matches a single b',
+      );
+      expect(
+        blocker.matches('bb'),
+        isTrue,
+        reason: 'the backreference rule matches',
+      );
+      expect(
+        blocker.matches('a'),
+        isTrue,
+        reason: 'the plain rule still matches',
+      );
+    },
+  );
+
+  test('pack deduplication preserves regex case and escapes', () {
+    blocker.setPackRules(['/ABC/', '/abc/', '/ABC/', r're:^\d$', r're:^\D$']);
+    expect(blocker.matches('ABC'), isTrue);
+    expect(blocker.matches('abc'), isTrue);
+    expect(blocker.matches('Abc'), isFalse);
+    expect(blocker.matches('9'), isTrue);
+    expect(blocker.matches('x'), isTrue);
+    expect(blocker.packRules, hasLength(4));
+  });
+
+  test('case-sensitive capture-dependent pack rule stays independent', () {
+    blocker.setPackRules(['/(a)/', r'/(b)\1/']);
+    expect(blocker.matches('b'), isFalse, reason: 'no rule matches a single b');
+    expect(
+      blocker.matches('bb'),
+      isTrue,
+      reason: 'the backreference rule matches',
+    );
+    expect(
+      blocker.matches('a'),
+      isTrue,
+      reason: 'the plain rule still matches',
+    );
+    expect(
+      blocker.matches('B'),
+      isFalse,
+      reason: 'case-sensitive single B matches nothing',
     );
   });
 }

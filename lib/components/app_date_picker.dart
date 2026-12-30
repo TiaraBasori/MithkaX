@@ -26,6 +26,9 @@ import 'app_interactive_surface.dart';
 /// could not prove after the bounded retry rounds stays grey until the sheet
 /// is reopened (or the month is revisited). Omitting the predicate keeps
 /// every in-range day live.
+///
+/// [allowUnprovenDays] keeps days without a settled rejection tappable (only
+/// proven-rejected and out-of-range days stay inert).
 Future<DateTime?> showAppDatePicker(
   BuildContext context, {
   required String title,
@@ -33,6 +36,7 @@ Future<DateTime?> showAppDatePicker(
   DateTime? firstDate,
   DateTime? lastDate,
   Future<AppDateDayProbe> Function(DateTime date)? selectableDayPredicate,
+  bool allowUnprovenDays = false,
 }) {
   final now = DateTime.now();
   return showGeneralDialog<DateTime>(
@@ -48,6 +52,7 @@ Future<DateTime?> showAppDatePicker(
       firstDate: firstDate ?? DateTime(2009, 8),
       lastDate: lastDate ?? now,
       selectableDayPredicate: selectableDayPredicate,
+      allowUnprovenDays: allowUnprovenDays,
     ),
   );
 }
@@ -74,6 +79,7 @@ class _AppDatePickerDialog extends StatefulWidget {
     required this.firstDate,
     required this.lastDate,
     this.selectableDayPredicate,
+    this.allowUnprovenDays = false,
   });
 
   final String title;
@@ -81,6 +87,7 @@ class _AppDatePickerDialog extends StatefulWidget {
   final DateTime firstDate;
   final DateTime lastDate;
   final Future<AppDateDayProbe> Function(DateTime date)? selectableDayPredicate;
+  final bool allowUnprovenDays;
 
   @override
   State<_AppDatePickerDialog> createState() => _AppDatePickerDialogState();
@@ -224,13 +231,15 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
     return !normalized.isBefore(first) && !normalized.isAfter(last);
   }
 
-  /// A day is pickable only when it is in range and the predicate has PROVEN
-  /// it selectable. Without a predicate every in-range day is live; with one,
-  /// unknown, probing and failed days stay grey and inert.
+  /// Without [allowUnprovenDays] a day is pickable only when it is in range
+  /// and the predicate has PROVEN it selectable. With it, only a settled
+  /// rejection (or an out-of-range day) disables the cell.
   bool _isDayEnabled(DateTime day) {
     if (!_inRange(day)) return false;
     if (widget.selectableDayPredicate == null) return true;
-    return _daySelectable[_dateOnly(day)] ?? false;
+    final selectable = _daySelectable[_dateOnly(day)];
+    if (widget.allowUnprovenDays) return selectable ?? true;
+    return selectable ?? false;
   }
 
   DateTime? get _validSelectedDate {
@@ -264,9 +273,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
   Future<void> _confirm() async {
     final target = _validSelectedDate;
     if (target == null) return;
-    // The day is proven selectable (only proven days can be selected), so the
-    // confirm never waits on the network: it pops immediately. A selection
-    // cannot move to an unproven day, because unproven days are inert.
+    // Popping never waits on the network; the lookup runs after the pick.
     if (!mounted) return;
     Navigator.of(context).pop(target);
   }

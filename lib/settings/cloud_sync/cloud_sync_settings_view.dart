@@ -12,6 +12,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -70,6 +71,19 @@ class _CloudSyncSettingsViewState extends State<CloudSyncSettingsView> {
     if (!mounted) return;
     final key = error is CloudStorageException ? error.messageKey : fallbackKey;
     showToast(context, key);
+  }
+
+  /// Copies the concrete failure (headline plus TDLib/server detail) to the
+  /// clipboard so a user without adb can paste the exact reason into a report.
+  Future<void> _copyDiagnostic(CloudStorageException error) async {
+    final headline = error.messageKey.l10n(context);
+    final detail = error.detail;
+    final diagnostic = detail != null && detail.isNotEmpty
+        ? '$headline: $detail'
+        : headline;
+    await Clipboard.setData(ClipboardData(text: diagnostic));
+    if (!mounted) return;
+    showToast(context, AppStringKeys.cloudSyncErrorCopied);
   }
 
   Future<void> _sync() async {
@@ -140,6 +154,30 @@ class _CloudSyncSettingsViewState extends State<CloudSyncSettingsView> {
               SettingsSection(
                 titleKey: AppStringKeys.cloudSyncSectionBackup,
                 rows: [
+                  if (_controller.lastError != null) ...[
+                    SettingsRow(
+                      key: const ValueKey('cloud-sync-last-error'),
+                      title: (_controller.lastError as CloudStorageException)
+                          .messageKey
+                          .l10n(context),
+                      subtitle: (_controller.lastError as CloudStorageException)
+                          .detail,
+                      leading: SettingsLeadingIcon(
+                        icon: HeroAppIcons.triangleExclamation,
+                        color: AppTheme.tagRed,
+                      ),
+                      showChevron: false,
+                      trailing: AppIcon(
+                        HeroAppIcons.clipboard,
+                        color: AppTheme.tagRed,
+                      ),
+                      onTap: () => unawaited(
+                        _copyDiagnostic(
+                          _controller.lastError as CloudStorageException,
+                        ),
+                      ),
+                    ),
+                  ],
                   SettingsRow(
                     key: const ValueKey('cloud-sync-now'),
                     title: AppStringKeys.cloudSyncNow,

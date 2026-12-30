@@ -4,7 +4,7 @@
 //  When a chat's latest message is text-filtered, preview surfaces fall back
 //  to the latest UNFILTERED message instead of the blocked placeholder. This
 //  singleton loads a short history window per (account, chat, lastMessageId)
-//  through the CALLER's account-slot-aware query path, caches the first
+//  through the CALLER's client-bound query path, caches the first
 //  non-filtered non-service message, and notifies listeners when a fallback
 //  lands so the chat list / search can repaint. Rule or policy changes drop
 //  the cache; a newer last message supersedes the chat's older windows.
@@ -12,6 +12,7 @@
 
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../config/build_flags.dart';
 import '../settings/privacy_security/hidden_sender_store.dart';
 import '../settings/privacy_security/keyword_blocker.dart';
 import '../settings/privacy_security/message_filter_settings.dart';
@@ -33,13 +34,15 @@ class FilterPreviewFallback {
 
 class FilterPreviewResolver extends ChangeNotifier {
   FilterPreviewResolver() {
+    if (!allowTelegramTosViolations) return;
+    HiddenSenderStore.shared.addListener(_onFilterInputsChanged);
     KeywordBlocker.shared.addListener(_onFilterInputsChanged);
     MessageFilterSettings.shared.addListener(_onFilterInputsChanged);
   }
 
   static final FilterPreviewResolver shared = FilterPreviewResolver();
 
-  /// (accountSlot, chatId, lastMessageId) → fallback. A null VALUE means the
+  /// (clientId, chatId, lastMessageId) → fallback. A null VALUE means the
   /// scanned window held no unfiltered message and the placeholder stays;
   /// an absent key means not resolved yet.
   final Map<(int, int, int), FilterPreviewFallback?> _cache = {};
@@ -59,8 +62,9 @@ class FilterPreviewResolver extends ChangeNotifier {
   >
   _loadQueue = [];
   int _loadSlotsInUse = 0;
+  int _generation = 0;
 
-  // The (accountSlot, chatId) keys whose cached windows changed since the
+  // The (clientId, chatId) keys whose cached windows changed since the
   // previous notification, published with each notify so listeners refresh
   // only the affected chats instead of walking every chat per resolved
   // window. A rule/policy clear marks every chat instead.
@@ -73,7 +77,7 @@ class FilterPreviewResolver extends ChangeNotifier {
   /// window (a rule or policy change).
   bool get lastNotifyChangedAllChats => _lastAllChatsChanged;
 
-  /// The (accountSlot, chatId) keys whose fallbacks changed in the
+  /// The (clientId, chatId) keys whose fallbacks changed in the
   /// notification being delivered. Empty when [lastNotifyChangedAllChats].
   Set<(int, int)> get lastNotifyChangedChats => _lastChangedChats;
 
@@ -88,14 +92,14 @@ class FilterPreviewResolver extends ChangeNotifier {
   }
 
   static const _historyLimit = 30;
-  static const _noSlot = -1;
+  static const _noClient = -1;
 
   @visibleForTesting
   void resetForTesting() {
     _cache.clear();
     _inFlight.clear();
     _loadQueue.clear();
-    _loadSlotsInUse = 0;
+    _generation++;
     _pendingChangedChats.clear();
     _pendingAllChatsChanged = false;
     _lastChangedChats = const {};
@@ -112,14 +116,14 @@ class FilterPreviewResolver extends ChangeNotifier {
   FilterPreviewFallback? fallbackFor(
     int chatId,
     int lastMessageId, {
-    int? accountSlot,
-  }) => _cache[(accountSlot ?? _noSlot, chatId, lastMessageId)];
+    int? clientId,
+  }) => _cache[(clientId ?? _noClient, chatId, lastMessageId)];
 
-  bool isResolved(int chatId, int lastMessageId, {int? accountSlot}) =>
-      _cache.containsKey((accountSlot ?? _noSlot, chatId, lastMessageId));
+  bool isResolved(int chatId, int lastMessageId, {int? clientId}) =>
+      _cache.containsKey((clientId ?? _noClient, chatId, lastMessageId));
 
   /// Starts resolving unless the key is cached or already in flight. [query]
-  /// must be the caller's account-slot-aware path — chat and message ids are
+  /// must be the caller's client-bound path — chat and message ids are
   /// account-scoped, so an account-keyed model must never ride the active
   /// account's query after a switch.
   void resolve({
@@ -128,10 +132,10 @@ class FilterPreviewResolver extends ChangeNotifier {
     required bool isChannel,
     required Future<Map<String, dynamic>> Function(Map<String, dynamic> request)
     query,
-    int? accountSlot,
+    int? clientId,
   }) {
-    if (lastMessageId == 0) return;
-    final key = (accountSlot ?? _noSlot, chatId, lastMessageId);
+    if (!allowTelegramTosViolations || lastMessageId == 0) return;
+    final key = (clientId ?? _noClient, chatId, lastMessageId);
     if (_cache.containsKey(key) || !_inFlight.add(key)) return;
     _loadQueue.add((key: key, isChannel: isChannel, query: query));
     _pumpLoadQueue();
@@ -144,6 +148,7 @@ class FilterPreviewResolver extends ChangeNotifier {
       unawaited(
         _load(
           entry.key,
+          generation: _generation,
           isChannel: entry.isChannel,
           query: entry.query,
         ).whenComplete(() {
@@ -156,6 +161,7 @@ class FilterPreviewResolver extends ChangeNotifier {
 
   Future<void> _load(
     (int, int, int) key, {
+    required int generation,
     required bool isChannel,
     required Future<Map<String, dynamic>> Function(Map<String, dynamic> request)
     query,
@@ -173,6 +179,7 @@ class FilterPreviewResolver extends ChangeNotifier {
       });
       // Newest → older: the first message that is neither a service message
       // nor text-filtered (nor from a hidden sender) is the preview.
+      if (_generation != generation) return;
       for (final raw
           in res.objects('messages') ?? const <Map<String, dynamic>>[]) {
         final content = raw.obj('content');
@@ -194,7 +201,7 @@ class FilterPreviewResolver extends ChangeNotifier {
     } catch (_) {
       // Unreachable history: leave the key unresolved so a later preview
       // pass retries; the placeholder stays meanwhile.
-      _inFlight.remove(key);
+      if (_generation == generation) _inFlight.remove(key);
       return;
     }
     _inFlight.remove(key);
@@ -208,8 +215,8 @@ class FilterPreviewResolver extends ChangeNotifier {
   }
 
   /// Drops every cached window for one chat (its last message changed).
-  void invalidateChat(int chatId, {int? accountSlot}) {
-    final slot = accountSlot ?? _noSlot;
+  void invalidateChat(int chatId, {int? clientId}) {
+    final slot = clientId ?? _noClient;
     final before = _cache.length;
     _cache.removeWhere((k, _) => k.$1 == slot && k.$2 == chatId);
     if (_cache.length != before) {
@@ -219,7 +226,10 @@ class FilterPreviewResolver extends ChangeNotifier {
   }
 
   void _onFilterInputsChanged() {
-    if (_cache.isEmpty) return;
+    if (!allowTelegramTosViolations) return;
+    _generation++;
+    _loadQueue.clear();
+    _inFlight.clear();
     _cache.clear();
     _pendingAllChatsChanged = true;
     _notifyChanged();
@@ -227,6 +237,7 @@ class FilterPreviewResolver extends ChangeNotifier {
 
   @override
   void dispose() {
+    HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
     KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
     MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
     super.dispose();

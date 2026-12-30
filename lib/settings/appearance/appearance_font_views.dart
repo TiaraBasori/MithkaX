@@ -1174,6 +1174,7 @@ class _EmojiFontPickerViewState extends State<EmojiFontPickerView> {
   late final Future<List<EmojiFontManifestEntry>> _fonts =
       widget.manifestOverride ?? EmojiFontCatalog.shared.loadManifest();
   String? _loadingKey;
+  bool _deleting = false;
   String? _failedKey;
 
   /// 0..1 while the current download reports progress; null renders the
@@ -1182,6 +1183,7 @@ class _EmojiFontPickerViewState extends State<EmojiFontPickerView> {
   // Cache sizes per key, refreshed after every download/delete so the row
   // captions flip between 未下载 / 已下载 · size live.
   Map<String, int>? _downloadedSizes;
+  int _sizeRequest = 0;
 
   @override
   void initState() {
@@ -1190,13 +1192,21 @@ class _EmojiFontPickerViewState extends State<EmojiFontPickerView> {
   }
 
   Future<void> _refreshDownloadedSizes() async {
+    if (!mounted) return;
+    // A download or deletion may finish while the opening scan is
+    // still reading other packs. Only publish the most recent scan.
+    final request = ++_sizeRequest;
+    final theme = context.read<ThemeController>();
     final entries = await _fonts;
     final sizes = <String, int>{};
     for (final entry in entries) {
-      final size = await EmojiFontCatalog.shared.cachedFontSize(entry.key);
+      if (!mounted || request != _sizeRequest) return;
+      final size = await theme.cachedEmojiFontSize(entry.key);
       if (size != null) sizes[entry.key] = size;
     }
-    if (mounted) setState(() => _downloadedSizes = sizes);
+    if (mounted && request == _sizeRequest) {
+      setState(() => _downloadedSizes = sizes);
+    }
   }
 
   /// 系统默认 first, Apple second (the fork's default face), everything else
@@ -1302,7 +1312,7 @@ class _EmojiFontPickerViewState extends State<EmojiFontPickerView> {
       downloadedBytes: downloadedBytes,
       deletable: downloadedBytes != null,
       onTap: () async {
-        if (_loadingKey != null) return;
+        if (_loadingKey != null || _deleting) return;
         setState(() {
           _loadingKey = entry.key;
           _loadingProgress = null;
@@ -1328,27 +1338,25 @@ class _EmojiFontPickerViewState extends State<EmojiFontPickerView> {
           }
         }
       },
-      onSwipeDelete: downloadedBytes == null
+      onSwipeDelete: downloadedBytes == null || _loadingKey != null
           ? null
           : () async {
-              final theme = context.read<ThemeController>();
-              final wasSelected = theme.emojiFontChoice.key == entry.key;
-              // A pack in use goes back to the system face first: the
-              // selection must not point at a file that is about to go.
-              if (wasSelected) theme.useSystemEmojiFont();
-              final deleted = await theme.emojiFontCatalog.deleteCachedFont(
-                entry.key,
-              );
+              if (_loadingKey != null || _deleting) return;
+              _deleting = true;
+              var deleted = false;
+              try {
+                deleted = await theme.deleteCachedEmojiFont(entry.key);
+              } on FileSystemException {
+                // The cache directory can disappear while the picker is open.
+              } finally {
+                _deleting = false;
+              }
+              if (!context.mounted) return;
               if (!deleted) {
-                if (context.mounted) {
-                  showToast(
-                    context,
-                    AppStrings.t(AppStringKeys.emojiFontDeleteFailed),
-                  );
-                }
-                // The file survived the delete: give the reader their pack
-                // back instead of leaving them on the system face.
-                if (wasSelected) unawaited(theme.setEmojiFont(entry));
+                showToast(
+                  context,
+                  AppStrings.t(AppStringKeys.emojiFontDeleteFailed),
+                );
               }
               await _refreshDownloadedSizes();
             },

@@ -635,18 +635,12 @@ void main() {
       );
     });
 
-    test('a successful download releases the per-account TDLib cache copy, and '
-        'a deleteFile failure never fails the download', () async {
-      // Regression (report B): the TDLib cache copy used to be left behind
-      // after the app-global copy landed. Reclaiming it is best-effort: a
-      // busy cache entry must not fail a download whose global copy
-      // already landed.
-      final tmpDir = await Directory.systemTemp.createTemp('emoji_del');
+    test('a completed download never deletes the TDLib cache copy', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('emoji_nodel');
       addTearDown(() => tmpDir.delete(recursive: true));
       final fakeTdPath = '${tmpDir.path}/td-cache.ttf';
       File(fakeTdPath).writeAsBytesSync(List.filled(64, 9), flush: true);
       final requests = <Map<String, dynamic>>[];
-      var deleteFileFails = false;
       final source = EmojiChannelSource(
         retryDelay: (_) => Duration.zero,
         client: _ScriptedTdClient((request) async {
@@ -694,49 +688,89 @@ void main() {
                   'is_downloading_completed': true,
                 },
               };
-            case 'deleteFile':
-              if (deleteFileFails) {
-                throw TdError({
-                  '@type': 'error',
-                  'code': 400,
-                  'message': 'FILE_BUSY',
-                });
-              }
-              return {'@type': 'ok'};
           }
           return {'@type': 'ok'};
         }),
       );
-
-      final bytes = await source.downloadFont(
-        chatId: -1,
-        messageId: 43,
-        destPath: '${tmpDir.path}/dest.ttf',
-      );
-      expect(bytes, 64);
-      final deletes = requests
-          .where((r) => r['@type'] == 'deleteFile')
-          .toList();
-      expect(deletes, hasLength(1));
+      final dest = '${tmpDir.path}/dest.ttf';
       expect(
-        deletes.single['file_id'],
-        7777,
-        reason:
-            'deleteFile carries the int file id, not the string '
-            'encoded int64 form downloadFile/getFile use',
+        await source.downloadFont(chatId: -1, messageId: 43, destPath: dest),
+        64,
       );
-
-      // Now make deleteFile fail: the global copy still lands.
-      requests.clear();
-      deleteFileFails = true;
-      final bytes2 = await source.downloadFont(
-        chatId: -1,
-        messageId: 43,
-        destPath: '${tmpDir.path}/dest2.ttf',
+      expect(File(dest).lengthSync(), 64);
+      expect(requests.where((r) => r['@type'] == 'deleteFile'), isEmpty);
+      expect(
+        requests.where((r) => r['@type'] == 'downloadFile').single['file_id'],
+        '7777',
       );
-      expect(bytes2, 64, reason: 'a deleteFile error is not fatal');
-      expect(File('${tmpDir.path}/dest2.ttf').lengthSync(), 64);
     });
+
+    test(
+      'an account switch during retry cannot reuse file IDs or cancel a reader download',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('emoji_accounts');
+        addTearDown(() => dir.delete(recursive: true));
+        final fileA = File('${dir.path}/a')..writeAsStringSync('A');
+        final fileB = File('${dir.path}/b')..writeAsStringSync('B');
+        final dest = File('${dir.path}/font');
+        var attempts = 0;
+        final operations = <(int, String)>[];
+        late _ScriptedTdClient client;
+        client = _ScriptedTdClient((q) async {
+          final account = client.owner;
+          operations.add((account, q['@type'] as String));
+          switch (q['@type']) {
+            case 'getMessages':
+              return {
+                'messages': [
+                  {
+                    'id': 43 << 20,
+                    'content': {
+                      'document': {
+                        'mime_type': 'font/ttf',
+                        'document': {'id': 7777},
+                      },
+                    },
+                  },
+                ],
+              };
+            case 'downloadFile':
+              if (++attempts == 1) {
+                client.activeClientId = 2;
+                throw TdError({'code': 500, 'message': 'retry'});
+              }
+              return {'@type': 'file'};
+            case 'getFile':
+              return {
+                'local': {
+                  'path': account == 1 ? fileA.path : fileB.path,
+                  'is_downloading_completed': true,
+                },
+              };
+            default:
+              return {'@type': 'ok'};
+          }
+        });
+        final source = EmojiChannelSource(
+          client: client,
+          retryDelay: (_) => Duration.zero,
+        );
+        final bytes = await source.downloadFont(
+          chatId: -1,
+          messageId: 43,
+          destPath: dest.path,
+        );
+        expect(bytes, 1);
+        expect(dest.readAsStringSync(), 'A');
+        expect(operations, [
+          (1, 'getMessages'),
+          (1, 'downloadFile'),
+          (1, 'getMessages'),
+          (1, 'downloadFile'),
+          (1, 'getFile'),
+        ]);
+      },
+    );
   });
 }
 
@@ -749,7 +783,22 @@ class _ScriptedTdClient implements TdClient {
   final _Handler handler;
 
   @override
-  int get activeClientId => 1;
+  int activeClientId = 1;
+  int? _pinned;
+  int get owner => _pinned ?? activeClientId;
+  @override
+  Future<Map<String, dynamic>> queryTo(
+    Map<String, dynamic> request,
+    int clientId, {
+    Duration timeout = TdClient.defaultQueryTimeout,
+  }) {
+    _pinned = clientId;
+    try {
+      return handler(request);
+    } finally {
+      _pinned = null;
+    }
+  }
 
   @override
   bool get hasActiveClient => true;

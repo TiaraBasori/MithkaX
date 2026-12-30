@@ -1,8 +1,8 @@
 //
 //  filter_rule_channel_source.dart
 //
-//  Message-filter rule packs served from the @mithka_metadata Telegram
-//  channel — the same remote-source shape the emoji font catalog uses. A
+//  Message-filter rule packs served from the metadata Telegram channel —
+//  the same remote-source shape the emoji font catalog uses. A
 //  #filtersv1 catalog message holds a JSON body naming each pack's rule
 //  document; the rule files are channel text documents fetched through the
 //  active TDLib account, so no external HTTP host is involved once the client
@@ -12,20 +12,10 @@
 //  Transient failures are tolerated instead of failing the pack: a failed
 //  getFile poll continues the loop, and a failed attempt is retried a
 //  bounded number of times with backoff (each retry re-runs getMessages, so
-//  an expired file reference is refreshed). After the copy lands in the
-//  app-global store, the per-account TDLib cache copy is released with
-//  deleteFile — metadata data is cross-account, never per-account cache.
-//
-//  Download-cache rule (two kinds of download touch this channel):
-//  · OUR downloads — downloadPack, called by the rule-pack store and its
-//    views. They persist the artifact in the app-global store and then
-//    RELEASE the per-account TDLib cache copy, but only when no other
-//    transfer is active on the file (TDLib deleteFile cancels in-flight
-//    downloads).
-//  · The reader's downloads — the same documents tapped inside the metadata
-//    channel chat, handled by the generic chat media flow (not this class).
-//    Their TDLib cache copy is theirs: it is never deleted here, not even
-//    as a side effect of our automatic download finishing first.
+//  an expired file reference is refreshed).
+//  A batch stays with its initiating TDLib client. Leave the TDLib file to
+//  its own cache manager: a manual transfer can start between a poll and a
+//  delete, even when the poll reported an idle file.
 //
 //  A stuck transfer never freezes the ring at a full circle: byte progress
 //  stays capped below 1.0 until the copy lands, and the two dead shapes —
@@ -38,11 +28,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import '../../config/build_flags.dart';
 import '../../tdlib/json_helpers.dart';
 import '../../tdlib/td_client.dart';
 
 /// One pack in the #filtersv1 catalog: a text/plain rule document inside
-/// @mithka_metadata, addressed by message id and downloaded through TDLib.
+/// the metadata channel, addressed by message id and downloaded through
+/// TDLib.
 class FilterRulePack {
   const FilterRulePack({
     required this.id,
@@ -81,7 +73,7 @@ class FilterRulePack {
   /// show the download size before the pack is fetched.
   final int? sizeBytes;
 
-  /// @mithka_metadata chat id (0 until fetchCatalog stamps the resolved id).
+  /// Metadata channel chat id (0 until fetchCatalog stamps the resolved id).
   final int chatId;
 
   bool get isTargeted => edition == 'targeted';
@@ -117,7 +109,7 @@ class FilterRulePack {
 /// The optional `combined` field of a version-4 `#filtersv1` catalog: ONE
 /// channel document whose body is the 15 pack sections concatenated in
 /// `packs[]` order (each section keeps its `# <name>` header + `re:` line).
-/// Hermes publishes this document and edits the catalog to point at it; old
+/// The channel publishes this document and edits the catalog to point at it; old
 /// clients that only read `packs[]` are unaffected.
 class FilterRuleCombined {
   const FilterRuleCombined({
@@ -154,13 +146,37 @@ class FilterRuleCatalog {
   final FilterRuleCombined? combined;
 }
 
-/// The channel that serves the fork's message-filter rule packs.
+/// The channel that serves the message-filter rule packs.
 class FilterRuleChannelSource {
   FilterRuleChannelSource({
     TdClient? client,
+    this._owner,
     Duration Function(int retry)? retryDelay,
   }) : _client = client ?? TdClient.shared,
        _retryDelay = retryDelay ?? _defaultRetryDelay;
+
+  // Keep file IDs and channel lookups on one client across awaits/retries.
+  FilterRuleChannelSource.forActiveClient()
+    : this(client: TdClient.shared, owner: TdClient.shared.activeClientId);
+  final int? _owner;
+  bool _current(int id) =>
+      _client.hasActiveClient && _client.activeClientId == id;
+
+  Future<Map<String, dynamic>> _query(
+    int id,
+    Map<String, dynamic> request, {
+    required Duration timeout,
+  }) async {
+    if (!_current(id)) throw StateError('Account changed');
+    final response = await _client.queryTo(request, id, timeout: timeout);
+    if (!_current(id)) throw StateError('Account changed');
+    return response;
+  }
+
+  static bool validPackId(String id) =>
+      RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(id) &&
+      id.toLowerCase() != 'combined';
+  static const _maxBytes = 8 * 1024 * 1024;
 
   static const channelUsername = 'mithka_metadata';
   static const catalogTag = '#filtersv1';
@@ -183,21 +199,21 @@ class FilterRuleChannelSource {
   };
 
   /// Cache of chat_id so repeated lookups don't re-resolve the peer.
-  int? _cachedChatId;
+  (int, int)? _cachedChatId;
 
   /// Resolves the metadata channel to its chat id via searchPublicChat.
-  Future<int?> _chatId() async {
+  Future<int?> _chatId(int clientId) async {
     final cached = _cachedChatId;
-    if (cached != null) return cached;
+    if (cached != null && cached.$1 == clientId) return cached.$2;
     if (!_client.hasActiveClient) return null;
     try {
-      final chat = await _client.query({
+      final chat = await _query(clientId, {
         '@type': 'searchPublicChat',
         'username': channelUsername,
       }, timeout: const Duration(seconds: 10));
       final id = chat.int64('id');
       if (id == null || id == 0) return null;
-      _cachedChatId = id;
+      _cachedChatId = (clientId, id);
       return id;
     } catch (error) {
       debugPrint(
@@ -214,10 +230,13 @@ class FilterRuleChannelSource {
   /// `combined` field (one concatenated document holding every pack's
   /// sections) is carried alongside the unchanged `packs[]`.
   Future<FilterRuleCatalog?> fetchCatalog() async {
-    final chatId = await _chatId();
+    if (!allowTelegramTosViolations) return null;
+    if (!_client.hasActiveClient) return null;
+    final clientId = _owner ?? _client.activeClientId;
+    final chatId = await _chatId(clientId);
     if (chatId == null) return null;
     try {
-      final response = await _client.query({
+      final response = await _query(clientId, {
         '@type': 'searchChatMessages',
         'chat_id': chatId,
         'query': catalogTag,
@@ -277,7 +296,9 @@ class FilterRuleChannelSource {
       final id = (item['id'] as String?)?.trim() ?? '';
       final name = (item['name'] as String?)?.trim() ?? '';
       final file = (item['file'] as num?)?.toInt();
-      if (id.isEmpty || name.isEmpty || file == null || file <= 0) continue;
+      if (!validPackId(id) || name.isEmpty || file == null || file <= 0) {
+        continue;
+      }
       entries.add(
         FilterRulePack(
           id: id,
@@ -316,13 +337,16 @@ class FilterRuleChannelSource {
     required int messageId,
     required String destPath,
     void Function(double progress)? onProgress,
-  }) => _downloadChannelDocument(
-    chatId: chatId,
-    messageId: messageId,
-    destPath: destPath,
-    expectedMimeType: 'text/',
-    onProgress: onProgress,
-  );
+  }) {
+    if (!allowTelegramTosViolations) return Future<int?>.value();
+    return _downloadChannelDocument(
+      chatId: chatId,
+      messageId: messageId,
+      destPath: destPath,
+      expectedMimeType: 'text/',
+      onProgress: onProgress,
+    );
+  }
 
   /// TDLib stores supergroup/channel message ids as `server_id << 20`; the
   /// catalog text carries the plain server ids (file: 64 → TDLib 67108864).
@@ -363,9 +387,13 @@ class FilterRuleChannelSource {
     required String expectedMimeType,
     void Function(double progress)? onProgress,
   }) async {
+    if (!_client.hasActiveClient) return null;
+    final clientId = _owner ?? _client.activeClientId;
     final budget = Stopwatch()..start();
     for (var attempt = 1; attempt <= maxDownloadAttempts; attempt++) {
+      if (!_current(clientId)) return null;
       final bytes = await _attemptDownloadChannelDocument(
+        clientId: clientId,
         chatId: chatId,
         messageId: messageId,
         destPath: destPath,
@@ -379,7 +407,7 @@ class FilterRuleChannelSource {
       // switching): a retry can never answer, so stop instead of sleeping
       // out the backoff. A transient network blip keeps the client active
       // and surfaces as a TdError, which the retry above covers.
-      if (!_client.hasActiveClient) {
+      if (!_current(clientId)) {
         debugPrint(
           '[filter_rule_channel_source] no active client, skipping retries '
           'chatId=$chatId msgId=$messageId',
@@ -430,6 +458,7 @@ class FilterRuleChannelSource {
   /// Returns the copied byte length, or null when the attempt failed (the
   /// caller decides whether to retry).
   Future<int?> _attemptDownloadChannelDocument({
+    required int clientId,
     required int chatId,
     required int messageId,
     required String destPath,
@@ -441,7 +470,7 @@ class FilterRuleChannelSource {
     var stalePolls = 0;
     final tdMessageId = toTdlibMessageId(messageId);
     try {
-      final messages = await _client.query({
+      final messages = await _query(clientId, {
         '@type': 'getMessages',
         'chat_id': chatId,
         'message_ids': [tdMessageId],
@@ -471,6 +500,7 @@ class FilterRuleChannelSource {
         );
         return null;
       }
+      if ((file?.int64('size') ?? 0) > _maxBytes) return null;
       final mime = document?.str('mime_type') ?? '';
       if (expectedMimeType.isNotEmpty && !mime.startsWith(expectedMimeType)) {
         debugPrint(
@@ -480,7 +510,7 @@ class FilterRuleChannelSource {
         return null;
       }
 
-      final downloadResponse = await _client.query({
+      final downloadResponse = await _query(clientId, {
         '@type': 'downloadFile',
         // TDLib JSON API transports int64 fields as strings to avoid precision
         // loss on large file ids. Sending a raw Dart int through JSON would
@@ -505,7 +535,7 @@ class FilterRuleChannelSource {
         await Future.delayed(const Duration(seconds: 2));
         final Map<String, dynamic> fileInfo;
         try {
-          fileInfo = await _client.query({
+          fileInfo = await _query(clientId, {
             '@type': 'getFile',
             'file_id': fileId.toString(),
           }, timeout: const Duration(seconds: 10));
@@ -528,14 +558,18 @@ class FilterRuleChannelSource {
         final path = local?.str('path');
         final total = fileInfo.int64('size') ?? file?.int64('size') ?? 0;
         final downloaded = local?.int64('downloaded_prefix_size') ?? 0;
+        if (total > _maxBytes || downloaded > _maxBytes) return null;
         final pathReady = path != null && path.isNotEmpty;
         if (done && pathReady) {
           final src = File(path);
           if (await src.exists()) {
             final dst = File(destPath);
             await dst.parent.create(recursive: true);
+            if (await src.length() > _maxBytes || !_current(clientId)) {
+              return null;
+            }
             await src.copy(destPath);
-            await _releaseTdlibCacheCopy(fileId, active);
+            if (!_current(clientId)) return null;
             // 1.0 is reported ONLY here, on the poll whose copy actually
             // landed — never from byte progress alone.
             onProgress?.call(1.0);
@@ -568,7 +602,7 @@ class FilterRuleChannelSource {
           debugPrint(
             '[filter_rule_channel_source] bail-early: done but no file '
             'chatId=$chatId msgId=$messageId fileId=$fileId '
-            'checks=$fullChecks path=${path ?? ''} '
+            'checks=$fullChecks '
             'prefix=$downloaded total=$total',
           );
           return null;
@@ -597,48 +631,11 @@ class FilterRuleChannelSource {
       );
       return null;
     } catch (error) {
-      final detail = error is TdError
-          ? 'code=${error.code} message=${error.message}'
-          : '$error';
       debugPrint(
         '[filter_rule_channel_source] document download failed '
-        'type=${error.runtimeType} $detail',
-      );
-      return null;
-    }
-  }
-
-  /// Releases TDLib's per-account cache copy once the global app-support
-  /// copy has landed: @mithka_metadata data is cross-account, persistent
-  /// state and must not squat in one account's file cache.
-  ///
-  /// deleteFile also CANCELS active downloads of the file, so the cleanup
-  /// only runs when nobody else is mid-transfer: the reader can be manually
-  /// downloading the same document through the chat view, and that transfer
-  /// is theirs — not ours to kill. While `is_downloading_active` holds, the
-  /// cache copy is skipped entirely (the next automatic download cleans it);
-  /// a failure is logged and never fails the download — the persisted
-  /// artifact is the global copy.
-  Future<void> _releaseTdlibCacheCopy(int fileId, bool active) async {
-    if (active) {
-      debugPrint(
-        '[filter_rule_channel_source] skipping TDLib cache release, '
-        'download still active elsewhere fileId=$fileId',
-      );
-      return;
-    }
-    try {
-      await _client.query({
-        '@type': 'deleteFile',
-        // deleteFile's file_id is an int32 in the TDLib scheme, unlike the
-        // string-encoded int64 file ids downloadFile/getFile carry.
-        'file_id': fileId,
-      }, timeout: const Duration(seconds: 10));
-    } catch (error) {
-      debugPrint(
-        '[filter_rule_channel_source] deleteFile failed fileId=$fileId '
         'type=${error.runtimeType}',
       );
+      return null;
     }
   }
 }

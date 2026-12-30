@@ -29,7 +29,6 @@ class FolderMutedBadgeStore extends ChangeNotifier {
   /// Legacy per-user/per-folder pref keys that the global switch replaces.
   static const String _legacyPrefix =
       'mithka.folderBadge.hideMutedUnread.v1.user';
-
   SharedPreferences? _prefs;
   bool _value = false;
 
@@ -45,7 +44,10 @@ class FolderMutedBadgeStore extends ChangeNotifier {
     for (final key in legacy) {
       prefs.remove(key);
     }
-    _value = prefs.getBool(_key) ?? false;
+    final value = prefs.getBool(_key) ?? false;
+    if (_value == value) return;
+    _value = value;
+    notifyListeners();
   }
 
   /// Whether muted chats are excluded from every folder tab's unread-chat

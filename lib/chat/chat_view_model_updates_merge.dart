@@ -991,6 +991,7 @@ extension ChatViewModelUpdates on ChatViewModel {
   }
 
   bool _isTextFilteredMessage(ChatMessage message) {
+    if (!allowTelegramTosViolations) return false;
     if (message.isOutgoing || message.isService) return false;
     // Exemptions gate ONLY text filtering; the sender blocks above stay
     // active in every chat.
@@ -1010,9 +1011,17 @@ extension ChatViewModelUpdates on ChatViewModel {
   /// written here, before `messages` is published, because the transcript memo
   /// keys on list identity.
   bool _keepInVisibleTranscript(ChatMessage message) {
+    if (message.isOutgoing || message.isService) {
+      message.isTextFiltered = false;
+      return true;
+    }
     if (_isSenderHiddenMessage(message)) {
       message.isTextFiltered = false;
       return false;
+    }
+    if (!allowTelegramTosViolations) {
+      message.isTextFiltered = false;
+      return !KeywordBlocker.shared.matches(message.text);
     }
     message.isTextFiltered = _isTextFilteredMessage(message);
     return !message.isTextFiltered ||
@@ -1071,10 +1080,11 @@ extension ChatViewModelUpdates on ChatViewModel {
     _foldGhostsIntoTranscript();
     _blockedMessageIds = blockedIds;
     _markBlockedMessagesReadThroughVisibleBoundary(blockedIds);
-    if (MessageFilterSettings.shared.textFilterApplies(
-      kind: chatKind,
-      isManaged: canManageGroup,
-    )) {
+    if (allowTelegramTosViolations &&
+        MessageFilterSettings.shared.textFilterApplies(
+          kind: chatKind,
+          isManaged: canManageGroup,
+        )) {
       // Every text the pass needed is now in the blocker's memo for this
       // revision; the next policy notify can rebuild synchronously again.
       _filterCacheWarmRevision = KeywordBlocker.shared.rulesRevision;

@@ -926,6 +926,7 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
+  int _botCapabilityRevision = 0;
   bool peerIsBot = false;
 
   bool isBotApiAccount = false;
@@ -1549,8 +1550,10 @@ class ChatViewModel extends ChangeNotifier {
     _subscribeToUpdates();
     KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
     KeywordBlocker.shared.addListener(_onFilterInputsChanged);
-    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
-    MessageFilterSettings.shared.addListener(_onFilterInputsChanged);
+    if (allowTelegramTosViolations) {
+      MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+      MessageFilterSettings.shared.addListener(_onFilterInputsChanged);
+    }
     HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
     HiddenSenderStore.shared.addListener(_onFilterInputsChanged);
     if (allowTelegramTosViolations) {
@@ -1857,7 +1860,9 @@ class ChatViewModel extends ChangeNotifier {
     _sub?.cancel();
     _sub = null;
     KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
-    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    if (allowTelegramTosViolations) {
+      MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    }
     HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
@@ -1870,7 +1875,9 @@ class ChatViewModel extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     KeywordBlocker.shared.removeListener(_onFilterInputsChanged);
-    MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    if (allowTelegramTosViolations) {
+      MessageFilterSettings.shared.removeListener(_onFilterInputsChanged);
+    }
     HiddenSenderStore.shared.removeListener(_onFilterInputsChanged);
     if (allowTelegramTosViolations) {
       MessageHistorySettings.shared.removeListener(_onGhostSourceChanged);
@@ -4483,6 +4490,7 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   bool _isTextFilteredMessage(ChatMessage message) {
+    if (!allowTelegramTosViolations) return false;
     if (message.isOutgoing || message.isService) return false;
     // Exemptions gate ONLY text filtering; the sender blocks above stay
     // active in every chat.
@@ -4502,9 +4510,17 @@ class ChatViewModel extends ChangeNotifier {
   /// written here, before `messages` is published, because the transcript memo
   /// keys on list identity.
   bool _keepInVisibleTranscript(ChatMessage message) {
+    if (message.isOutgoing || message.isService) {
+      message.isTextFiltered = false;
+      return true;
+    }
     if (_isSenderHiddenMessage(message)) {
       message.isTextFiltered = false;
       return false;
+    }
+    if (!allowTelegramTosViolations) {
+      message.isTextFiltered = false;
+      return !KeywordBlocker.shared.matches(message.text);
     }
     message.isTextFiltered = _isTextFilteredMessage(message);
     return !message.isTextFiltered ||
@@ -4711,17 +4727,23 @@ class ChatViewModel extends ChangeNotifier {
   /// toggles keep the synchronous rebuild exactly as before.
   void _onFilterInputsChanged() {
     if (_isDisposed) return;
+    if (!allowTelegramTosViolations) {
+      _applyKeywordFilter();
+      return;
+    }
     final blocker = KeywordBlocker.shared;
     final revision = blocker.rulesRevision;
     if (_allMessages.length >= _offIsolateFilterThreshold &&
         blocker.hasTextRules &&
-        revision != _filterCacheWarmRevision &&
-        _filterPrewarmInFlightRevision != revision &&
+        (revision != _filterCacheWarmRevision ||
+            blocker.exceedsCacheCapacity(_allMessages.length)) &&
         MessageFilterSettings.shared.textFilterApplies(
           kind: chatKind,
           isManaged: canManageGroup,
         )) {
-      _prewarmFilterCache(revision);
+      if (_filterPrewarmInFlightRevision != revision) {
+        _prewarmFilterCache(revision);
+      }
       return;
     }
     _applyKeywordFilter();
@@ -4749,8 +4771,11 @@ class ChatViewModel extends ChangeNotifier {
         }
         if (_isDisposed || generation != _filterPrewarmGeneration) return;
         if (blocker.rulesRevision != revision) return;
-        blocker.seedMatchCache(results, revision: revision);
-        _applyKeywordFilter();
+        blocker.withMatchSnapshot(
+          results,
+          revision: revision,
+          rebuild: _applyKeywordFilter,
+        );
       }),
     );
   }
@@ -4810,12 +4835,12 @@ class ChatViewModel extends ChangeNotifier {
     _foldGhostsIntoTranscript();
     _blockedMessageIds = blockedIds;
     _markBlockedMessagesReadThroughVisibleBoundary(blockedIds);
-    if (MessageFilterSettings.shared.textFilterApplies(
-      kind: chatKind,
-      isManaged: canManageGroup,
-    )) {
-      // Every text the pass needed is now in the blocker's memo for this
-      // revision; the next policy notify can rebuild synchronously again.
+    if (allowTelegramTosViolations &&
+        MessageFilterSettings.shared.textFilterApplies(
+          kind: chatKind,
+          isManaged: canManageGroup,
+        )) {
+      // A transcript larger than the LRU still needs a fresh snapshot.
       _filterCacheWarmRevision = KeywordBlocker.shared.rulesRevision;
     }
     notifyListeners();
@@ -4844,11 +4869,12 @@ class ChatViewModel extends ChangeNotifier {
 
   /// Whether [messageId] was revealed this session (real content at 0.55).
   bool isFilteredRevealed(int messageId) =>
-      _revealedFilteredIds.contains(messageId);
+      allowTelegramTosViolations && _revealedFilteredIds.contains(messageId);
 
   /// Reveals a filtered placeholder for the session and rebuilds just that
   /// bubble. Every interaction stays wired exactly as for a normal message.
   void revealFilteredMessage(int messageId) {
+    if (!allowTelegramTosViolations) return;
     if (!_revealedFilteredIds.add(messageId)) return;
     _notifyLocalizedMessages([messageId]);
   }

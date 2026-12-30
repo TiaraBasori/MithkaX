@@ -36,9 +36,11 @@ import 'app/desktop/desktop_hotkey_host.dart';
 import 'app/desktop/desktop_image_preview_window.dart';
 import 'app/desktop/desktop_mini_app_window.dart';
 import 'app/desktop/desktop_mini_app_window_app.dart';
+import 'app/desktop/desktop_remote_assist_bar.dart';
 import 'app/desktop/desktop_utility_window.dart';
 import 'app/desktop/desktop_video_window.dart';
 import 'app/desktop/desktop_window_controls.dart';
+import 'app/error_log_service.dart';
 import 'app/global_video_split_host.dart';
 import 'app/handoff_service.dart';
 import 'app/horizontal_safe_viewport.dart';
@@ -50,6 +52,8 @@ import 'auth/account_store.dart';
 import 'auth/auth_manager.dart';
 import 'call/call_manager.dart';
 import 'call/call_overlay_host.dart';
+import 'call/desktop_call_host.dart';
+import 'call/remote_assist/remote_assist_controller.dart';
 import 'chat/admin/group_remark_controller.dart';
 import 'chat/chat_view.dart';
 import 'chat/chat_view_model.dart';
@@ -184,6 +188,14 @@ Future<void> main(List<String> arguments) async {
       runApp(DesktopImagePreviewWindowApp(arguments: imageArguments));
       return;
     }
+    final assistBar = RemoteAssistBarState.tryParseLaunchArguments(arguments);
+    if (assistBar != null) {
+      await _preloadLocaleCatalogue(
+        AppLocalizations.localeFromTag(assistBar.localeTag),
+      );
+      runApp(DesktopRemoteAssistBarApp(initial: assistBar));
+      return;
+    }
     await WindowsAppearance.shared.initialize();
     final utilityArguments =
         DesktopUtilityWindowArguments.tryParseLaunchArguments(arguments);
@@ -246,6 +258,8 @@ Future<void> main(List<String> arguments) async {
 }
 
 Future<void> _bootstrapAndRunApp() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(ErrorLogService.shared.initialize());
   // Backstop for the one thing that can abort the whole process: a second
   // FlutterEngine in this process. TDLib's receive lock is a process-wide
   // native static, and the engine that owned it cannot release it after its VM
@@ -333,8 +347,10 @@ Future<void> _bootstrapAndRunApp() async {
   ComposerPanelKeyboardMetrics.instance.initialize(prefs);
   DesktopHotkeyController.initializeShared(prefs, replace: true);
   KeywordBlocker.shared.initialize(prefs);
-  FilterRulePackStore.shared.initialize(prefs);
-  MessageFilterSettings.shared.initialize(prefs);
+  if (allowTelegramTosViolations) {
+    FilterRulePackStore.shared.initialize(prefs);
+    MessageFilterSettings.shared.initialize(prefs);
+  }
   LinkPreviewFixer.shared.initialize(prefs);
   HiddenSenderStore.shared.initialize(prefs);
   AppHaptics.shared.initialize(prefs);
@@ -469,12 +485,14 @@ void _runAppWithNonFatalGoogleFonts(Widget app) {
   final previousFlutterOnError = FlutterError.onError;
   FlutterError.onError = (details) {
     if (_isGoogleFontLoadFailureText(details.exceptionAsString())) return;
+    ErrorLogService.shared.recordFlutterError(details);
     previousFlutterOnError?.call(details);
   };
 
   final previousPlatformOnError = ui.PlatformDispatcher.instance.onError;
   ui.PlatformDispatcher.instance.onError = (error, stack) {
     if (_isGoogleFontLoadFailureText(error.toString())) return true;
+    ErrorLogService.shared.recordPlatformError(error, stack);
     return previousPlatformOnError?.call(error, stack) ?? false;
   };
 
@@ -554,6 +572,13 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
       SensitiveContentController.shared;
   late final LocalAppLockController _appLock = LocalAppLockController.shared;
   late final CallManager _calls = CallManager()..start();
+  late final DesktopCallHost? _callHost = DesktopCallHost.create(
+    calls: _calls,
+    localeTag: () => (_locale.locale ?? ui.PlatformDispatcher.instance.locale)
+        .toLanguageTag(),
+    isDark: () => _theme.effectiveBrightness == Brightness.dark,
+    accountUserIdForSlot: _accountUserIdForSlot,
+  );
   bool _desktopSettingsReloading = false;
   bool _desktopSettingsReloadQueued = false;
 
@@ -614,6 +639,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
       onAccountBackup: answerAccountBackupRequest,
       accountUserIdForSlot: _accountUserIdForSlot,
     );
+    _callHost?.start();
     unawaited(_ai.initialize());
     // Binding the store and querying its catalogue is platform + network work
     // that nothing on the launch path reads — the paywall re-initializes it
@@ -651,6 +677,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
     DesktopChatWindowService.instance.detachMainProxy();
     DesktopUtilityWindowService.instance.detachMainProxy();
     unawaited(HandoffService.shared.stop());
+    _callHost?.dispose();
     _calls.dispose();
     super.dispose();
   }
@@ -715,6 +742,7 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
         _desktopSettingsReloadQueued = false;
         await widget.prefs.reload();
         await DesktopHotkeyController.shared.reload();
+        FolderMutedBadgeStore.shared.initialize(widget.prefs);
         NotificationPreferences.shared.initialize(widget.prefs);
         if (!mounted) return;
 
@@ -767,8 +795,10 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
 
         _autoDownload.initialize(widget.prefs);
         KeywordBlocker.shared.initialize(widget.prefs);
-        FilterRulePackStore.shared.initialize(widget.prefs);
-        MessageFilterSettings.shared.initialize(widget.prefs);
+        if (allowTelegramTosViolations) {
+          FilterRulePackStore.shared.initialize(widget.prefs);
+          MessageFilterSettings.shared.initialize(widget.prefs);
+        }
         HiddenSenderStore.shared.initialize(widget.prefs);
         CountryMessageFilter.shared.initialize(widget.prefs);
         GroupScheduledDeletionController.shared.initialize(widget.prefs);
@@ -954,6 +984,9 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _sensitiveContent),
         ChangeNotifierProvider.value(value: _appLock),
         ChangeNotifierProvider.value(value: _calls),
+        ListenableProvider<RemoteAssistController?>.value(
+          value: _callHost?.assist,
+        ),
         ChangeNotifierProvider<dc.DrawerController>.value(value: _drawer),
         ChangeNotifierProvider<PlaylistFolderVisibility>.value(
           value: PlaylistFolderVisibility.shared,

@@ -5,6 +5,10 @@
 //  on this platform. A result that opens a page without the matching row
 //  cannot be revealed and silently fails.
 //
+//  CI runs this file once per define state (false, true+EXPECT_TOS_VIOLATIONS,
+//  invalid). The guarded leg asserts the kept-messages hit is absent when the
+//  flag is off and present when it is on.
+//
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -21,6 +25,9 @@ import 'package:mithka/theme/app_theme.dart';
 import 'package:mithka/theme/theme_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+const enabled = allowTelegramTosViolations;
+const rawDefine = String.fromEnvironment('I_DONT_FUCKING_CARE_ABOUT_TOS');
 
 Future<void> _pump(WidgetTester tester, TargetPlatform platform) async {
   SharedPreferences.setMockInitialValues({});
@@ -80,6 +87,10 @@ Finder _hit(String destination, String key) => find.byWidgetPredicate(
 );
 
 void main() {
+  test('build flag matches the expected variant', () {
+    expect(enabled, rawDefine != 'false');
+  });
+
   testWidgets('android-only and mobile-only hits stay off desktop', (
     tester,
   ) async {
@@ -124,13 +135,68 @@ void main() {
     expect(_hit('notifications', 'notificationInAppVibrate'), findsOneWidget);
   });
 
-  testWidgets(
-    'guarded settings stay out of search in the default build',
-    (tester) async {
+  testWidgets('compact search reveals the video compatibility row', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 620);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(tester, TargetPlatform.android);
+    await _search(tester, 'compatibility');
+    await tester.tap(
+      _hit('mithka-chat-behavior', 'videoPlaybackAndroidCompatibility'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find
+          .byKey(const ValueKey('android-video-compatibility-toggle'))
+          .hitTestable(),
+      findsOneWidget,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      _hit('mithka-chat-behavior', 'videoPlaybackAndroidCompatibility'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('wide search opens the sub-page and reveals its row', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(tester, TargetPlatform.linux);
+    await _search(tester, 'hide all chats');
+    final hit = _hit('mithka-appearance', 'appearanceHideAllChatsFolder');
+    expect(hit, findsOneWidget);
+    await tester.tap(hit);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppStrings.t(AppStringKeys.appearanceHideAllChatsFolder)),
+      findsWidgets,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-search-field')), findsOneWidget);
+  });
+
+  if (!enabled) {
+    testWidgets('guarded settings stay out of search when the flag is off', (
+      tester,
+    ) async {
       await _pump(tester, TargetPlatform.android);
       await _search(tester, 'kept messages');
       expect(_hit('mithka-advanced', 'keptSettingsTitle'), findsNothing);
-    },
-    skip: allowTelegramTosViolations,
-  );
+    });
+  } else {
+    testWidgets('guarded settings appear in search when the flag is on', (
+      tester,
+    ) async {
+      await _pump(tester, TargetPlatform.android);
+      await _search(tester, 'kept messages');
+      expect(_hit('mithka-advanced', 'keptSettingsTitle'), findsOneWidget);
+    });
+  }
 }

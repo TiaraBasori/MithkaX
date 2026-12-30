@@ -87,6 +87,7 @@ import '../app_root_text_style.dart';
 import '../chat_deep_link_controller.dart';
 import '../global_video_split_host.dart';
 import '../scaled_app_view.dart';
+import 'desktop_call_bridge.dart';
 import 'desktop_utility_window_models.dart';
 import 'desktop_utility_window_stub.dart'
     if (dart.library.io) 'desktop_utility_window_io.dart'
@@ -228,7 +229,9 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
   late final SensitiveContentController _sensitiveContent =
       SensitiveContentController.shared;
   late final LocalAppLockController _appLock = LocalAppLockController.shared;
-  late final CallManager _calls = CallManager()..start();
+  late final CallManager _calls = CallManager.forwarding(
+    DesktopCallBridge.requestCall,
+  );
   DesktopHotkeyController? _desktopHotkeys;
   final Map<ChangeNotifier, VoidCallback> _settingsSyncSources = {};
   Timer? _settingsSyncDebounce;
@@ -269,8 +272,10 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
     WidgetsBinding.instance.addObserver(this);
     DiscardGuard.active.addListener(_syncCloseGuard);
     KeywordBlocker.shared.initialize(widget.prefs);
-    FilterRulePackStore.shared.initialize(widget.prefs);
-    MessageFilterSettings.shared.initialize(widget.prefs);
+    if (allowTelegramTosViolations) {
+      FilterRulePackStore.shared.initialize(widget.prefs);
+      MessageFilterSettings.shared.initialize(widget.prefs);
+    }
     LinkPreviewFixer.shared.initialize(widget.prefs);
     HiddenSenderStore.shared
       ..initialize(widget.prefs)
@@ -333,6 +338,7 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
         _locale,
         _autoDownload,
         _notificationPreferences,
+        FolderMutedBadgeStore.shared,
         VideoPlaybackPreferences.changes,
         _developer,
         _safetyNotice,
@@ -413,6 +419,7 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
         _presentationReloadQueued = false;
         try {
           await widget.prefs.reload();
+          FolderMutedBadgeStore.shared.initialize(widget.prefs);
           final desktopHotkeys = DesktopHotkeyController.maybeShared;
           if (desktopHotkeys != null) await desktopHotkeys.reload();
           // Inside the reload, so the listener does not echo it back.

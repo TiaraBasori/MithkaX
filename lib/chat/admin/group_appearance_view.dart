@@ -403,8 +403,7 @@ class _GroupAppearanceViewState extends State<GroupAppearanceView> {
                 ? const Center(child: _GroupAppearanceSpinner())
                 : _loadFailed
                 ? _GroupAppearanceLoadError(onRetry: _load)
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+                : SettingsListView(
                     children: [
                       _boostCard(),
                       const SizedBox(height: 14),

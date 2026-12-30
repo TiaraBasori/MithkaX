@@ -567,8 +567,7 @@ class _GroupAdvancedAdministrationViewState
         ? const Center(child: AppActivityIndicator())
         : _loadFailed
         ? _AdminLoadError(onRetry: _load)
-        : ListView(
-            padding: const EdgeInsets.fromLTRB(14, 16, 14, 30),
+        : SettingsListView(
             children: [
               _AdminSection(
                 title: AppStringKeys.groupAdminProfileSection.l10n(context),
@@ -1124,8 +1123,7 @@ class _DiscussionGroupPickerViewState extends State<DiscussionGroupPickerView> {
         ? const Center(child: AppActivityIndicator())
         : _failed
         ? _AdminLoadError(onRetry: _load)
-        : ListView(
-            padding: const EdgeInsets.all(14),
+        : SettingsListView(
             children: [
               _AdminSection(
                 title: AppStrings.t(
@@ -2314,8 +2312,7 @@ class _ForumTopicsAdministrationViewState
           ? const Center(child: AppActivityIndicator())
           : _failed
           ? _AdminLoadError(onRetry: _load)
-          : ListView(
-              padding: const EdgeInsets.all(14),
+          : SettingsListView(
               children: [
                 if (pinned.isNotEmpty) ...[
                   Text(
@@ -2669,8 +2666,7 @@ class _ChatBoostsAdministrationViewState
           ? const Center(child: AppActivityIndicator())
           : _failed
           ? _AdminLoadError(onRetry: _load)
-          : ListView(
-              padding: const EdgeInsets.all(14),
+          : SettingsListView(
               children: [
                 _AdminSection(
                   title: AppStrings.t(
