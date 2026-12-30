@@ -34,13 +34,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         if: matrix.architecture == 'x64'
         with:
-          flutter-version: '3.44.2'
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
       - name: Install Flutter on arm64
         if: matrix.architecture == 'arm64'
         run: |
-          git clone --depth 1 --branch 3.44.2 --config advice.detachedHead=false \
+          git clone --depth 1 --branch 3.50.4 --config advice.detachedHead=false \
             https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
@@ -118,14 +118,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         if: matrix.architecture == 'x64'
         with:
-          flutter-version: '3.44.2'
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
       - name: Install Flutter on arm64
         if: matrix.architecture == 'arm64'
         shell: bash
         run: |
-          git clone --depth 1 --branch 3.44.2 --config advice.detachedHead=false \
+          git clone --depth 1 --branch 3.50.4 --config advice.detachedHead=false \
             https://github.com/flutter/flutter.git /c/flutter
           /c/flutter/bin/flutter --version
           echo 'C:\flutter\bin' >> "$GITHUB_PATH"
