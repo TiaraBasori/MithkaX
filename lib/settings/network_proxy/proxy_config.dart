@@ -60,6 +60,42 @@ class ProxyConfig {
       port <= 65535 &&
       (type != 'web' || isValidWebProxy(server, port, path, secret));
 
+  /// Returns a copy with the given fields replaced.
+  ProxyConfig copyWith({
+    bool? configured,
+    bool? enabled,
+    String? type,
+    String? server,
+    int? port,
+    String? username,
+    String? password,
+    String? secret,
+    String? path,
+  }) {
+    return ProxyConfig(
+      configured: configured ?? this.configured,
+      enabled: enabled ?? this.enabled,
+      type: type ?? this.type,
+      server: server ?? this.server,
+      port: port ?? this.port,
+      username: username ?? this.username,
+      password: password ?? this.password,
+      secret: secret ?? this.secret,
+      path: path ?? this.path,
+    );
+  }
+
+  /// Persists only the enabled flag without touching the rest of the config.
+  /// Used by auto-proxy so a network-driven toggle never clobbers saved
+  /// credentials.
+  static Future<void> setEnabledFlag(
+    bool enabled, {
+    SharedPreferences? preferences,
+  }) async {
+    final prefs = preferences ?? await SharedPreferences.getInstance();
+    await prefs.setBool(_enabledKey, enabled);
+  }
+
   static bool isValidWebProxy(
     String server,
     int port,

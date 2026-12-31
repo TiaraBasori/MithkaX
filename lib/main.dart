@@ -103,6 +103,8 @@ import 'settings/desktop_hotkey_controller.dart';
 import 'settings/developer_mode_controller.dart';
 import 'settings/downloads_storage/auto_download_media_controller.dart';
 import 'settings/local_premium.dart';
+import 'settings/network_proxy/proxy_auto_controller.dart';
+import 'settings/network_proxy/proxy_network_bridge.dart';
 import 'settings/privacy_security/blocked_user_service.dart';
 import 'settings/privacy_security/country_message_filter.dart';
 import 'settings/privacy_security/filter_rule_pack_store.dart';
@@ -400,7 +402,16 @@ Future<void> _bootstrapAndRunApp() async {
   // A dropped Wi-Fi or VPN leaves TDLib holding a dead socket; the monitor
   // re-asserts its network type on every interface change so the client dials
   // again instead of sitting "connecting" until the next launch.
+  await NetworkChangeMonitor.shared.loadPreferences();
   NetworkChangeMonitor.shared.start();
+  // "依照网络情况自动开关代理": disable/restore the enabled custom proxy
+  // when the active bearer matches a user-selected condition (VPN / mobile /
+  // Wi-Fi). Desktop and web never show the card; the controller no-ops there.
+  await ProxyAutoController.shared.initialize(
+    network: ChannelProxyNetworkTransport(),
+    actions: const TdAutoActions(),
+    prefs: prefs,
+  );
   // Firebase + analytics + Sentry tags are several platform-channel round
   // trips that nothing in the widget tree depends on. Firebase's own init runs
   // on the calling platform thread, so hold it until the scheduler is idle
