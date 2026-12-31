@@ -54,7 +54,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     if (nearBottom &&
         (_liveNewMessageCount > 0 ||
             (!_openAtLatest && !_bannerDismissed && _vm.unreadCount > 0))) {
-      _updateState(() {
+      _updateTranscriptOverlay(() {
         _unreadProgress.clearLiveMessages();
         _bannerDismissed = true;
       });
@@ -168,7 +168,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     _floatingDateHideTimer = Timer(_ChatViewState._floatingPillLinger, () {
       if (!mounted || _floatingDateScrolling) return;
       if (!_floatingDateVisible && !_floatingTopicVisible) return;
-      _updateState(() {
+      _updateTranscriptOverlay(() {
         _floatingDateVisible = false;
         _floatingTopicVisible = false;
       });
@@ -244,7 +244,7 @@ extension _ChatViewScrollSession on _ChatViewState {
         _floatingTopicVisible == topicVisible) {
       return;
     }
-    _updateState(() {
+    _updateTranscriptOverlay(() {
       _floatingDateUnix = unix;
       _floatingDateVisible = visible;
       _floatingTopicId = renderedTopicId;
@@ -313,6 +313,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       // Let the first real drag claim the viewport immediately, even if the
       // opening unread correction has not completed its first frame yet.
       _initialTranscriptReady = true;
+      _markTranscriptStale();
     }
     // A delayed message jump must never win back the viewport after the user
     // has touched the transcript. Clear the target before any subsequent
@@ -594,7 +595,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       _vm.reportChannelPostViews(newlyVisiblePosts);
     }
 
-    if (changed && mounted) _updateState(() {});
+    if (changed && mounted) _updateTranscriptOverlay(() {});
   }
 
   /// How many entries beyond each edge of the viewport stay warm.
@@ -814,7 +815,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       _forgetJumpOrigin();
     }
     if (!_isAtLoadedBottom()) {
-      if (changed && mounted) _updateState(() {});
+      if (changed) _updateTranscriptOverlay(() {});
       return;
     }
     if (_liveNewMessageCount > 0) {
@@ -837,7 +838,7 @@ extension _ChatViewScrollSession on _ChatViewState {
         changed = true;
       }
     }
-    if (changed && mounted) _updateState(() {});
+    if (changed) _updateTranscriptOverlay(() {});
   }
 
   Future<void> _loadOlderFromScroll() async {
@@ -1068,7 +1069,7 @@ extension _ChatViewScrollSession on _ChatViewState {
         (!_isAtNewestEdge() &&
             (_vm.anchoredHistory || distanceToLatest(_scroll.position) > 120));
     if (show == _showJumpDown) return;
-    _updateState(() => _showJumpDown = show);
+    _updateTranscriptOverlay(() => _showJumpDown = show);
     _syncBotTopicFlight();
   }
 
@@ -1125,7 +1126,7 @@ extension _ChatViewScrollSession on _ChatViewState {
         showToast(context, AppStringKeys.topicPostContentActionFailed);
       }
     }
-    _updateState(() {});
+    _updateTranscriptOverlay(() {});
   }
 
   void _drainReturnToLatestIntent() {
@@ -1449,6 +1450,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       knownLatestMessageId: _vm.knownLatestMessageId,
       loadedLatestMessageId: _latestServerMessage(_vm.messages)?.id ?? 0,
     );
+    _markTranscriptStale();
   }
 
   bool _isEntryUnreadMessage(int messageId) => isCapturedEntryUnreadMessage(
@@ -1534,6 +1536,7 @@ extension _ChatViewScrollSession on _ChatViewState {
         return false;
       }
       _entryFirstUnreadMessageId = targetMessageId;
+      _markTranscriptStale();
       didReach = await _scrollToMessageAndReport(
         targetMessageId,
         alignment: _ChatViewState._initialUnreadAlignment,
@@ -2047,7 +2050,16 @@ extension _ChatViewScrollSession on _ChatViewState {
     }
     _scheduleChatLanguageDetection();
     _scheduleAutomaticTranslations();
-    _updateState(() {});
+    final transcriptRevision = _vm.transcriptRevision;
+    if (transcriptRevision == _transcriptRevision) {
+      _updateShell();
+    } else if (transcriptRevision == _transcriptRevision + 1 &&
+        _vm.transcriptChangeWasAppend) {
+      _updateAppendedTranscript();
+    } else {
+      _updateState(() {});
+    }
+    _transcriptRevision = transcriptRevision;
     _cacheCurrentTranscript();
     _scheduleSessionScrollAnchorMaintenance();
     _scheduleRestoredBottomCorrection();
@@ -2128,6 +2140,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       _cancelBottomFollow();
       _stopActiveTranscriptScroll();
     }
+    if (_scrollTargetId != messageId) _markTranscriptStale();
     _scrollTargetId = messageId;
   }
 
