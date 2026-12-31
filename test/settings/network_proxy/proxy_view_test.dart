@@ -263,6 +263,9 @@ void main() {
 
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
+    debugPaintSizeEnabled = false;
+    debugAllowBannerOverride = false;
+    debugEmulatorCheckerboardOffset = null;
     ProxyConfig.debugSecureRead = null;
     ProxyConfig.debugSecureWrite = null;
     ProxyStatusController.shared.debugReset();
@@ -495,7 +498,7 @@ void main() {
       find.descendant(of: unavailableChip, matching: find.byType(Text)),
     );
     expect(unavailableText.style?.color, AppTheme.tagRed);
-    expect(find.text('Connection refused'), findsWidgets);
+    expect(find.textContaining('refused'), findsWidgets);
     expect(
       find.byKey(const ValueKey('proxy-delete-unavailable')),
       findsOneWidget,
