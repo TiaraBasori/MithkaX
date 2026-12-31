@@ -1072,6 +1072,15 @@ class _ProxyCheckChip extends StatelessWidget {
         ),
         AppStrings.t(AppStringKeys.proxyCheckUnavailable),
       ),
+      ProxyCheckStatus.offline => (
+        c.textTertiary,
+        AppIcon(
+          HeroAppIcons.circleInfo,
+          size: AppIconSize.sm,
+          color: c.textTertiary,
+        ),
+        AppStrings.t(AppStringKeys.proxyStatusUnreachable),
+      ),
     };
     return Container(
       key: ValueKey('proxy-check-${result.status.name}'),

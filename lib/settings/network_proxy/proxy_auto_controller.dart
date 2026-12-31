@@ -93,12 +93,13 @@ const String _kAutoDisabledKey = 'mithka.proxy.autoDisabledByNetwork.v1';
 
 /// Serial evaluation guard so overlapping network snapshots never race.
 class _EvalGate {
-  final Completer<void> _current = Completer<void>();
+  Completer<void> _current = Completer<void>();
   int _generation = 0;
 
   Future<void> run(Future<void> Function(int generation) body) async {
     final gen = ++_generation;
     await body(gen);
+    _current = Completer<void>();
     if (gen == _generation) _current.complete();
   }
 
@@ -179,10 +180,10 @@ class ProxyAutoController extends ChangeNotifier {
     await _prefs!.setInt(_kDisableMaskKey, newMask);
     if (newMask == 0) {
       await _stopNetwork();
-      if (_autoDisabled) await _applyProxyDisable(false, force: true);
+      if (_autoDisabled) await _applyProxyDisable(false);
     } else {
       await _startNetworkIfNeeded();
-      await evaluate(_networkSnapshot, force: true);
+      await evaluate(_networkSnapshot);
     }
     notifyListeners();
   }
@@ -194,16 +195,18 @@ class ProxyAutoController extends ChangeNotifier {
   Future<void> onManualProxyChange() async {
     if (_prefs == null) return;
     _autoDisabled = false;
+    // Remember the current network decision so a matching network does not
+    // immediately re-disable a proxy the user just turned back on.
+    _wasDisabled =
+        _networkSnapshot != null &&
+        proxyAutoMatchesConditions(_networkSnapshot!, _disableMask);
     await _prefs!.setBool(_kAutoDisabledKey, false);
     notifyListeners();
   }
 
-  /// Re-evaluate against [snap]. `force` bypasses the dedupe check (used when
-  /// the mask or manual state just changed).
-  Future<void> evaluate(
-    ProxyNetworkSnapshot? snap, {
-    bool force = false,
-  }) async {
+  /// Re-evaluate against [snap]. Skips re-application when the disable
+  /// decision is unchanged from the last evaluation.
+  Future<void> evaluate(ProxyNetworkSnapshot? snap) async {
     if (_actions == null) return;
     if (snap != null) _networkSnapshot = snap;
     final current = _networkSnapshot;
@@ -211,7 +214,7 @@ class ProxyAutoController extends ChangeNotifier {
     await _gate.run((gen) async {
       if (_actions == null) return;
       final disable = proxyAutoMatchesConditions(current, _disableMask);
-      if (!force && disable == _wasDisabled) return;
+      if (disable == _wasDisabled) return;
       _wasDisabled = disable;
       await _applyProxyDisable(disable);
     });
@@ -223,7 +226,7 @@ class ProxyAutoController extends ChangeNotifier {
     if (_networkSnapshot == snap) return;
     _networkSnapshot = snap;
     notifyListeners();
-    unawaited(evaluate(snap, force: false));
+    unawaited(evaluate(snap));
   }
 
   Future<void> _startNetwork() async {
@@ -247,14 +250,14 @@ class ProxyAutoController extends ChangeNotifier {
   }
 
   /// Actually disable or restore the proxy on every managed client.
-  Future<void> _applyProxyDisable(bool disable, {bool force = false}) async {
+  Future<void> _applyProxyDisable(bool disable) async {
     if (_actions == null || _prefs == null) return;
 
     final config = await ProxyConfig.load(preferences: _prefs!);
 
     if (disable) {
       // Never turn off a proxy the user already turned off.
-      if (!force && (_autoDisabled || !config.enabled)) return;
+      if (_autoDisabled || !config.enabled) return;
       await _prefs!.setBool(_kAutoDisabledKey, true);
       _autoDisabled = true;
       final effective = config.copyWith(enabled: false);
@@ -269,7 +272,7 @@ class ProxyAutoController extends ChangeNotifier {
       await _actions!.notifyProxiesChanged();
       notifyListeners();
     } else {
-      if (!force && !_autoDisabled) return;
+      if (!_autoDisabled) return;
       // Nothing valid to restore.
       if (!config.configured ||
           config.server.trim().isEmpty ||

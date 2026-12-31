@@ -11,9 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../lib/settings/network_proxy/proxy_auto_controller.dart';
-import '../../lib/settings/network_proxy/proxy_config.dart';
-import '../../lib/settings/network_proxy/proxy_network_bridge.dart';
+import 'package:mithka/settings/network_proxy/proxy_auto_controller.dart';
+import 'package:mithka/settings/network_proxy/proxy_config.dart';
+import 'package:mithka/settings/network_proxy/proxy_network_bridge.dart';
 
 class _FakeTransport implements ProxyNetworkTransport {
   final _controller = StreamController<ProxyNetworkSnapshot>.broadcast();
@@ -70,12 +70,6 @@ class _FakeActions implements ProxyAutoActions {
 }
 
 void main() {
-  SharedPreferences.setMockInitialValues(const {});
-  addTearDown(() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
-  });
-
   group('proxyAutoMatchesConditions', () {
     test('mask 0 never matches', () {
       expect(
@@ -167,6 +161,22 @@ void main() {
       (_FakeTransport, _FakeActions, ProxyAutoController, SharedPreferences)
     >
     setup() async {
+      SharedPreferences.setMockInitialValues(const {});
+      ProxyConfig.debugSecureRead = (key) async => null;
+      ProxyConfig.debugSecureWrite = (key, value) async {};
+      await ProxyConfig.save(
+        const ProxyConfig(
+          configured: true,
+          enabled: true,
+          type: 'socks5',
+          server: 'proxy.example',
+          port: 1080,
+        ),
+      );
+      addTearDown(() {
+        ProxyConfig.debugSecureRead = null;
+        ProxyConfig.debugSecureWrite = null;
+      });
       final transport = _FakeTransport();
       final actions = _FakeActions([1, 2]);
       final prefs = await SharedPreferences.getInstance();
@@ -196,8 +206,7 @@ void main() {
           wifi: true,
           hasNetwork: true,
         );
-        transport.emit(wifi);
-        await controller.evaluate(wifi, force: true);
+        await controller.evaluate(wifi);
 
         expect(controller.autoDisabled, isTrue);
         expect(actions.applies.length, 2);
@@ -223,12 +232,10 @@ void main() {
         wifi: false,
         hasNetwork: true,
       );
-      transport.emit(wifi);
-      await controller.evaluate(wifi, force: true);
+      await controller.evaluate(wifi);
       expect(controller.autoDisabled, isTrue);
 
-      transport.emit(cellular);
-      await controller.evaluate(cellular, force: true);
+      await controller.evaluate(cellular);
 
       expect(controller.autoDisabled, isFalse);
       expect(actions.applies.last.$1.enabled, isTrue);
@@ -252,15 +259,14 @@ void main() {
         wifi: true,
         hasNetwork: true,
       );
-      transport.emit(wifi);
-      await controller.evaluate(wifi, force: true);
+      await controller.evaluate(wifi);
       expect(controller.autoDisabled, isTrue);
 
       await controller.onManualProxyChange();
       expect(controller.autoDisabled, isFalse);
 
       // Same matching network must not re-disable after a manual choice.
-      await controller.evaluate(wifi, force: true);
+      await controller.evaluate(wifi);
       expect(controller.autoDisabled, isFalse);
       expect(actions.applies.length, 2); // only the initial disable per client
     });
@@ -269,7 +275,23 @@ void main() {
       'persisted auto-disable survives init without an apply storm',
       () async {
         SharedPreferences.setMockInitialValues(const {
+          'mithka.proxy.autoDisableConditions.v1': kProxyAutoWifi,
           'mithka.proxy.autoDisabledByNetwork.v1': true,
+        });
+        ProxyConfig.debugSecureRead = (key) async => null;
+        ProxyConfig.debugSecureWrite = (key, value) async {};
+        await ProxyConfig.save(
+          const ProxyConfig(
+            configured: true,
+            enabled: true,
+            type: 'socks5',
+            server: 'proxy.example',
+            port: 1080,
+          ),
+        );
+        addTearDown(() {
+          ProxyConfig.debugSecureRead = null;
+          ProxyConfig.debugSecureWrite = null;
         });
         final transport = _FakeTransport();
         final actions = _FakeActions([1]);
@@ -300,12 +322,10 @@ void main() {
           wifi: false,
           hasNetwork: true,
         );
-        transport.emit(wifi);
-        await controller.evaluate(wifi, force: true);
+        await controller.evaluate(wifi);
         expect(actions.applies, isEmpty);
 
-        transport.emit(cellular);
-        await controller.evaluate(cellular, force: true);
+        await controller.evaluate(cellular);
         expect(controller.autoDisabled, isFalse);
         expect(actions.applies.length, 1);
         expect(actions.applies.last.$1.enabled, isTrue);
