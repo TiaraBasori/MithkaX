@@ -146,9 +146,11 @@ class ProxyView extends StatefulWidget {
   const ProxyView({
     super.key,
     this.accounts = ProxyViewAccounts.defaultAccounts,
+    this.showCloudSyncEntry,
   });
 
   final ProxyViewAccounts accounts;
+  final bool? showCloudSyncEntry;
 
   @override
   State<ProxyView> createState() => _ProxyViewState();
@@ -170,6 +172,7 @@ class _ProxyViewState extends State<ProxyView> {
   /// "no answer" must never render as "no proxy".
   bool _clientReady = false;
   int _loadGeneration = 0;
+  bool _cloudSyncAllowedHere = true;
 
   /// The account whose rows are on screen. Every read and every mutation for
   /// this page runs against it, never against whichever account is foreground
@@ -759,7 +762,10 @@ class _ProxyViewState extends State<ProxyView> {
     // the client as soon as its parameters land.
     final added = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => ProxyEditView(allowOfflineSave: !_clientReady),
+        builder: (_) => SettingsCloudSyncScope(
+          allow: _cloudSyncAllowedHere,
+          child: ProxyEditView(allowOfflineSave: !_clientReady),
+        ),
       ),
     );
     if (added == true) unawaited(_load());
@@ -778,8 +784,11 @@ class _ProxyViewState extends State<ProxyView> {
 
   @override
   Widget build(BuildContext context) {
+    _cloudSyncAllowedHere =
+        widget.showCloudSyncEntry ?? SettingsCloudSyncScope.isAllowed(context);
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.proxyTitle),
+      showCloudSyncEntry: widget.showCloudSyncEntry,
       onBack: () => Navigator.of(context).pop(),
       trailing: _proxies.isEmpty
           ? null

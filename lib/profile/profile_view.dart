@@ -452,7 +452,10 @@ class _ProfileViewState extends State<ProfileView> {
                     label: AppStrings.t(AppStringKeys.editProfileTitle),
                     onTap: () => _root.push(
                       MaterialPageRoute(
-                        builder: (_) => const EditProfileView(),
+                        builder: (_) =>
+                            const SettingsCloudSyncScope.outsideMenu(
+                              child: EditProfileView(),
+                            ),
                       ),
                     ),
                     child: AppIcon(
@@ -827,7 +830,10 @@ class _ProfileViewState extends State<ProfileView> {
                               behavior: HitTestBehavior.opaque,
                               onTap: () => _root.push(
                                 MaterialPageRoute(
-                                  builder: (_) => const GhostModeSettingsView(),
+                                  builder: (_) =>
+                                      const SettingsCloudSyncScope.outsideMenu(
+                                        child: GhostModeSettingsView(),
+                                      ),
                                 ),
                               ),
                               child: _ghostBarItem(context),
@@ -868,7 +874,10 @@ class _ProfileViewState extends State<ProfileView> {
   /// may have reconnected in.
   Future<void> _openProxySettings() async {
     await _root.push(
-      AppPageRoute<void>(pageBuilder: (_, _, _) => const ProxyView()),
+      AppPageRoute<void>(
+        pageBuilder: (_, _, _) =>
+            const SettingsCloudSyncScope.outsideMenu(child: ProxyView()),
+      ),
     );
     unawaited(ProxyStatusController.shared.refresh());
   }

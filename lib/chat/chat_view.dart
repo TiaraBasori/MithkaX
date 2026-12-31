@@ -6374,7 +6374,9 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     });
     Navigator.of(context).push(
       AppPageRoute<void>(
-        pageBuilder: (_, _, _) => const QuickReactionSettingsView(),
+        pageBuilder: (_, _, _) => const SettingsCloudSyncScope.outsideMenu(
+          child: QuickReactionSettingsView(),
+        ),
       ),
     );
   }

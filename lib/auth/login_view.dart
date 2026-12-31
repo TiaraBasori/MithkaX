@@ -2202,11 +2202,13 @@ class _LoginViewState extends State<LoginView> {
     final backToPhone = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const AccountBackupView(
-          showCreateAction: false,
-          closeAfterRestore: true,
-          returnToPhoneOnBack: true,
-          excludeLoggedInBackups: true,
+        builder: (_) => const SettingsCloudSyncScope.outsideMenu(
+          child: AccountBackupView(
+            showCreateAction: false,
+            closeAfterRestore: true,
+            returnToPhoneOnBack: true,
+            excludeLoggedInBackups: true,
+          ),
         ),
       ),
     );
@@ -2228,7 +2230,8 @@ class _LoginViewState extends State<LoginView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const ProxyView(),
+        builder: (_) =>
+            const SettingsCloudSyncScope.outsideMenu(child: ProxyView()),
       ),
     );
     unawaited(ProxyStatusController.shared.refresh());
@@ -2239,7 +2242,9 @@ class _LoginViewState extends State<LoginView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const AppLanguageSettingsView(),
+        builder: (_) => const SettingsCloudSyncScope.outsideMenu(
+          child: AppLanguageSettingsView(),
+        ),
       ),
     );
   }
@@ -2670,7 +2675,9 @@ class _LoginViewState extends State<LoginView> {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ApiCredentialsView(onSaved: auth.retryStart),
+        builder: (_) => SettingsCloudSyncScope.outsideMenu(
+          child: ApiCredentialsView(onSaved: auth.retryStart),
+        ),
       ),
     );
   }
