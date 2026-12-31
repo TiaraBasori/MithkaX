@@ -61,8 +61,7 @@ void main() {
   testWidgets('all four root headers share height, tint, avatar and title', (
     tester,
   ) async {
-    // The drawer avatar only leads the Channels and Moments headers while
-    // the bottom bar is hidden, so parity is measured in that mode.
+    // Parity also holds when the drawer avatar replaces the bottom bar.
     await _pumpShell(
       tester,
       disabledAnimations: true,
@@ -144,6 +143,107 @@ void main() {
     }
     await _dispose(tester);
   });
+
+  testWidgets(
+    'root headers with the bottom bar visible share height, avatar and title geometry',
+    (tester) async {
+      await _pumpShell(tester, disabledAnimations: true);
+      expect(find.byKey(const ValueKey('bottom-tab-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bottom-tab-1')), findsOneWidget);
+
+      Rect? headerRect;
+      Color? headerColor;
+      Rect? avatarRect;
+      Size? avatarHitSize;
+      Rect? titleRect;
+      TextStyle? titleStyle;
+
+      for (final tab in [0, 1, 2, 3]) {
+        if (tab != 0) {
+          await tester.tap(find.byKey(ValueKey('bottom-tab-$tab')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+        final header = find.byKey(ValueKey(_headers[tab]!));
+        expect(header, findsOneWidget, reason: 'tab $tab header');
+        final rect = tester.getRect(header);
+        final color = tester
+            .widget<ColoredBox>(
+              find
+                  .descendant(of: header, matching: find.byType(ColoredBox))
+                  .first,
+            )
+            .color;
+
+        final avatar = find.descendant(
+          of: header,
+          matching: find.byType(PhotoAvatar),
+        );
+        expect(avatar, findsOneWidget, reason: 'tab $tab avatar');
+        final avatarBox = tester.getRect(avatar);
+        final avatarHit = tester.getSize(
+          find.descendant(of: header, matching: find.byType(RootTabAvatar)),
+        );
+
+        final title = find.descendant(
+          of: header,
+          matching: find.text(
+            const ['Tester', 'Channels', 'Contacts', 'Moments'][tab],
+          ),
+        );
+        expect(title, findsOneWidget, reason: 'tab $tab title');
+        final titleBox = tester.getRect(title);
+        final style = tester.widget<Text>(title).style!;
+
+        if (tab == 0) {
+          headerRect = rect;
+          headerColor = color;
+          avatarRect = avatarBox;
+          avatarHitSize = avatarHit;
+          titleRect = titleBox;
+          titleStyle = style;
+          expect(avatarBox.size, Size.square(AppMetric.chatHeaderAvatarSize()));
+        } else {
+          expect(rect.height, headerRect!.height, reason: 'tab $tab height');
+          expect(rect.top, headerRect.top, reason: 'tab $tab top');
+          expect(color, headerColor, reason: 'tab $tab tint');
+          expect(avatarBox, avatarRect, reason: 'tab $tab avatar rect');
+          expect(avatarHit, avatarHitSize, reason: 'tab $tab avatar hit size');
+          expect(titleBox.left, titleRect!.left, reason: 'tab $tab title left');
+          expect(style.fontSize, titleStyle!.fontSize, reason: 'tab $tab size');
+          expect(
+            style.fontWeight,
+            titleStyle.fontWeight,
+            reason: 'tab $tab weight',
+          );
+          expect(style.color, titleStyle.color, reason: 'tab $tab colour');
+        }
+      }
+
+      final drawer = Provider.of<dc.DrawerController>(
+        tester.element(find.byType(MainSplitRootView)),
+        listen: false,
+      );
+      for (final tab in [1, 3]) {
+        await tester.tap(find.byKey(ValueKey('bottom-tab-$tab')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final header = find.byKey(ValueKey(_headers[tab]!));
+        await tester.tap(
+          find.descendant(of: header, matching: find.byType(RootTabAvatar)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(drawer.isOpen, isTrue, reason: 'tab $tab avatar opens drawer');
+        drawer.close();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
+    },
+  );
 
   testWidgets('root headers pick status-bar icons from their own tint', (
     tester,

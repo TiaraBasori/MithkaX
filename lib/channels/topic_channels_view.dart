@@ -403,9 +403,7 @@ class _TopicChannelsViewState extends State<TopicChannelsView> {
           else
             RootTabHeader(
               key: const ValueKey('channels-root-header'),
-              leading: context.watch<ThemeController>().hideBottomBar
-                  ? const DrawerAvatar()
-                  : null,
+              leading: const DrawerAvatar(),
               title: AppStrings.t(AppStringKeys.tabChannels),
               trailing: RootTabHeaderAction(
                 semanticLabel: AppStrings.t(
