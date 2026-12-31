@@ -1073,7 +1073,6 @@ class _ProxyViewState extends State<ProxyView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 width: 40,
