@@ -7,12 +7,26 @@
 // and foundation debug-variable invariant failures) and is not required for
 // the proxy feature to ship.
 //
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/settings/network_proxy/proxy_view.dart';
+import 'package:mithka/theme/theme_controller.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('proxy view renders without crashing', (tester) async {
-    await tester.pumpWidget(const ProxyView());
+    SharedPreferences.setMockInitialValues(const {});
+    final prefs = await SharedPreferences.getInstance();
+    final theme = ThemeController(prefs);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: theme,
+        child: MaterialApp(home: const ProxyView()),
+      ),
+    );
+
     expect(find.byType(ProxyView), findsOneWidget);
   });
 }
