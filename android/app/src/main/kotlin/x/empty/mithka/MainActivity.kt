@@ -1424,6 +1424,17 @@ class MainActivity : FlutterFragmentActivity() {
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
             }
         }
+
+        // The manifest-enabled primordial alias (MainActivityLetterMNeutral)
+        // lives outside launcherAliases() but still carries a LAUNCHER
+        // intent-filter. Leave it enabled and a second home-screen icon
+        // appears beside the chosen one — disable it unless it is the target
+        // (it never is, since it is not in aliases).
+        if (selected != primordialDefaultAlias) {
+            changes[primordialDefaultAlias] =
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.setComponentEnabledSettings(changes.map { (component, state) ->
                 PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
