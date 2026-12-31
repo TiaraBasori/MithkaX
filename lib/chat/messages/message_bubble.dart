@@ -1359,7 +1359,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     )..layout();
     final width = painter.width;
     painter.dispose();
-    return width + (outgoing ? 3 + AppDeliveryChecks.width : 0);
+    return width + (outgoing ? _insideClockGap + AppDeliveryChecks.width : 0);
   }
 
   /// Whether the clock's inline reservation still fits on the last line.
@@ -1424,7 +1424,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           style: _insideClockStyle(outgoing),
         ),
         if (outgoing) ...[
-          const SizedBox(width: 3),
+          const SizedBox(width: _insideClockGap),
           _deliveryTick(color: color),
         ],
       ],
