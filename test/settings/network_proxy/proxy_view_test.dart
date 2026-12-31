@@ -293,10 +293,7 @@ void main() {
       connectionState: () => 'connectionStateReady',
     );
     addTearDown(monitor.dispose);
-    await _pumpApp(
-      tester,
-      ProxyView(networkMonitor: monitor),
-    );
+    await _pumpApp(tester, ProxyView(networkMonitor: monitor));
     expect(find.byType(ProxyView), findsOneWidget);
     expect(_headerCloudIcon, findsOneWidget);
 
