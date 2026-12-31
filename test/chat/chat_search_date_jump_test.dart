@@ -17,12 +17,14 @@ import 'package:mithka/theme/app_theme.dart';
 /// its session: close/reopen, a newer pick, disposal, or a results restart
 /// abandons it silently on both success and error paths.
 ///
-/// The picker is pessimistic: every in-range day starts grey and inert until a
-/// day probe settles `hasMessages`, and unsettled probes (404 included, as
-/// TDLib answers for any date whose history it has not loaded) are retried by
-/// the sheet's re-probe rounds, so old history becomes tappable as it loads.
-/// Confirming a day whose walk stalls past its retry budget still lands on the
-/// day's anchor message instead of failing the jump.
+/// The picker opens with every in-range day live from the first frame and
+/// issues no day probes; empty days are proven after confirm by the lookup's
+/// evening anchor settling outside the day. The post-confirm lookup retries
+/// an unsettled anchor at most 4 times (120 ms apart) and walks `getChatHistory`
+/// backwards within a fixed budget (at most 8 queries, at most 2 attempts per
+/// stalled cursor, 80 ms apart). Confirming a day whose walk exhausts that
+/// budget or stalls still lands on an in-day message (`anchorFallback`) instead
+/// of failing the jump.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -141,9 +143,9 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // "Cannot prove" is not "proof of empty": the probe 404s (unresolved)
-      // but the day is offered as tappable as soon as that probe settles — no
-      // retry round has to prove it first.
+      // "Cannot prove" is not "proof of empty": no picker probe runs at all,
+      // so the day is tappable immediately and the jump's own anchor query
+      // retries past the first 404 after confirm.
       expect(dayTap(tester, '1'), isNotNull);
       await tester.tap(find.text('1'));
       await tester.pumpAndSettle();
@@ -202,8 +204,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // The probe 404s (unresolved) but the day is still tappable — the user
-      // may always try the jump.
+      // No probe gates the calendar: every in-range day is tappable, so the
+      // user may always try the jump.
       expect(dayTap(tester, '1'), isNotNull);
       await tester.tap(find.text('1'));
       await tester.pumpAndSettle();
@@ -306,12 +308,11 @@ void main() {
         _harness(controller, onJump: (m) => landed.add(m.id)),
       );
 
-      // A very old day the probe settles quickly (its anchor is inside the
-      // day) but whose history walk never moves: the echo responder keeps
-      // returning the cursor's own message, as TDLib does while the old page
-      // never loads. The raised stall budget is exhausted, and the jump falls
-      // back to the anchor — still inside the picked day, never a failure
-      // toast.
+      // A very old day whose anchor settles inside the day but whose history
+      // walk never moves: the echo responder keeps returning the cursor's own
+      // message, as TDLib does while the old page never loads. The 2-attempt
+      // stall budget is exhausted, and the jump falls back to the anchor —
+      // still inside the picked day, never a failure toast.
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final targetDay = today.day > 1
@@ -348,14 +349,14 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('appDatePickerPrevMonth')));
         await tester.pumpAndSettle();
       }
-      // The probe settled hasMessages, so the day is tappable.
+      // Every in-range day is tappable without waiting on a probe.
       expect(dayTap(tester, '1'), isNotNull);
       await tester.tap(find.text('1'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('appDatePickerConfirm')));
       await tester.pumpAndSettle();
-      // The walk's stall retries wait real delays (one per round): advance
-      // the clock past the whole raised budget so the walk completes.
+      // The walk's stall retry waits an 80 ms delay before its second and
+      // final attempt: advance the clock past that budget so the walk ends.
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
@@ -390,9 +391,8 @@ void main() {
     // Hold ONLY the jump lookup (the `messageAtDate` anchor issued after the
     // sheet confirms): every other byDate query answers immediately. The
     // walk below the anchor answers an empty page (end of history), so the
-    // held lookup completes as soon as the completer fires. The sheet's
-    // re-probe tick stops once its attempts bound is reached, so the request
-    // stream goes quiet before the confirm.
+    // held lookup completes as soon as the completer fires. With no day
+    // probes the picker sends nothing of its own before the confirm.
     final now = DateTime.now();
     final todaySec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     Completer<Map<String, dynamic>>? held;
@@ -415,7 +415,7 @@ void main() {
       }
       return _message(1200, date: todaySec + 3600);
     };
-    // Let every bounded re-probe round run out before confirming.
+    // Pump past what used to be several re-probe rounds before confirming.
     await tester.pump(_probeRetryDelay * 6);
     await tester.pumpAndSettle();
     final probesDone = requests.length;
@@ -481,9 +481,8 @@ void main() {
     };
 
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
-    await tester.pumpAndSettle(); // Day-probes settle; today is selectable.
-    // Let the sheet's bounded re-probe rounds run out, then hold the first
-    // jump lookup.
+    await tester.pumpAndSettle(); // No day probes: today is live at once.
+    // Pump past any legacy probe cadence, then hold the first jump lookup.
     await tester.pump(_probeRetryDelay * 6);
     await tester.pumpAndSettle();
     final first = held = Completer<Map<String, dynamic>>();
@@ -493,7 +492,7 @@ void main() {
     // Second pick while the first is still held: it supersedes the first.
     await tester.tap(find.byKey(const ValueKey('chatSearchDateJump')));
     await tester.pumpAndSettle();
-    // The second sheet probes its month, then its rounds run out too.
+    // The second sheet likewise issues no day probes before confirm.
     await tester.pump(_probeRetryDelay * 6);
     await tester.pumpAndSettle();
     final second = held = Completer<Map<String, dynamic>>();
@@ -565,7 +564,7 @@ void main() {
       expect(notFoundDay.current, isTrue);
       expect(notFoundDay.emptyDay, isFalse);
       expect(notFoundDay.message, isNull);
-      // The probe predicate agrees: the day is unresolved (grey, retried).
+      // `probeDayMessages` (kept for direct callers) also stays unresolved.
       expect(
         await controller.probeDayMessages(pickedDay),
         DateDayProbe.unresolved,
@@ -659,11 +658,12 @@ void main() {
       expect(singleDayHistoryCalls.single['offset'], 0);
       _expectPackedCursors(singleDayHistoryCalls);
 
-      // Case 5: Short pages. TDLib chooses the page length, so a responder
-      // that returns at most two messages per call must still be walked to the
-      // day's first message: each page echoes its cursor and hands back one
-      // strictly older id, and the last page (the day's first message plus the
-      // previous-day one) proves the boundary.
+      // Case 5: Short pages under the fixed query budget. Each two-message
+      // page echoes its cursor and advances by one strictly older id. With 12
+      // in-day messages and a 2-message page size the boundary cannot be
+      // proven within 8 history queries: the walk stops after 8 calls and
+      // lands on the earliest in-day message seen (`1004`) with
+      // `anchorFallback: true`, never claiming the day is empty.
       final twelveSameDayMessages = <Map<String, dynamic>>[
         for (var i = 12; i >= 1; i--)
           _message(1000 + i, date: morningMsgDate + i * 60),
@@ -688,14 +688,25 @@ void main() {
         }
       };
       final multiSinglePage = await controller.messageAtDate(pickedDay);
+      final pickedDayStartSec =
+          DateTime(2026, 10, 10).millisecondsSinceEpoch ~/ 1000;
+      final pickedDayEndSec =
+          DateTime(2026, 10, 11).millisecondsSinceEpoch ~/ 1000;
       expect(multiSinglePage.current, isTrue);
-      expect(multiSinglePage.message?.id, _packed(1001));
+      expect(multiSinglePage.emptyDay, isFalse);
+      expect(multiSinglePage.message?.id, _packed(1004));
+      expect(multiSinglePage.anchorFallback, isTrue);
+      expect(
+        multiSinglePage.message!.date >= pickedDayStartSec &&
+            multiSinglePage.message!.date < pickedDayEndSec,
+        isTrue,
+      );
       final shortPageCalls = requests
           .where((r) => r['@type'] == 'getChatHistory')
           .toList();
-      // ids 1012<<20 … 1001<<20, one page per cursor: the inclusive echo means
-      // each two-message page only advances by one id.
-      expect(shortPageCalls, hasLength(12));
+      // ids 1012<<20 … 1005<<20 across 8 pages: the inclusive echo advances
+      // each two-message page by exactly one id before the budget stops it.
+      expect(shortPageCalls, hasLength(8));
       expect(shortPageCalls.every((r) => r['offset'] == 0), isTrue);
       _expectPackedCursors(shortPageCalls);
     },
@@ -761,8 +772,9 @@ void main() {
       _expectPackedCursors(retryCalls);
 
       // A responder that only ever echoes the cursor never proves the day's
-      // first message: the stall budget is exhausted and the walk falls back
-      // to the anchor — the day's latest message — reported as a fallback.
+      // first message: the stall budget (2 attempts) is exhausted after an
+      // 80 ms retry delay and the walk falls back to the anchor — inside the
+      // picked day — reported as a fallback.
       historyCalls = 0;
       handler = (request) async {
         switch (request['@type']) {
@@ -786,13 +798,13 @@ void main() {
       expect(stalled.message?.id, _packed(3));
       expect(stalled.anchorFallback, isTrue);
       expect(historyCalls, greaterThan(1));
-      expect(historyCalls, 16);
+      expect(historyCalls, 2);
 
-      // Old history can stall for several load rounds while TDLib fetches
-      // the messages behind the cursor: the walk keeps retrying the same
-      // cursor (with the raised budget) instead of failing closed after a
-      // couple of short pages.
+      // Recovery within the 2-attempt stall budget: a single cursor-only
+      // page is retried once and, once the load lands on call 2, still
+      // reaches the exact first message of the day.
       historyCalls = 0;
+      requests.clear();
       handler = (request) async {
         switch (request['@type']) {
           case 'getChatMessageByDate':
@@ -800,15 +812,13 @@ void main() {
           case 'getChatHistory':
             _enforceHistoryContract(request);
             historyCalls++;
-            // Ten cursor-only pages while the older history loads…
-            if (historyCalls <= 10) {
+            if (historyCalls == 1) {
               return {
                 '@type': 'messages',
                 'total_count': 1,
                 'messages': [day.first],
               };
             }
-            // …then the load lands and the page moves.
             return _historyPage(
               day.reversed.toList(growable: false),
               request['from_message_id'] as int,
@@ -818,11 +828,43 @@ void main() {
             return const {'@type': 'ok'};
         }
       };
-      final lateLoad = await controller.messageAtDate(pickedDay);
-      expect(lateLoad.current, isTrue);
-      expect(lateLoad.emptyDay, isFalse);
-      expect(lateLoad.message?.id, _packed(1));
-      expect(lateLoad.anchorFallback, isFalse);
+      final recoveredInBudget = await controller.messageAtDate(pickedDay);
+      expect(recoveredInBudget.current, isTrue);
+      expect(recoveredInBudget.emptyDay, isFalse);
+      expect(recoveredInBudget.message?.id, _packed(1));
+      expect(recoveredInBudget.anchorFallback, isFalse);
+      expect(historyCalls, 2);
+      _expectPackedCursors(
+        requests.where((r) => r['@type'] == 'getChatHistory').toList(),
+      );
+
+      // Prompt fallback when the cursor stays stuck: ten stalled load rounds
+      // are no longer awaited — the walk stops after 2 echo-only pages and
+      // lands inside the day on the anchor with `anchorFallback: true`.
+      historyCalls = 0;
+      requests.clear();
+      handler = (request) async {
+        switch (request['@type']) {
+          case 'getChatMessageByDate':
+            return day.first;
+          case 'getChatHistory':
+            _enforceHistoryContract(request);
+            historyCalls++;
+            return {
+              '@type': 'messages',
+              'total_count': 1,
+              'messages': [day.first],
+            };
+          default:
+            return const {'@type': 'ok'};
+        }
+      };
+      final stillStuck = await controller.messageAtDate(pickedDay);
+      expect(stillStuck.current, isTrue);
+      expect(stillStuck.emptyDay, isFalse);
+      expect(stillStuck.message?.id, _packed(3));
+      expect(stillStuck.anchorFallback, isTrue);
+      expect(historyCalls, 2);
 
       // Reaching server message id 1 does prove it, whatever the page length.
       final onlyFirstMessage = _message(1, date: dayStart + 600);
