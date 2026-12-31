@@ -4705,6 +4705,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">已儲存的代理</string>
     <string name="proxyAutoSection">按網路自動開關代理</string>
     <string name="proxyAutoSubtitle">在所選網路下停用代理，離開後自動恢復</string>
+    <string name="proxyAutoConditionHint">勾選後，在選定的網路環境下會自動關閉代理，離開後恢復。</string>
     <string name="proxyAutoConditionMobile">行動數據</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

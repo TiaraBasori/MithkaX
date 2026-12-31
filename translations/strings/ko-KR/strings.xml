@@ -4705,6 +4705,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">저장된 프록시</string>
     <string name="proxyAutoSection">네트워크별 프록시 자동 전환</string>
     <string name="proxyAutoSubtitle">선택한 네트워크에서 프록시를 끄고 벗어나면 다시 켭니다.</string>
+    <string name="proxyAutoConditionHint">선택한 네트워크에서는 프록시를 끄고, 벗어나면 다시 켭니다.</string>
     <string name="proxyAutoConditionMobile">모바일 데이터</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

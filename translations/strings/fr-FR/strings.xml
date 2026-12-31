@@ -4729,6 +4729,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">Proxys enregistrés</string>
     <string name="proxyAutoSection">Proxy automatique selon le réseau</string>
     <string name="proxyAutoSubtitle">Désactiver le proxy sur les réseaux choisis et le réactiver en quittant.</string>
+    <string name="proxyAutoConditionHint">Désactive le proxy sur les réseaux sélectionnés ; se réactive à la sortie.</string>
     <string name="proxyAutoConditionMobile">Données mobiles</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

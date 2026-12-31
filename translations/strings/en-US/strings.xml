@@ -4729,6 +4729,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">Saved proxies</string>
     <string name="proxyAutoSection">Auto proxy by network</string>
     <string name="proxyAutoSubtitle">Turn proxy off on selected networks and back on when you leave them.</string>
+    <string name="proxyAutoConditionHint">Turn proxy off on selected networks; it turns back on when you leave.</string>
     <string name="proxyAutoConditionMobile">Mobile data</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>
