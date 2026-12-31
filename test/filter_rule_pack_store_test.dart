@@ -167,11 +167,10 @@ void main() {
     await store.downloadAllPacks();
     await store.setPackEnabled('targeted-vpn', true);
     await store.setPackEnabled('targeted-gambling', true);
-    expect(
-      prefs.getStringList('filterRulePacks.enabled'),
-      ['targeted-gambling', 'targeted-vpn'],
-      reason: 'the exact per-category ids are persisted, sorted',
-    );
+    expect(prefs.getStringList('filterRulePacks.enabled'), [
+      'targeted-gambling',
+      'targeted-vpn',
+    ], reason: 'the exact per-category ids are persisted, sorted');
 
     await store.setPackEnabled('targeted-vpn', false);
     expect(prefs.getStringList('filterRulePacks.enabled'), [
@@ -189,11 +188,10 @@ void main() {
     await settleStartup();
 
     expect(restarted.enabledPackIds, {'targeted-vpn', 'broad-ads'});
-    expect(
-      prefs.getStringList('filterRulePacks.enabled'),
-      ['targeted-vpn', 'broad-ads'],
-      reason: 'initialize must not rewrite the stored choice',
-    );
+    expect(prefs.getStringList('filterRulePacks.enabled'), [
+      'targeted-vpn',
+      'broad-ads',
+    ], reason: 'initialize must not rewrite the stored choice');
     restarted.dispose();
   });
 
@@ -204,11 +202,9 @@ void main() {
     await store.setPackEnabled('targeted-vpn', true);
 
     expect(KeywordBlocker.shared.keywords, ['manualword']);
-    expect(
-      prefs.getStringList('spamBlockKeywords'),
-      ['manualword'],
-      reason: 'pack rules must never be written into the manual keyword pref',
-    );
+    expect(prefs.getStringList('spamBlockKeywords'), [
+      'manualword',
+    ], reason: 'pack rules must never be written into the manual keyword pref');
     expect(KeywordBlocker.shared.packRules, contains('re:vpn'));
     expect(KeywordBlocker.shared.packRules, isNot(contains('manualword')));
     expect(KeywordBlocker.shared.matches('a manualword here'), isTrue);
@@ -345,11 +341,9 @@ void main() {
       );
 
       expect(await store.downloadAllPacks(forceRefresh: true), isTrue);
-      expect(
-        source.downloads.sublist(downloadsBefore),
-        [68],
-        reason: 'a pack already current is not re-downloaded',
-      );
+      expect(source.downloads.sublist(downloadsBefore), [
+        68,
+      ], reason: 'a pack already current is not re-downloaded');
       expect(store.enabledPackIds, {'targeted-vpn', 'targeted-gambling'});
       expect(store.allPacksDownloaded, isTrue);
       expect(KeywordBlocker.shared.packRules, contains('re:bet'));
@@ -459,11 +453,11 @@ void main() {
       source.failFirstAttempts.add(68);
       final progressed = <double>[];
       expect(await store.downloadAllPacks(onProgress: progressed.add), isTrue);
-      expect(
-        source.downloads,
-        [64, 68, 68],
-        reason: 'the failing pack is re-requested once, not just dropped',
-      );
+      expect(source.downloads, [
+        64,
+        68,
+        68,
+      ], reason: 'the failing pack is re-requested once, not just dropped');
       expect(store.allPacksDownloaded, isTrue);
       expect(store.isDownloaded('targeted-gambling'), isTrue);
       expect(progressed, isNotEmpty);
@@ -631,11 +625,9 @@ void main() {
 
         // ONE download fetches everything (size is verified against the body).
         expect(await store.downloadAllPacks(), isTrue);
-        expect(
-          source.downloads,
-          [100],
-          reason: 'one combined document, not 15 separate downloads',
-        );
+        expect(source.downloads, [
+          100,
+        ], reason: 'one combined document, not 15 separate downloads');
         for (final id in ['targeted-vpn', 'targeted-gambling', 'broad-ads']) {
           expect(store.isDownloaded(id), isTrue, reason: id);
         }
@@ -881,11 +873,10 @@ void main() {
         );
         source.rules[100] = combinedV2;
         expect(await store.downloadAllPacks(forceRefresh: true), isTrue);
-        expect(
-          source.downloads,
-          [100, 100],
-          reason: 'the combined file is re-downloaded once its size changed',
-        );
+        expect(source.downloads, [
+          100,
+          100,
+        ], reason: 'the combined file is re-downloaded once its size changed');
         expect(store.allPacksDownloaded, isTrue);
 
         await store.setPackEnabled('targeted-gambling', true);
@@ -1034,11 +1025,9 @@ void main() {
         expect(restarted.isEnabled('targeted-vpn'), isTrue);
         expect(restarted.isDownloaded('targeted-vpn'), isTrue);
         expect(KeywordBlocker.shared.packRules, contains('re:vpn|airport'));
-        expect(
-          source.downloads,
-          [100],
-          reason: 'restart re-derives from cache, no re-download',
-        );
+        expect(source.downloads, [
+          100,
+        ], reason: 'restart re-derives from cache, no re-download');
         restarted.dispose();
         store.dispose();
       },

@@ -258,11 +258,10 @@ void main() {
           final backgroundPath =
               'android/app/src/main/res/mipmap-${entry.key}/'
               'ic_launcher_${name}_background.png';
-          expect(
-            _pngSize(backgroundPath),
-            ((108 * factor).round(), (108 * factor).round()),
-            reason: 'adaptive 108dp plate for $name in ${entry.key}',
-          );
+          expect(_pngSize(backgroundPath), (
+            (108 * factor).round(),
+            (108 * factor).round(),
+          ), reason: 'adaptive 108dp plate for $name in ${entry.key}');
           expect(
             _pngColorType(backgroundPath),
             2,
@@ -275,11 +274,10 @@ void main() {
           final foregroundPath =
               'android/app/src/main/res/mipmap-${entry.key}/'
               'ic_launcher_${name}_foreground.png';
-          expect(
-            _pngSize(foregroundPath),
-            ((108 * factor).round(), (108 * factor).round()),
-            reason: 'adaptive 108dp foreground for $name in ${entry.key}',
-          );
+          expect(_pngSize(foregroundPath), (
+            (108 * factor).round(),
+            (108 * factor).round(),
+          ), reason: 'adaptive 108dp foreground for $name in ${entry.key}');
           expect(
             _pngColorType(foregroundPath),
             6,

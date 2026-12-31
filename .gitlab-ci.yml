@@ -37,5 +37,5 @@ quality:
     - python3 tool/gen_registration_anchors.py --check
     - python3 tool/optimize_app_artwork.py --check
     - dart format --output=none --set-exit-if-changed lib test integration_test test_driver
-    - flutter analyze
+    - python3 scripts/analyze_flutter.py
     - flutter test --concurrency=4

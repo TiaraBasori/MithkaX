@@ -26,9 +26,13 @@ abstract class DesktopSystemHotkeyBackend {
 
 class PluginDesktopSystemHotkeyBackend implements DesktopSystemHotkeyBackend {
   PluginDesktopSystemHotkeyBackend({HotKeyManager? manager})
-    : _manager = manager ?? hotKeyManager;
+    : _injected = manager;
 
-  final HotKeyManager _manager;
+  final HotKeyManager? _injected;
+  HotKeyManager? _resolved;
+
+  HotKeyManager get _manager => _injected ?? (_resolved ??= hotKeyManager);
+
   final Map<DesktopHotkeyAction, HotKey> _registered = {};
   bool _disposed = false;
 
@@ -89,6 +93,20 @@ class PluginDesktopSystemHotkeyBackend implements DesktopSystemHotkeyBackend {
   }
 }
 
+class _UnavailableDesktopSystemHotkeyBackend
+    implements DesktopSystemHotkeyBackend {
+  const _UnavailableDesktopSystemHotkeyBackend();
+
+  @override
+  Future<void> replaceAll(
+    Map<DesktopHotkeyAction, DesktopHotkeyGesture> bindings,
+    ValueChanged<DesktopHotkeyAction> onPressed,
+  ) => Future<void>.value();
+
+  @override
+  Future<void> dispose() => Future<void>.value();
+}
+
 /// Installs focused-window shortcuts for actions with a live handler. Only
 /// screenshot capture also registers a system-wide hotkey.
 ///
@@ -125,10 +143,16 @@ class _DesktopHotkeyHostState extends State<DesktopHotkeyHost> {
   @override
   void initState() {
     super.initState();
-    _systemBackend = widget.systemBackend ?? PluginDesktopSystemHotkeyBackend();
+    _systemBackend = _resolveBackend();
     _attachSources();
     _scheduleSystemSync();
   }
+
+  DesktopSystemHotkeyBackend _resolveBackend() =>
+      widget.systemBackend ??
+      (widget.controller.available
+          ? PluginDesktopSystemHotkeyBackend()
+          : const _UnavailableDesktopSystemHotkeyBackend());
 
   void _attachSources() {
     widget.controller.addListener(_scheduleSystemSync);
@@ -155,8 +179,7 @@ class _DesktopHotkeyHostState extends State<DesktopHotkeyHost> {
     if (backendChanged) {
       final previousBackend = _systemBackend;
       _systemSync = _systemSync.then((_) => previousBackend.dispose());
-      _systemBackend =
-          widget.systemBackend ?? PluginDesktopSystemHotkeyBackend();
+      _systemBackend = _resolveBackend();
       _systemBindings = null;
     }
     if (controllerChanged ||

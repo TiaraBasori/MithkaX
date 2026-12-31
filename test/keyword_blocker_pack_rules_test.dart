@@ -29,11 +29,9 @@ void main() {
     blocker.setPackRules(['re:packpattern', 'plainpack']);
 
     expect(blocker.keywords, ['manualword']);
-    expect(
-      prefs.getStringList('spamBlockKeywords'),
-      ['manualword'],
-      reason: 'pack rules must never be persisted as manual keywords',
-    );
+    expect(prefs.getStringList('spamBlockKeywords'), [
+      'manualword',
+    ], reason: 'pack rules must never be persisted as manual keywords');
     expect(blocker.packRules, ['re:packpattern', 'plainpack']);
   });
 

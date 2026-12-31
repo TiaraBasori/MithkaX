@@ -139,8 +139,9 @@ class ChatSearchHeaderBar extends StatelessWidget {
 }
 
 /// The calendar affordance beside the search field: pick a date, land on the
-/// first message of that day — the same jump the official clients keep behind
-/// a calendar icon in search.
+/// first message of that day. Every in-range day is tappable from the first
+/// frame — the picker never probes days ahead of time, and empty days are
+/// reported after confirm from `messageAtDate`'s `emptyDay` result.
 class _ChatSearchDateJump extends StatelessWidget {
   const _ChatSearchDateJump({
     required this.controller,
@@ -156,26 +157,16 @@ class _ChatSearchDateJump extends StatelessWidget {
     final session = controller.sessionToken;
     if (session == 0) return;
     final now = DateTime.now();
+    // No selectableDayPredicate: probing every visible day issues one
+    // getChatMessageByDate per day on open, month shifts and timer ticks,
+    // flooding TDLib with history loads that compete with the jump itself.
+    // Empty days are handled after confirm by `messageAtDate` instead.
     final date = await showAppDatePicker(
       context,
       title: AppStringKeys.chatSearchJumpToDate.l10n(context),
       initialDate: now,
       firstDate: DateTime(2009, 8),
       lastDate: now,
-      allowUnprovenDays: true,
-      selectableDayPredicate: (day) async {
-        // `hasMessages` proves the day holds messages; `empty` proves it holds
-        // none. `unresolved` (404, history not loaded, any error) proves
-        // nothing — and "cannot prove" is not "proof of empty": an unresolved
-        // day is still offered as tappable so the user can attempt the jump.
-        // TDLib's anchor query loads history as a side effect, so the jump can
-        // settle where the probe could not. Only a proven-empty day stays
-        // rejected, keeping unproven days distinguishable from empty ones.
-        final probe = await controller.probeDayMessages(day);
-        return probe == DateDayProbe.empty
-            ? AppDateDayProbe.rejected
-            : AppDateDayProbe.proven;
-      },
     );
     if (date == null || !context.mounted) return;
     if (!controller.isCurrentSession(session)) return;

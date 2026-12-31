@@ -521,11 +521,11 @@ final List<SettingsSyncEntry> _messageFilteringEntries = [
     onApply: (p, v) =>
         p.setBool('message_history.forward_protected_as_copy', v),
   ),
-  _enumPref(
-    'message_history.badge_style',
-    {'icon', 'text', 'both'},
-    onApply: (p, v) => p.setString('message_history.badge_style', v),
-  ),
+  _enumPref('message_history.badge_style', {
+    'icon',
+    'text',
+    'both',
+  }, onApply: (p, v) => p.setString('message_history.badge_style', v)),
 ];
 
 // ---- Notifications ----
@@ -647,16 +647,18 @@ final List<SettingsSyncEntry> _miscEntries = [
     'hidePlaylistFolder',
     onApply: (p, v) => p.setBool('hidePlaylistFolder', v),
   ),
-  _enumPref(
-    'mithka.musicPlaybackMode.v1',
-    {'sequence', 'reverseSequence', 'repeatOne', 'shuffle'},
-    onApply: (p, v) => p.setString('mithka.musicPlaybackMode.v1', v),
-  ),
-  _enumPref(
-    'videoPlayback.horizontalSwipeAction',
-    {'disabled', 'adjustProgress', 'changeVideo', 'skipTenSeconds'},
-    onApply: (p, v) => p.setString('videoPlayback.horizontalSwipeAction', v),
-  ),
+  _enumPref('mithka.musicPlaybackMode.v1', {
+    'sequence',
+    'reverseSequence',
+    'repeatOne',
+    'shuffle',
+  }, onApply: (p, v) => p.setString('mithka.musicPlaybackMode.v1', v)),
+  _enumPref('videoPlayback.horizontalSwipeAction', {
+    'disabled',
+    'adjustProgress',
+    'changeVideo',
+    'skipTenSeconds',
+  }, onApply: (p, v) => p.setString('videoPlayback.horizontalSwipeAction', v)),
   _enumPref(
     'videoPlayback.leftVerticalSwipeAction',
     {'disabled', 'brightness', 'volume'},
@@ -667,11 +669,12 @@ final List<SettingsSyncEntry> _miscEntries = [
     {'disabled', 'brightness', 'volume'},
     onApply: (p, v) => p.setString('videoPlayback.rightVerticalSwipeAction', v),
   ),
-  _enumPref(
-    'videoPlayback.completionAction',
-    {'prompt', 'autoplayNext', 'replay', 'returnToChat'},
-    onApply: (p, v) => p.setString('videoPlayback.completionAction', v),
-  ),
+  _enumPref('videoPlayback.completionAction', {
+    'prompt',
+    'autoplayNext',
+    'replay',
+    'returnToChat',
+  }, onApply: (p, v) => p.setString('videoPlayback.completionAction', v)),
   _boolPref(
     'videoPlayback.androidVideoCompatibility',
     onApply: (p, v) => p.setBool('videoPlayback.androidVideoCompatibility', v),

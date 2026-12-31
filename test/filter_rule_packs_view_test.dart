@@ -355,11 +355,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     }
     await settleIo(tester, rounds: 8);
-    expect(
-      source.downloads.sublist(downloadsBefore),
-      [68],
-      reason: 'only the size-mismatched pack is re-downloaded',
-    );
+    expect(source.downloads.sublist(downloadsBefore), [
+      68,
+    ], reason: 'only the size-mismatched pack is re-downloaded');
     // The re-downloaded pack's parse is real file I/O too: poll the cached
     // state before asserting the batch is whole again.
     for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
