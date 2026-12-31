@@ -1331,16 +1331,17 @@ class MainActivity : FlutterFragmentActivity() {
         // The primordial alias lives outside launcherAliases() but is still an
         // activity-alias this switch disables, so a task based on it closes
         // exactly like one based on any other alias.
-        val baseAliases = aliases.values + primordialDefaultAlias.className
         val base = currentTaskBaseComponent()
         val baseIsOtherAlias = base == null ||
             (base.packageName == packageName &&
                 base.className in aliases.values &&
                 base.className != target)
+        // Always switch immediately so the launcher icon changes right away.
+        // A live task based on another alias keeps running until the user
+        // leaves; the pending write makes the choice stick across restarts.
+        applyLauncherIcon(name)
         if (baseIsOtherAlias) {
             launcherIconPrefs().edit().putString(PENDING_LAUNCHER_ICON, name).apply()
-        } else {
-            applyLauncherIcon(name)
         }
     }
 
