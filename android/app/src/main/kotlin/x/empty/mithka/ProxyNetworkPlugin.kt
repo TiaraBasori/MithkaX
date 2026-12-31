@@ -15,7 +15,6 @@ import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -37,7 +36,6 @@ private data class ProxySnapshot(
 
 /**
  * Host-side proxy network monitor for `mithka/proxy_network`.
- *
  * [start] registers a default network callback and returns the current
  * snapshot; [stop] unregisters it. Bearer changes push `onNetworkChanged` to
  * Dart with a deduped snapshot map.
@@ -45,7 +43,7 @@ private data class ProxySnapshot(
 class ProxyNetworkPlugin(
   private val context: Context,
   messenger: BinaryMessenger,
-) : FlutterPlugin, MethodChannel.MethodCallHandler {
+) : MethodChannel.MethodCallHandler {
 
   private val channel = MethodChannel(messenger, "mithka/proxy_network")
   private val manager =
@@ -55,16 +53,17 @@ class ProxyNetworkPlugin(
   private var callback: ConnectivityManager.NetworkCallback? = null
   private var lastKey: String? = null
 
-  override fun onAttachedToEngine(flutterEngine: FlutterEngine) {
+  init {
     channel.setMethodCallHandler(this)
   }
 
-  override fun onDetachedFromEngine(flutterEngine: FlutterEngine) {
+  /** Tear down channel and network callback. */
+  fun dispose() {
     stop()
     channel.setMethodCallHandler(null)
   }
 
-  override fun onMethodCall(call: MethodCall, result: MethodChannel.MethodResult) {
+  override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
     when (call.method) {
       "start" -> {
         start()
@@ -104,7 +103,7 @@ class ProxyNetworkPlugin(
       }
     }
     try {
-      manager.registerDefaultNetworkCallback(callback)
+      manager.registerDefaultNetworkCallback(callback!!)
     } catch (_: Exception) {
       callback = null
     }
