@@ -978,17 +978,18 @@ class _ProxyViewState extends State<ProxyView> {
               children: [
                 _statusCard(),
                 const SizedBox(height: AppSpacing.lg),
+                _modeSection(),
+                if (_proxies.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _savedProxiesSection(),
+                ],
+                const SizedBox(height: AppSpacing.lg),
                 // 用户最常动的两个开关放在页面上方：自动重连与按网络自动开关。
                 _reconnectSection(),
                 const SizedBox(height: AppSpacing.lg),
                 if (_autoProxy.supportsAutoProxyByNetwork) ...[
                   _autoProxySection(),
                   const SizedBox(height: AppSpacing.lg),
-                ],
-                _modeSection(),
-                if (_proxies.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  _savedProxiesSection(),
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 // 添加入口与已保存代理列表放在一起，便于一口气完成“保存→启用”。
@@ -1185,8 +1186,7 @@ class _ProxyViewState extends State<ProxyView> {
 
   Widget _modeSection() {
     final rows = <Widget>[
-      if (!_isMobilePlatform)
-        _modeRow(ProxyMode.disabled, AppStringKeys.proxyDisabled),
+      _modeRow(ProxyMode.disabled, AppStringKeys.proxyDisabled),
       _modeRow(ProxyMode.system, AppStringKeys.proxySystem),
       _modeRow(ProxyMode.custom, AppStringKeys.proxyCustom),
       SettingsSwitchRow(
@@ -1203,13 +1203,6 @@ class _ProxyViewState extends State<ProxyView> {
       titleKey: AppStringKeys.proxyModeSection,
       rows: rows,
     );
-  }
-
-  /// 移动端通常没有"不使用代理/直连"的独立入口（系统代理即直连），
-  /// 只在桌面端保留 disabled 选项，避免移动端多出无意义的开关。
-  bool get _isMobilePlatform {
-    final p = defaultTargetPlatform;
-    return p == TargetPlatform.android || p == TargetPlatform.iOS;
   }
 
   Widget _modeRow(ProxyMode mode, String title) {
