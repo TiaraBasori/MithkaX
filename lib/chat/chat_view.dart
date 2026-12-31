@@ -2110,45 +2110,30 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   /// would have its badge plate painted over that timestamp.
 
-  /// Entrance/exit of a floating date/topic plate: it rises a few points,
-  /// scales up from 94% and fades, then reverses on the way out. The reference
-  /// client only fades, but the plate also moves with the separator it takes
-  /// over, so a stationary fade read as a pop.
-  ///
-  /// The exit fade is slower than the entrance: the plate leaving is the last
-  /// thing the eye was reading, so a 150 ms fade cut it short mid-glance. The
-  /// fade alone is slowed (240 ms); the slide/scale stays 180 ms so the plate
-  /// still leaves promptly, and the entrance keeps its snappy 150 ms.
+  /// Entrance/exit of a floating date/topic plate: a pure opacity fade in
+  /// place, with no slide, no scale, and no position movement. The exit fade
+  /// is slower than the entrance (240 ms out vs 150 ms in) so the plate
+  /// leaving stays readable without dragging out. Reduced motion makes both
+  /// transitions immediate.
   Widget _floatingPillTransition({
     required bool visible,
     required Widget child,
     Key? animationKey,
   }) {
     final reduced = AppMotion.isReduced(context);
-    return AnimatedSlide(
-      offset: visible ? Offset.zero : const Offset(0, -0.25),
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+    return AnimatedOpacity(
+      key: animationKey,
+      opacity: visible ? 1 : 0,
+      // AnimatedOpacity takes one duration for both directions; deriving it
+      // from the target makes the implicit animation asymmetric — an
+      // entering plate fades in over 150 ms, a leaving one over 240 ms.
+      duration: reduced
+          ? Duration.zero
+          : visible
+          ? const Duration(milliseconds: 150)
+          : const Duration(milliseconds: 240),
       curve: AppMotion.standard,
-      child: AnimatedOpacity(
-        key: animationKey,
-        opacity: visible ? 1 : 0,
-        // AnimatedOpacity takes one duration for both directions; deriving it
-        // from the target makes the implicit animation asymmetric — an
-        // entering plate snaps in at the old 150 ms, a leaving one fades
-        // through 240 ms.
-        duration: reduced
-            ? Duration.zero
-            : visible
-            ? const Duration(milliseconds: 150)
-            : const Duration(milliseconds: 240),
-        curve: AppMotion.standard,
-        child: AnimatedScale(
-          scale: visible ? 1 : 0.94,
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-          curve: AppMotion.standard,
-          child: child,
-        ),
-      ),
+      child: child,
     );
   }
 
@@ -3292,13 +3277,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                             transitionBuilder: (child, animation) =>
                                 FadeTransition(
                                   opacity: animation,
-                                  child: SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, 0.25),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
+                                  child: child,
                                 ),
                             child: TimeSeparator(
                               key: ValueKey(_floatingDateUnix!),

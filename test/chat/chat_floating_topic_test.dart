@@ -360,4 +360,101 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
     },
   );
+
+  testWidgets(
+    'topic plate fades out in place at a fixed rect without slide or scale',
+    (tester) async {
+      await _pumpChat(tester, chatId: _chatId, title: 'Forum');
+
+      final animation = find.byKey(
+        const ValueKey('chat-floating-topic-animation'),
+      );
+      final topicPill = find.byKey(const ValueKey('chat-floating-topic'));
+      AnimatedOpacity topicPlate() => tester.widget<AnimatedOpacity>(animation);
+
+      expect(topicPill, findsNothing);
+
+      final transcript = find.byType(CustomScrollView);
+      final gesture = await tester.startGesture(tester.getCenter(transcript));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveBy(const Offset(0, 90));
+      await tester.pump(const Duration(milliseconds: 16));
+      for (var step = 0; step < 20 && topicPlate().opacity != 1; step++) {
+        await gesture.moveBy(const Offset(0, 24));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(topicPlate().opacity, 1, reason: 'the topic plate is shown');
+      expect(topicPill, findsOneWidget);
+      final settledRect = tester.getRect(topicPill);
+      expect(settledRect.width, greaterThan(0));
+      expect(settledRect.height, greaterThan(0));
+
+      expect(
+        find.descendant(of: animation, matching: find.byType(AnimatedSlide)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: animation, matching: find.byType(AnimatedScale)),
+        findsNothing,
+      );
+
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      var hideFired = false;
+      for (var elapsed = 0; elapsed < 6000 && !hideFired; elapsed += 10) {
+        await tester.pump(const Duration(milliseconds: 10));
+        hideFired = topicPlate().opacity == 0;
+      }
+      expect(hideFired, isTrue, reason: 'the hide eventually fires');
+
+      for (var step = 0; step < 11; step++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      final fadeOpacity = tester
+          .widget<FadeTransition>(
+            find
+                .descendant(
+                  of: animation,
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is FadeTransition &&
+                        widget.child is GestureDetector,
+                  ),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+      expect(topicPlate().opacity, 0);
+      expect(
+        fadeOpacity,
+        allOf(greaterThan(0), lessThan(1)),
+        reason: 'the topic plate is mid-fade rather than cut off',
+      );
+      expect(
+        tester.getRect(topicPill),
+        settledRect,
+        reason: 'the topic plate fades without moving or scaling',
+      );
+
+      await tester.pump(const Duration(milliseconds: 200));
+      final ignorePointers = tester
+          .widgetList<IgnorePointer>(
+            find.ancestor(of: animation, matching: find.byType(IgnorePointer)),
+          )
+          .toList();
+      expect(
+        ignorePointers.any((widget) => widget.ignoring),
+        isTrue,
+        reason: 'the hidden topic plate ignores pointers',
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
 }

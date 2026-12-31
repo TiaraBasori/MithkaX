@@ -6,9 +6,9 @@
 //  plate out after the scroll stops (ChatActivity.showFloatingDateView /
 //  hideFloatingDateView). MithkaX had no such plate. The plates linger 1200
 //  ms after the scroll stops — the reference's 500 ms blink vanished before
-//  the eye landed — and fade in on entrance as well as out on exit, with the
-//  exit fade slower (240 ms) than the entrance (150 ms) so a leaving plate
-//  stays readable without dragging out.
+//  the eye landed — and fade in place on entrance as well as out on exit,
+//  with the exit fade slower (240 ms) than the entrance (150 ms) so a leaving
+//  plate stays readable without dragging out.
 //
 
 import 'dart:async';
@@ -34,20 +34,16 @@ const _peerId = 777;
 /// The opacity the plate is actually painted with mid-exit. The
 /// [AnimatedOpacity]'s own `opacity` field is only the TARGET (0 once the hide
 /// fired), so the in-flight value is read from the [FadeTransition] it builds.
-/// That widget's only child is the plate's AnimatedScale, so the descendant
-/// lookup lands on exactly one widget.
+/// That widget's child is the date switcher, so this picks the plate's outer
+/// fade and not the switcher's cross-fade deeper inside it.
 double _plateOpacity(WidgetTester tester) => tester
     .widget<FadeTransition>(
       find
           .descendant(
             of: find.byKey(const ValueKey('chat-floating-date-animation')),
-            // The plate's own fade wraps its AnimatedScale; the date
-            // switcher's cross-fade (also a FadeTransition) is deeper in
-            // and wraps a SlideTransition instead, so this picks exactly
-            // the plate's exit fade.
             matching: find.byWidgetPredicate(
               (widget) =>
-                  widget is FadeTransition && widget.child is AnimatedScale,
+                  widget is FadeTransition && widget.child is AnimatedSwitcher,
             ),
           )
           .first,
@@ -338,6 +334,85 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
   });
+
+  testWidgets(
+    'date plate fades in and out at a fixed position without slide or scale',
+    (tester) async {
+      await _pumpChat(tester);
+
+      final floating = find.byKey(const ValueKey('chat-floating-date'));
+      final animation = find.byKey(
+        const ValueKey('chat-floating-date-animation'),
+      );
+      expect(
+        floating,
+        findsNothing,
+        reason: 'no plate before the transcript has been scrolled',
+      );
+
+      final transcript = find.byType(CustomScrollView);
+      final gesture = await tester.startGesture(tester.getCenter(transcript));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveBy(const Offset(0, 90));
+      await tester.pump(const Duration(milliseconds: 16));
+      AnimatedOpacity plate() => tester.widget<AnimatedOpacity>(animation);
+      for (var step = 0; step < 10 && plate().opacity != 1; step++) {
+        await gesture.moveBy(const Offset(0, 24));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // Let the entrance fade and the date cross-fade settle before reading
+      // the plate's position.
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(plate().opacity, 1);
+      expect(_plateOpacity(tester), 1);
+      expect(floating, findsOneWidget);
+      final settledRect = tester.getRect(floating);
+      expect(settledRect.width, greaterThan(0));
+      expect(settledRect.height, greaterThan(0));
+
+      expect(
+        find.descendant(of: animation, matching: find.byType(AnimatedSlide)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: animation, matching: find.byType(AnimatedScale)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: animation, matching: find.byType(SlideTransition)),
+        findsNothing,
+      );
+
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      var hideFired = false;
+      for (var elapsed = 0; elapsed < 4000 && !hideFired; elapsed += 10) {
+        await tester.pump(const Duration(milliseconds: 10));
+        hideFired = plate().opacity == 0;
+      }
+      expect(hideFired, isTrue, reason: 'the hide eventually fires');
+
+      for (var step = 0; step < 11; step++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(
+        _plateOpacity(tester),
+        allOf(greaterThan(0), lessThan(1)),
+        reason: '100 ms into the exit the plate is fading, not cut off',
+      );
+      expect(
+        tester.getRect(floating),
+        settledRect,
+        reason: 'the plate fades in place without moving or scaling',
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
 
   testWidgets('reduced motion shows and hides the plate instantly', (
     tester,
