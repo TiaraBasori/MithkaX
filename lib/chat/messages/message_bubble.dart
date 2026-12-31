@@ -1359,7 +1359,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     )..layout();
     final width = painter.width;
     painter.dispose();
-    return width + (outgoing ? _insideClockGap + AppDeliveryChecks.width : 0);
+    return width + (outgoing ? 4 + AppDeliveryChecks.width : 0);
   }
 
   /// Whether the clock's inline reservation still fits on the last line.
@@ -1424,7 +1424,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           style: _insideClockStyle(outgoing),
         ),
         if (outgoing) ...[
-          const SizedBox(width: _insideClockGap),
+          const SizedBox(width: 4),
           _deliveryTick(color: color),
         ],
       ],
@@ -1548,7 +1548,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         // the 11dp text padding. Negative offsets move paint only — the
         // reserved span keeps the text from ever running under them.
         Positioned(
-          right: 0,
+          right: -4,
           bottom: -3,
           child: IgnorePointer(
             child: SelectionContainer.disabled(
