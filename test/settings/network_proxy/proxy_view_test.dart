@@ -266,12 +266,17 @@ void main() {
     ProxyConfig.debugSecureRead = null;
     ProxyConfig.debugSecureWrite = null;
     ProxyStatusController.shared.debugReset();
+    // Clear mock method handlers so they don't leak into the next test.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('mithka/proxy_network'), null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('mithka/proxy_network_test_push'), null);
   });
 
   void useTallViewport(WidgetTester tester) {
-    tester.view.physicalSize = const Size(420, 2400);
     tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
