@@ -162,8 +162,15 @@ void main() {
     >
     setup() async {
       SharedPreferences.setMockInitialValues(const {});
-      ProxyConfig.debugSecureRead = (key) async => null;
-      ProxyConfig.debugSecureWrite = (key, value) async {};
+      final secureValues = <String, String>{};
+      ProxyConfig.debugSecureRead = (key) async => secureValues[key];
+      ProxyConfig.debugSecureWrite = (key, value) async {
+        if (value == null) {
+          secureValues.remove(key);
+        } else {
+          secureValues[key] = value;
+        }
+      };
       await ProxyConfig.save(
         const ProxyConfig(
           configured: true,
