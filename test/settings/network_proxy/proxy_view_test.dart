@@ -269,10 +269,14 @@ void main() {
     // Clear mock method handlers so they don't leak into the next test.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('mithka/proxy_network'), null);
+          const MethodChannel('mithka/proxy_network'),
+          null,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('mithka/proxy_network_test_push'), null);
+          const MethodChannel('mithka/proxy_network_test_push'),
+          null,
+        );
   });
 
   void useTallViewport(WidgetTester tester) {
