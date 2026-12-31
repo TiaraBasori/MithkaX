@@ -52,6 +52,10 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
 class MainActivity : FlutterFragmentActivity() {
+    // Launcher aliases can lack the activity metadata that disables Flutter's
+    // named routes. app_links handles both cold starts and onNewIntent.
+    override fun shouldHandleDeeplinking(): Boolean = false
+
     private var webProxyBridge: WebProxyBridge? = null
     private var proxyNetworkPlugin: ProxyNetworkPlugin? = null
     private var callMedia: CallMediaPlugin? = null
