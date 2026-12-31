@@ -139,12 +139,10 @@ class ProxyAutoController extends ChangeNotifier {
 
   /// Test constructor: inject transport, actions and preference store.
   ProxyAutoController.forTesting({
-    required ProxyNetworkTransport network,
-    required ProxyAutoActions actions,
-    required SharedPreferences prefs,
-  }) : _network = network,
-       _actions = actions,
-       _prefs = prefs {
+    required this._network,
+    required this._actions,
+    required this._prefs,
+  }) {
     _listenToSnapshots();
   }
 

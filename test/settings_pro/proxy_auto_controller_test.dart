@@ -9,11 +9,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:mithka/settings/network_proxy/proxy_auto_controller.dart';
 import 'package:mithka/settings/network_proxy/proxy_config.dart';
 import 'package:mithka/settings/network_proxy/proxy_network_bridge.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeTransport implements ProxyNetworkTransport {
   final _controller = StreamController<ProxyNetworkSnapshot>.broadcast();
@@ -207,7 +206,7 @@ void main() {
         await controller.setCondition(kProxyAutoWifi, true);
         expect(controller.disableMask, kProxyAutoWifi);
 
-        final wifi = const ProxyNetworkSnapshot(
+        const wifi = ProxyNetworkSnapshot(
           vpn: false,
           cellular: false,
           wifi: true,
@@ -227,13 +226,13 @@ void main() {
       final (transport, actions, controller, _) = await setup();
       await controller.setCondition(kProxyAutoWifi, true);
 
-      final wifi = const ProxyNetworkSnapshot(
+      const wifi = ProxyNetworkSnapshot(
         vpn: false,
         cellular: false,
         wifi: true,
         hasNetwork: true,
       );
-      final cellular = const ProxyNetworkSnapshot(
+      const cellular = ProxyNetworkSnapshot(
         vpn: false,
         cellular: true,
         wifi: false,
@@ -260,7 +259,7 @@ void main() {
       final (transport, actions, controller, _) = await setup();
       await controller.setCondition(kProxyAutoWifi, true);
 
-      final wifi = const ProxyNetworkSnapshot(
+      const wifi = ProxyNetworkSnapshot(
         vpn: false,
         cellular: false,
         wifi: true,
@@ -317,13 +316,13 @@ void main() {
         expect(controller.autoDisabled, isTrue);
         expect(actions.applies, isEmpty);
 
-        final wifi = const ProxyNetworkSnapshot(
+        const wifi = ProxyNetworkSnapshot(
           vpn: false,
           cellular: false,
           wifi: true,
           hasNetwork: true,
         );
-        final cellular = const ProxyNetworkSnapshot(
+        const cellular = ProxyNetworkSnapshot(
           vpn: false,
           cellular: true,
           wifi: false,
