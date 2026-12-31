@@ -1,0 +1,318 @@
+//
+//  proxy_auto_controller_test.dart
+//
+//  Pure unit tests for ProxyAutoController: no widget binding, no timers.
+//  The transport and actions are faked; SharedPreferences is mocked.
+//
+
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../lib/settings/network_proxy/proxy_auto_controller.dart';
+import '../../lib/settings/network_proxy/proxy_config.dart';
+import '../../lib/settings/network_proxy/proxy_network_bridge.dart';
+
+class _FakeTransport implements ProxyNetworkTransport {
+  final _controller = StreamController<ProxyNetworkSnapshot>.broadcast();
+  ProxyNetworkSnapshot _snapshot = const ProxyNetworkSnapshot(
+    vpn: false,
+    cellular: false,
+    wifi: false,
+    hasNetwork: false,
+  );
+  int startCalls = 0;
+  int stopCalls = 0;
+  final List<MethodCall> handled = [];
+
+  void emit(ProxyNetworkSnapshot snap) {
+    _snapshot = snap;
+    _controller.add(snap);
+  }
+
+  @override
+  Future<ProxyNetworkSnapshot> current({bool force = false}) async => _snapshot;
+
+  @override
+  Future<void> start() async => startCalls++;
+
+  @override
+  Future<void> stop() async => stopCalls++;
+
+  @override
+  Future<void> handleNativeCall(MethodCall call) async {
+    handled.add(call);
+  }
+
+  @override
+  Stream<ProxyNetworkSnapshot> get snapshots => _controller.stream;
+}
+
+class _FakeActions implements ProxyAutoActions {
+  final List<(ProxyConfig config, int clientId)> applies = [];
+  int notifyCalls = 0;
+  final List<int> clientIds;
+
+  _FakeActions(this.clientIds);
+
+  @override
+  Future<List<int>> activeClientIds() async => List.from(clientIds);
+
+  @override
+  Future<void> applyConfig(ProxyConfig config, int clientId) async {
+    applies.add((config, clientId));
+  }
+
+  @override
+  Future<void> notifyProxiesChanged() async => notifyCalls++;
+}
+
+void main() {
+  SharedPreferences.setMockInitialValues(const {});
+  addTearDown(() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+  });
+
+  group('proxyAutoMatchesConditions', () {
+    test('mask 0 never matches', () {
+      expect(
+        proxyAutoMatchesConditions(
+          const ProxyNetworkSnapshot(
+            vpn: true,
+            cellular: true,
+            wifi: true,
+            hasNetwork: true,
+          ),
+          0,
+        ),
+        isFalse,
+      );
+    });
+
+    test('no network never matches', () {
+      expect(
+        proxyAutoMatchesConditions(
+          const ProxyNetworkSnapshot(
+            vpn: true,
+            cellular: true,
+            wifi: true,
+            hasNetwork: false,
+          ),
+          kProxyAutoVpn | kProxyAutoMobileData | kProxyAutoWifi,
+        ),
+        isFalse,
+      );
+    });
+
+    test('each condition matches its bearer', () {
+      expect(
+        proxyAutoMatchesConditions(
+          const ProxyNetworkSnapshot(
+            vpn: true,
+            cellular: false,
+            wifi: false,
+            hasNetwork: true,
+          ),
+          kProxyAutoVpn,
+        ),
+        isTrue,
+      );
+      expect(
+        proxyAutoMatchesConditions(
+          const ProxyNetworkSnapshot(
+            vpn: false,
+            cellular: true,
+            wifi: false,
+            hasNetwork: true,
+          ),
+          kProxyAutoMobileData,
+        ),
+        isTrue,
+      );
+      expect(
+        proxyAutoMatchesConditions(
+          const ProxyNetworkSnapshot(
+            vpn: false,
+            cellular: false,
+            wifi: true,
+            hasNetwork: true,
+          ),
+          kProxyAutoWifi,
+        ),
+        isTrue,
+      );
+    });
+
+    test('combined mask matches any enabled bearer', () {
+      expect(
+        proxyAutoMatchesConditions(
+          const ProxyNetworkSnapshot(
+            vpn: false,
+            cellular: true,
+            wifi: true,
+            hasNetwork: true,
+          ),
+          kProxyAutoVpn | kProxyAutoMobileData,
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('controller flow', () {
+    Future<
+      (_FakeTransport, _FakeActions, ProxyAutoController, SharedPreferences)
+    >
+    setup() async {
+      final transport = _FakeTransport();
+      final actions = _FakeActions([1, 2]);
+      final prefs = await SharedPreferences.getInstance();
+      final controller = ProxyAutoController.forTesting(
+        network: transport,
+        actions: actions,
+        prefs: prefs,
+      );
+      await controller.initialize(
+        network: transport,
+        actions: actions,
+        prefs: prefs,
+      );
+      return (transport, actions, controller, prefs);
+    }
+
+    test(
+      'auto-disables enabled proxy on matching network, per client',
+      () async {
+        final (transport, actions, controller, prefs) = await setup();
+        await controller.setCondition(kProxyAutoWifi, true);
+        expect(controller.disableMask, kProxyAutoWifi);
+
+        final wifi = const ProxyNetworkSnapshot(
+          vpn: false,
+          cellular: false,
+          wifi: true,
+          hasNetwork: true,
+        );
+        transport.emit(wifi);
+        await controller.evaluate(wifi, force: true);
+
+        expect(controller.autoDisabled, isTrue);
+        expect(actions.applies.length, 2);
+        expect(actions.applies.every((e) => e.$1.enabled == false), isTrue);
+        expect(actions.applies.map((e) => e.$2).toSet(), equals({1, 2}));
+        expect(prefs.getBool('mithka.proxy.autoDisabledByNetwork.v1'), isTrue);
+      },
+    );
+
+    test('restores proxy when leaving matching network', () async {
+      final (transport, actions, controller, _) = await setup();
+      await controller.setCondition(kProxyAutoWifi, true);
+
+      final wifi = const ProxyNetworkSnapshot(
+        vpn: false,
+        cellular: false,
+        wifi: true,
+        hasNetwork: true,
+      );
+      final cellular = const ProxyNetworkSnapshot(
+        vpn: false,
+        cellular: true,
+        wifi: false,
+        hasNetwork: true,
+      );
+      transport.emit(wifi);
+      await controller.evaluate(wifi, force: true);
+      expect(controller.autoDisabled, isTrue);
+
+      transport.emit(cellular);
+      await controller.evaluate(cellular, force: true);
+
+      expect(controller.autoDisabled, isFalse);
+      expect(actions.applies.last.$1.enabled, isTrue);
+      expect(actions.applies.last.$2, 2);
+      expect(
+        prefsGetBool(
+          await SharedPreferences.getInstance(),
+          'mithka.proxy.autoDisabledByNetwork.v1',
+        ),
+        isFalse,
+      );
+    });
+
+    test('manual change clears auto-disable and blocks re-disable', () async {
+      final (transport, actions, controller, _) = await setup();
+      await controller.setCondition(kProxyAutoWifi, true);
+
+      final wifi = const ProxyNetworkSnapshot(
+        vpn: false,
+        cellular: false,
+        wifi: true,
+        hasNetwork: true,
+      );
+      transport.emit(wifi);
+      await controller.evaluate(wifi, force: true);
+      expect(controller.autoDisabled, isTrue);
+
+      await controller.onManualProxyChange();
+      expect(controller.autoDisabled, isFalse);
+
+      // Same matching network must not re-disable after a manual choice.
+      await controller.evaluate(wifi, force: true);
+      expect(controller.autoDisabled, isFalse);
+      expect(actions.applies.length, 2); // only the initial disable per client
+    });
+
+    test(
+      'persisted auto-disable survives init without an apply storm',
+      () async {
+        SharedPreferences.setMockInitialValues(const {
+          'mithka.proxy.autoDisabledByNetwork.v1': true,
+        });
+        final transport = _FakeTransport();
+        final actions = _FakeActions([1]);
+        final prefs = await SharedPreferences.getInstance();
+        final controller = ProxyAutoController.forTesting(
+          network: transport,
+          actions: actions,
+          prefs: prefs,
+        );
+        await controller.initialize(
+          network: transport,
+          actions: actions,
+          prefs: prefs,
+        );
+
+        expect(controller.autoDisabled, isTrue);
+        expect(actions.applies, isEmpty);
+
+        final wifi = const ProxyNetworkSnapshot(
+          vpn: false,
+          cellular: false,
+          wifi: true,
+          hasNetwork: true,
+        );
+        final cellular = const ProxyNetworkSnapshot(
+          vpn: false,
+          cellular: true,
+          wifi: false,
+          hasNetwork: true,
+        );
+        transport.emit(wifi);
+        await controller.evaluate(wifi, force: true);
+        expect(actions.applies, isEmpty);
+
+        transport.emit(cellular);
+        await controller.evaluate(cellular, force: true);
+        expect(controller.autoDisabled, isFalse);
+        expect(actions.applies.length, 1);
+        expect(actions.applies.last.$1.enabled, isTrue);
+      },
+    );
+  });
+}
+
+bool prefsGetBool(SharedPreferences prefs, String key) =>
+    prefs.getBool(key) ?? false;

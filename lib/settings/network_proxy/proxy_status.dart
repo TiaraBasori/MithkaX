@@ -39,7 +39,7 @@ enum ProxyIndicator {
   /// The enabled proxy is carrying traffic.
   connected,
 
-  /// A proxy is enabled but there is no network to reach it with.
+  /// A proxy is enabled but there is no network to be reached with.
   unreachable,
 }
 
@@ -61,6 +61,11 @@ enum ProxyCheckStatus {
 
   /// The probe failed, or the enabled proxy has no network to be reached with.
   unavailable,
+
+  /// The device has no network at all, so no probe verdict can exist yet.
+  /// Distinct from [unavailable]: a probe that failed means the proxy itself
+  /// is dead; [offline] means the device cannot reach anything.
+  offline,
 }
 
 /// One proxy row's availability reading.
@@ -124,6 +129,44 @@ ProxyIndicator proxyIndicatorFor({
     _ => ProxyIndicator.connecting,
   };
 }
+
+/// Whether a connection state means the device has no network at all.
+bool isOfflineConnectionState(String? state) =>
+    state == 'connectionStateWaitingForNetwork';
+
+/// Verdict for an enabled proxy's live link, used before/around a probe:
+/// [offline] when the device has no network; otherwise the link's own state,
+/// or a freshly measured probe when one is available.
+ProxyCheckResult proxyCheckForEnabledLink({
+  required String? connectionState,
+  ProxyCheckResult? freshProbe,
+}) {
+  if (isOfflineConnectionState(connectionState)) {
+    return const ProxyCheckResult(ProxyCheckStatus.offline);
+  }
+  if (freshProbe != null) return freshProbe;
+  return switch (connectionState) {
+    'connectionStateReady' ||
+    'connectionStateUpdating' ||
+    'connectionStateConnecting' => const ProxyCheckResult(
+      ProxyCheckStatus.available,
+    ),
+    'connectionStateConnectingToProxy' => const ProxyCheckResult(
+      ProxyCheckStatus.testing,
+    ),
+    _ => const ProxyCheckResult(ProxyCheckStatus.unknown),
+  };
+}
+
+/// Whether a failed probe is contradicted by a live link TDLib says is up.
+bool probeContradictedByLiveLink({
+  required ProxyCheckResult freshProbe,
+  required String? connectionState,
+}) =>
+    freshProbe.status == ProxyCheckStatus.unavailable &&
+    connectionState != null &&
+    connectionState != 'connectionStateWaitingForNetwork' &&
+    connectionState != 'connectionStateConnectingToProxy';
 
 /// One reading of the account's proxy list, reduced to what an indicator shows.
 @immutable
