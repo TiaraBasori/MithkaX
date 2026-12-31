@@ -4570,6 +4570,7 @@ abstract final class AppStringKeys {
   static const proxyAddFromLinkHint = 'proxyAddFromLinkHint';
   static const proxyAddFromLinkTitle = 'proxyAddFromLinkTitle';
   static const proxyAddProxy = 'proxyAddProxy';
+  static const proxyAutoConditionHint = 'proxyAutoConditionHint';
   static const proxyAutoConditionMobile = 'proxyAutoConditionMobile';
   static const proxyAutoConditionVpn = 'proxyAutoConditionVpn';
   static const proxyAutoConditionWifi = 'proxyAutoConditionWifi';

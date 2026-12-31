@@ -25,6 +25,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -977,20 +978,25 @@ class _ProxyViewState extends State<ProxyView> {
               children: [
                 _statusCard(),
                 const SizedBox(height: AppSpacing.lg),
-                _modeSection(),
-                if (_proxies.isNotEmpty) _savedProxiesSection(),
-                if (_autoProxy.supportsAutoProxyByNetwork) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  _autoProxySection(),
-                ],
-                const SizedBox(height: AppSpacing.lg),
+                // 用户最常动的两个开关放在页面上方：自动重连与按网络自动开关。
                 _reconnectSection(),
                 const SizedBox(height: AppSpacing.lg),
+                if (_autoProxy.supportsAutoProxyByNetwork) ...[
+                  _autoProxySection(),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+                _modeSection(),
+                if (_proxies.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _savedProxiesSection(),
+                ],
                 const SizedBox(height: AppSpacing.lg),
+                // 添加入口与已保存代理列表放在一起，便于一口气完成“保存→启用”。
                 _card([
                   _addRow(),
                   _addFromLinkRow(),
                 ], key: const ValueKey('proxy-actions-card')),
+                const SizedBox(height: AppSpacing.lg),
                 SettingsNote(
                   text: AppStrings.t(AppStringKeys.proxyDescription),
                 ),
@@ -1026,9 +1032,6 @@ class _ProxyViewState extends State<ProxyView> {
     final address = enabledProxy != null
         ? '${detailsServer(enabledProxy)}:${detailsPort(enabledProxy)}'
         : snapshot.address;
-    final check = enabledProxy != null
-        ? _checks[enabledProxy.integer('id') ?? 0]
-        : null;
 
     final String title;
     if (isOffline) {
@@ -1039,18 +1042,19 @@ class _ProxyViewState extends State<ProxyView> {
       if (address.isEmpty || _mode == ProxyMode.system) {
         title = AppStrings.t(AppStringKeys.proxySystem);
       } else {
-        final latency = check?.latency;
-        title = latency == null
-            ? '$address · $typeLabel'
-            : '$address · $typeLabel · ${AppStrings.t(AppStringKeys.proxyCheckLatency, {'value1': latency.inMilliseconds})}';
+        title = '$address · $typeLabel';
       }
     } else {
       title = AppStrings.t(AppStringKeys.proxyStatusOff);
     }
 
-    final subtitle = isConnected
-        ? '$typeLabel${address.isEmpty ? '' : ' · $address'}'
+    // 副标题只在连接并有地址时显示类型+地址，否则显示简短说明，
+    // 避免与标题重复或显示无用信息。
+    final subtitle =
+        isConnected && address.isNotEmpty && _mode != ProxyMode.system
+        ? '$typeLabel · $address'
         : AppStrings.t(AppStringKeys.proxyDescription);
+
     final countdown = _monitor.reconnectCountdownSeconds;
     final dialling = NetworkChangeMonitor.isDiallingConnectionState(
       _monitor.connectionState,
@@ -1069,6 +1073,7 @@ class _ProxyViewState extends State<ProxyView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 width: 40,
@@ -1097,33 +1102,37 @@ class _ProxyViewState extends State<ProxyView> {
                       overflow: TextOverflow.ellipsis,
                       style: SettingsMetrics.title(c.textPrimary),
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.footnote(c.textSecondary),
-                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.footnote(c.textSecondary),
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
-              _reconnectButton(canRedial),
+              // 重连按钮与倒计时同列右对齐，位置更合适、更紧凑。
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _reconnectButton(canRedial),
+                  if (showCountdown)
+                    Text(
+                      AppStrings.t(AppStringKeys.proxyReconnectCountdown, {
+                        'value1': countdown,
+                      }),
+                      key: const ValueKey('proxy-reconnect-countdown'),
+                      style: AppTextStyle.caption(c.textTertiary),
+                    ),
+                ],
+              ),
             ],
           ),
-          if (showCountdown) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(
-                AppStrings.t(AppStringKeys.proxyReconnectCountdown, {
-                  'value1': countdown,
-                }),
-                key: const ValueKey('proxy-reconnect-countdown'),
-                style: AppTextStyle.caption(c.textTertiary),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1176,23 +1185,32 @@ class _ProxyViewState extends State<ProxyView> {
   // ── Mode card ───────────────────────────────────────────────────────────
 
   Widget _modeSection() {
+    final rows = <Widget>[
+      if (!_isMobilePlatform)
+        _modeRow(ProxyMode.disabled, AppStringKeys.proxyDisabled),
+      _modeRow(ProxyMode.system, AppStringKeys.proxySystem),
+      _modeRow(ProxyMode.custom, AppStringKeys.proxyCustom),
+      SettingsSwitchRow(
+        key: const ValueKey('proxy-ipv6'),
+        title: AppStrings.t(AppStringKeys.proxyPreferIpv6),
+        value: _preferIpv6,
+        enabled: !_changing,
+        leading: const SettingsLeadingIcon(icon: HeroAppIcons.networkWired),
+        onChanged: (value) => _change(ipv6: value),
+      ),
+    ];
     return SettingsSection(
       key: const ValueKey('proxy-disabled-card'),
       titleKey: AppStringKeys.proxyModeSection,
-      rows: [
-        _modeRow(ProxyMode.disabled, AppStringKeys.proxyDisabled),
-        _modeRow(ProxyMode.system, AppStringKeys.proxySystem),
-        _modeRow(ProxyMode.custom, AppStringKeys.proxyCustom),
-        SettingsSwitchRow(
-          key: const ValueKey('proxy-ipv6'),
-          title: AppStrings.t(AppStringKeys.proxyPreferIpv6),
-          value: _preferIpv6,
-          enabled: !_changing,
-          leading: const SettingsLeadingIcon(icon: HeroAppIcons.networkWired),
-          onChanged: (value) => _change(ipv6: value),
-        ),
-      ],
+      rows: rows,
     );
+  }
+
+  /// 移动端通常没有"不使用代理/直连"的独立入口（系统代理即直连），
+  /// 只在桌面端保留 disabled 选项，避免移动端多出无意义的开关。
+  bool get _isMobilePlatform {
+    final p = defaultTargetPlatform;
+    return p == TargetPlatform.android || p == TargetPlatform.iOS;
   }
 
   Widget _modeRow(ProxyMode mode, String title) {
@@ -1201,6 +1219,8 @@ class _ProxyViewState extends State<ProxyView> {
         mode == ProxyMode.system &&
         _owner != null &&
         widget.accounts.registry.systemProxyUnavailable(_owner!.clientId);
+    // 正在切换时只禁用当前行，避免全组一起变灰造成的闪烁。
+    final rowDisabled = _changing && selected;
     return Semantics(
       checked: selected,
       inMutuallyExclusiveGroup: true,
@@ -1211,7 +1231,7 @@ class _ProxyViewState extends State<ProxyView> {
             ? AppStrings.t(AppStringKeys.proxySystemUnavailable)
             : null,
         subtitleMaxLines: null,
-        enabled: !_changing,
+        enabled: !rowDisabled,
         showChevron: false,
         leading: Container(
           width: 22,
@@ -1254,30 +1274,42 @@ class _ProxyViewState extends State<ProxyView> {
           children: [
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.md,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _autoChip(
-                    flag: kProxyAutoVpn,
-                    selected: mask & kProxyAutoVpn != 0,
-                    icon: HeroAppIcons.shieldHalved,
-                    labelKey: AppStringKeys.proxyAutoConditionVpn,
-                    keyName: 'vpn',
+                  // 勾选条件表示：在该网络环境下会自动关闭代理，离开后恢复。
+                  Text(
+                    AppStrings.t(AppStringKeys.proxyAutoConditionHint),
+                    style: AppTextStyle.caption(context.colors.textSecondary),
                   ),
-                  _autoChip(
-                    flag: kProxyAutoMobileData,
-                    selected: mask & kProxyAutoMobileData != 0,
-                    icon: HeroAppIcons.signal,
-                    labelKey: AppStringKeys.proxyAutoConditionMobile,
-                    keyName: 'mobile',
-                  ),
-                  _autoChip(
-                    flag: kProxyAutoWifi,
-                    selected: mask & kProxyAutoWifi != 0,
-                    icon: HeroAppIcons.wifi,
-                    labelKey: AppStringKeys.proxyAutoConditionWifi,
-                    keyName: 'wifi',
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.md,
+                    children: [
+                      _autoChip(
+                        flag: kProxyAutoVpn,
+                        selected: mask & kProxyAutoVpn != 0,
+                        icon: HeroAppIcons.shieldHalved,
+                        labelKey: AppStringKeys.proxyAutoConditionVpn,
+                        keyName: 'vpn',
+                      ),
+                      _autoChip(
+                        flag: kProxyAutoMobileData,
+                        selected: mask & kProxyAutoMobileData != 0,
+                        icon: HeroAppIcons.signal,
+                        labelKey: AppStringKeys.proxyAutoConditionMobile,
+                        keyName: 'mobile',
+                      ),
+                      _autoChip(
+                        flag: kProxyAutoWifi,
+                        selected: mask & kProxyAutoWifi != 0,
+                        icon: HeroAppIcons.wifi,
+                        labelKey: AppStringKeys.proxyAutoConditionWifi,
+                        keyName: 'wifi',
+                      ),
+                    ],
                   ),
                 ],
               ),
