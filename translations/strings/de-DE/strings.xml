@@ -4725,4 +4725,17 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">Nativer App-Absturz</string>
     <string name="errorLogsSourcePlatform">Unbehandelte Ausnahme</string>
     <string name="errorLogsTitle">Fehlerprotokolle</string>
+    <string name="proxyModeSection">Proxy-Modus</string>
+    <string name="proxySavedSection">Gespeicherte Proxys</string>
+    <string name="proxyAutoSection">Proxy automatisch nach Netzwerk</string>
+    <string name="proxyAutoSubtitle">Proxy in ausgewählten Netzwerken deaktivieren und außerhalb wieder aktivieren.</string>
+    <string name="proxyAutoConditionMobile">Mobile Daten</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">Proxy in diesem Netzwerk pausiert</string>
+    <string name="proxyReconnectSection">Automatische Neuverbindung</string>
+    <string name="proxyReconnectInterval">Neuverbindungsintervall</string>
+    <string name="proxyReconnectIntervalValue">{value1} s</string>
+    <string name="proxyReconnectNow">Jetzt neu verbinden</string>
+    <string name="proxyReconnectCountdown">Automatische Neuverbindung in {value1} s</string>
 </resources>

@@ -4725,4 +4725,17 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">Fallo nativo de la aplicación</string>
     <string name="errorLogsSourcePlatform">Error sin capturar</string>
     <string name="errorLogsTitle">Registros de errores</string>
+    <string name="proxyModeSection">Modo de proxy</string>
+    <string name="proxySavedSection">Proxies guardados</string>
+    <string name="proxyAutoSection">Proxy automático por red</string>
+    <string name="proxyAutoSubtitle">Desactivar el proxy en las redes elegidas y restaurarlo al salir.</string>
+    <string name="proxyAutoConditionMobile">Datos móviles</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">Proxy pausado en esta red</string>
+    <string name="proxyReconnectSection">Reconexión automática</string>
+    <string name="proxyReconnectInterval">Intervalo de reconexión</string>
+    <string name="proxyReconnectIntervalValue">{value1} s</string>
+    <string name="proxyReconnectNow">Reconectar ahora</string>
+    <string name="proxyReconnectCountdown">Reconexión automática en {value1} s</string>
 </resources>

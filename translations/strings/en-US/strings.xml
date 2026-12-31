@@ -4725,4 +4725,17 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">Native app crash</string>
     <string name="errorLogsSourcePlatform">Uncaught error</string>
     <string name="errorLogsTitle">Error logs</string>
+    <string name="proxyModeSection">Proxy mode</string>
+    <string name="proxySavedSection">Saved proxies</string>
+    <string name="proxyAutoSection">Auto proxy by network</string>
+    <string name="proxyAutoSubtitle">Turn proxy off on selected networks and back on when you leave them.</string>
+    <string name="proxyAutoConditionMobile">Mobile data</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">Proxy paused on this network</string>
+    <string name="proxyReconnectSection">Automatic reconnect</string>
+    <string name="proxyReconnectInterval">Reconnect interval</string>
+    <string name="proxyReconnectIntervalValue">{value1} s</string>
+    <string name="proxyReconnectNow">Reconnect now</string>
+    <string name="proxyReconnectCountdown">Auto-reconnect in {value1} s</string>
 </resources>

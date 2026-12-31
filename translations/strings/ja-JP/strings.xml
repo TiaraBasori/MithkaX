@@ -4701,4 +4701,17 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">ネイティブアプリのクラッシュ</string>
     <string name="errorLogsSourcePlatform">未捕捉の例外</string>
     <string name="errorLogsTitle">エラーログ</string>
+    <string name="proxyModeSection">プロキシモード</string>
+    <string name="proxySavedSection">保存済みプロキシ</string>
+    <string name="proxyAutoSection">ネットワークに応じて自動切替</string>
+    <string name="proxyAutoSubtitle">選択したネットワークではプロキシをオフにし、離れると戻します。</string>
+    <string name="proxyAutoConditionMobile">モバイルデータ</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">このネットワークではプロキシを一時停止中</string>
+    <string name="proxyReconnectSection">自動再接続</string>
+    <string name="proxyReconnectInterval">再接続の間隔</string>
+    <string name="proxyReconnectIntervalValue">{value1} 秒</string>
+    <string name="proxyReconnectNow">今すぐ再接続</string>
+    <string name="proxyReconnectCountdown">あと {value1} 秒で自動再接続</string>
 </resources>

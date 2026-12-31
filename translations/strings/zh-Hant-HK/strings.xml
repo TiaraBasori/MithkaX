@@ -4701,4 +4701,17 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">原生應用程式崩潰</string>
     <string name="errorLogsSourcePlatform">未捕捉異常</string>
     <string name="errorLogsTitle">錯誤記錄</string>
+    <string name="proxyModeSection">代理模式</string>
+    <string name="proxySavedSection">已儲存的代理</string>
+    <string name="proxyAutoSection">按網絡自動開關代理</string>
+    <string name="proxyAutoSubtitle">在所選網絡下停用代理，離開後自動恢復</string>
+    <string name="proxyAutoConditionMobile">流動數據</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">目前網絡下已自動暫停</string>
+    <string name="proxyReconnectSection">自動重新連線</string>
+    <string name="proxyReconnectInterval">重連間隔</string>
+    <string name="proxyReconnectIntervalValue">{value1} 秒</string>
+    <string name="proxyReconnectNow">立即重新連線</string>
+    <string name="proxyReconnectCountdown">{value1} 秒後自動重新連線</string>
 </resources>

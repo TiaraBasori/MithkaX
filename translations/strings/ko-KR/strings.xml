@@ -4701,4 +4701,17 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">네이티브 앱 충돌</string>
     <string name="errorLogsSourcePlatform">처리되지 않은 오류</string>
     <string name="errorLogsTitle">오류 로그</string>
+    <string name="proxyModeSection">프록시 모드</string>
+    <string name="proxySavedSection">저장된 프록시</string>
+    <string name="proxyAutoSection">네트워크별 프록시 자동 전환</string>
+    <string name="proxyAutoSubtitle">선택한 네트워크에서 프록시를 끄고 벗어나면 다시 켭니다.</string>
+    <string name="proxyAutoConditionMobile">모바일 데이터</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">이 네트워크에서 프록시가 일시 중지됨</string>
+    <string name="proxyReconnectSection">자동 재연결</string>
+    <string name="proxyReconnectInterval">재연결 간격</string>
+    <string name="proxyReconnectIntervalValue">{value1}초</string>
+    <string name="proxyReconnectNow">지금 다시 연결</string>
+    <string name="proxyReconnectCountdown">{value1}秒 후 자동 재연결</string>
 </resources>
