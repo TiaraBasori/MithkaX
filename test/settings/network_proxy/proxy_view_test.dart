@@ -263,9 +263,6 @@ void main() {
 
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
-    debugPaintSizeEnabled = false;
-    debugAllowBannerOverride = false;
-    debugEmulatorCheckerboardOffset = null;
     ProxyConfig.debugSecureRead = null;
     ProxyConfig.debugSecureWrite = null;
     ProxyStatusController.shared.debugReset();
