@@ -91,70 +91,89 @@ abstract interface class ProxyNetworkTransport {
   Stream<ProxyNetworkSnapshot> get snapshots;
 }
 
+const MethodChannel kProxyNetworkChannel = MethodChannel(
+  'mithka/proxy_network',
+);
+
+const ProxyNetworkSnapshot _offlineSnapshot = ProxyNetworkSnapshot(
+  vpn: false,
+  cellular: false,
+  wifi: false,
+  hasNetwork: false,
+);
+
 /// Production transport: one MethodChannel to the host, one broadcast
 /// controller for pushed snapshot events.
 class ChannelProxyNetworkTransport implements ProxyNetworkTransport {
   ChannelProxyNetworkTransport({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('mithka/proxy_network') {
-    _controller = StreamController<ProxyNetworkSnapshot>.broadcast();
+    : _channel = channel ?? kProxyNetworkChannel {
+    _controller = StreamController<ProxyNetworkSnapshot>.broadcast(sync: true);
     _channel.setMethodCallHandler(handleNativeCall);
   }
 
   final MethodChannel _channel;
   late final StreamController<ProxyNetworkSnapshot> _controller;
+  ProxyNetworkSnapshot? _lastEmitted;
 
   @override
   Future<ProxyNetworkSnapshot> current({bool force = false}) async {
-    final map = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-      force ? 'getCurrent' : 'start',
-    );
-    return _parse(map);
+    try {
+      final map = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getCurrent',
+      );
+      if (map != null) return _parse(map);
+    } on MissingPluginException {
+      // Desktop / web have no bridge.
+    } on PlatformException {
+      // Native side not ready yet.
+    }
+    return _offlineSnapshot;
   }
 
   @override
   Future<void> start() async {
-    await _channel.invokeMethod<void>('start');
+    try {
+      final map = await _channel.invokeMethod<Map<dynamic, dynamic>>('start');
+      final snapshot = map == null ? await current(force: true) : _parse(map);
+      _emit(snapshot);
+    } on MissingPluginException {
+      // No bridge on this host.
+    } on PlatformException {
+      // Native side failed to start.
+    }
   }
 
   @override
   Future<void> stop() async {
+    _lastEmitted = null;
     try {
       await _channel.invokeMethod<void>('stop');
-    } finally {
-      _controller.close();
-      _channel.setMethodCallHandler(null);
+    } on MissingPluginException {
+      // No bridge on this host.
+    } on PlatformException {
+      // Already stopped.
     }
+    // Keep the broadcast stream and handler alive so the controller can be
+    // restarted when a condition is re-enabled later.
   }
 
   @override
   Future<void> handleNativeCall(MethodCall call) async {
-    if (call.method == 'onNetworkChanged') {
-      final snapshot = _parse(call.arguments);
-      _controller.add(snapshot);
+    if (call.method == 'onNetworkChanged' && call.arguments is Map) {
+      _emit(_parse(call.arguments));
     }
     return;
   }
 
+  void _emit(ProxyNetworkSnapshot snapshot) {
+    if (snapshot == _lastEmitted || _controller.isClosed) return;
+    _lastEmitted = snapshot;
+    _controller.add(snapshot);
+  }
+
   ProxyNetworkSnapshot _parse(dynamic arguments) {
-    if (arguments == null) {
-      return const ProxyNetworkSnapshot(
-        vpn: false,
-        cellular: false,
-        wifi: false,
-        hasNetwork: false,
-      );
-    }
-    final m = arguments as Map?;
-    if (m == null) {
-      return const ProxyNetworkSnapshot(
-        vpn: false,
-        cellular: false,
-        wifi: false,
-        hasNetwork: false,
-      );
-    }
-    final snapshot = ProxyNetworkSnapshot.fromMap(m.cast<Object?, Object?>());
-    return snapshot;
+    if (arguments is! Map) return _offlineSnapshot;
+    return ProxyNetworkSnapshot.fromMap(arguments.cast<Object?, Object?>());
   }
 
   @override

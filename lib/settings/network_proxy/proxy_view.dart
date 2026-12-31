@@ -682,14 +682,31 @@ class _ProxyViewState extends State<ProxyView> {
             ProxyCheckStatus.available,
             latency: stopwatch.elapsed,
           ),
-          onError: (Object error) => ProxyCheckResult(
-            ProxyCheckStatus.unavailable,
+          onError: (Object error) async => ProxyCheckResult(
+            failedProbeStatus(deviceOffline: await _deviceOffline(owner)),
             error: _probeErrorMessage(error),
           ),
         );
     final key = (owner.clientId, id);
     _pendingChecks[key] = reduced;
     return reduced.whenComplete(() => _pendingChecks.remove(key));
+  }
+
+  /// Whether the device itself has no network right now. Checked after a
+  /// failed probe so a Wi-Fi/VPN drop is never reported as a dead proxy.
+  Future<bool> _deviceOffline(ProxyViewOwner owner) async {
+    if (ProxyStatusController.shared.snapshot.indicator ==
+        ProxyIndicator.unreachable) {
+      return true;
+    }
+    try {
+      final res = await owner
+          .query({'@type': 'getConnectionState'})
+          .timeout(const Duration(seconds: 1));
+      return isOfflineConnectionState(res.type);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// The message TDLib gave for a failed probe, so the chip says why. A 400 is
@@ -744,7 +761,7 @@ class _ProxyViewState extends State<ProxyView> {
           ProxyCheckStatus.available,
         ),
         ProxyIndicator.unreachable => const ProxyCheckResult(
-          ProxyCheckStatus.unavailable,
+          ProxyCheckStatus.offline,
         ),
         ProxyIndicator.connecting => const ProxyCheckResult(
           ProxyCheckStatus.testing,

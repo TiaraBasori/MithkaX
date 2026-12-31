@@ -37,12 +37,27 @@ const int kProxyAutoVpn = 1;
 const int kProxyAutoMobileData = 2;
 const int kProxyAutoWifi = 4;
 
+/// Whether [platform] supports auto-proxy-by-network. Mobile only (Android,
+/// iOS, HarmonyOS); never on web or desktop.
+bool autoProxyByNetworkSupportedFor(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) => _autoProxySupported(platform, ohos: ohos, isWeb: isWeb);
+
+bool _autoProxySupported(
+  TargetPlatform platform, {
+  required bool ohos,
+  required bool isWeb,
+}) =>
+    !isWeb &&
+    (ohos ||
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.iOS);
+
 /// Whether auto-proxy-by-network is supported on the current host.
 bool proxyAutoSupportedOnPlatform() =>
-    !kIsWeb &&
-    (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        isOhosTarget);
+    autoProxyByNetworkSupportedFor(defaultTargetPlatform, ohos: isOhosTarget);
 
 /// Whether a [ProxyNetworkSnapshot] matches the selected disable mask.
 bool proxyAutoMatchesConditions(ProxyNetworkSnapshot snap, int mask) {
@@ -91,23 +106,33 @@ class TdAutoActions implements ProxyAutoActions {
 const String _kDisableMaskKey = 'mithka.proxy.autoDisableConditions.v1';
 const String _kAutoDisabledKey = 'mithka.proxy.autoDisabledByNetwork.v1';
 
-/// Serial evaluation guard so overlapping network snapshots never race.
+/// Serial evaluation guard so overlapping network snapshots never race:
+/// bodies run strictly one after another on a chain that never dies on error.
 class _EvalGate {
-  Completer<void> _current = Completer<void>();
-  int _generation = 0;
+  Future<void> _tail = Future<void>.value();
 
-  Future<void> run(Future<void> Function(int generation) body) async {
-    final gen = ++_generation;
-    await body(gen);
-    _current = Completer<void>();
-    if (gen == _generation) _current.complete();
+  Future<void> run(Future<void> Function() body) {
+    final next = _tail.then((_) => body());
+    _tail = next.catchError((Object _) {});
+    return next;
   }
 
-  Future<void> get idle => _current.future;
+  Future<void> get idle => _tail;
 }
 
 /// Controller: one per app (shared), or injected for tests.
 class ProxyAutoController extends ChangeNotifier {
+  static const String disableMaskKey = _kDisableMaskKey;
+  static const String autoDisabledKey = _kAutoDisabledKey;
+  static const int vpnFlag = kProxyAutoVpn;
+  static const int mobileDataFlag = kProxyAutoMobileData;
+  static const int wifiFlag = kProxyAutoWifi;
+  static bool autoProxyByNetworkSupportedFor(
+    TargetPlatform platform, {
+    bool ohos = false,
+    bool isWeb = kIsWeb,
+  }) => _autoProxySupported(platform, ohos: ohos, isWeb: isWeb);
+
   ProxyAutoController._();
 
   static final ProxyAutoController shared = ProxyAutoController._();
@@ -120,7 +145,7 @@ class ProxyAutoController extends ChangeNotifier {
   }) : _network = network,
        _actions = actions,
        _prefs = prefs {
-    _network!.snapshots.listen((snap) => _onNetworkSnapshot(snap));
+    _listenToSnapshots();
   }
 
   ProxyNetworkTransport? _network;
@@ -149,6 +174,9 @@ class ProxyAutoController extends ChangeNotifier {
   /// Whether the current host can run auto-proxy at all.
   bool get supportsAutoProxyByNetwork => proxyAutoSupportedOnPlatform();
 
+  @visibleForTesting
+  Future<void> get debugIdle => _gate.idle;
+
   /// Initialize from persisted prefs. Idempotent.
   Future<void> initialize({
     required ProxyNetworkTransport network,
@@ -166,7 +194,7 @@ class ProxyAutoController extends ChangeNotifier {
     if (_disableMask != 0) {
       await _startNetwork();
     }
-    _sub = _network!.snapshots.listen((snap) => _onNetworkSnapshot(snap));
+    _listenToSnapshots();
     _started = true;
     notifyListeners();
   }
@@ -211,8 +239,14 @@ class ProxyAutoController extends ChangeNotifier {
     if (snap != null) _networkSnapshot = snap;
     final current = _networkSnapshot;
     if (current == null) return;
-    await _gate.run((gen) async {
+    await _gate.run(() async {
       if (_actions == null) return;
+      if (!current.hasNetwork) {
+        // Offline is not an exit from the disable condition: keep the proxy
+        // paused as-is until a real bearer reading arrives.
+        notifyListeners();
+        return;
+      }
       final disable = proxyAutoMatchesConditions(current, _disableMask);
       if (disable == _wasDisabled) return;
       _wasDisabled = disable;
@@ -229,10 +263,15 @@ class ProxyAutoController extends ChangeNotifier {
     unawaited(evaluate(snap));
   }
 
+  void _listenToSnapshots() {
+    if (_sub != null || _network == null) return;
+    _sub = _network!.snapshots.listen(_onNetworkSnapshot);
+  }
+
   Future<void> _startNetwork() async {
     if (_started) return;
     await _network?.start();
-    _sub = _network!.snapshots.listen((snap) => _onNetworkSnapshot(snap));
+    _listenToSnapshots();
     _started = true;
   }
 

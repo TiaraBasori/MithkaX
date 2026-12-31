@@ -134,6 +134,12 @@ ProxyIndicator proxyIndicatorFor({
 bool isOfflineConnectionState(String? state) =>
     state == 'connectionStateWaitingForNetwork';
 
+/// Status for a failed `testProxy`: only a device that actually had a network
+/// can blame the proxy ([ProxyCheckStatus.unavailable]); on an offline device
+/// the result is [ProxyCheckStatus.offline], never a dead-proxy verdict.
+ProxyCheckStatus failedProbeStatus({required bool deviceOffline}) =>
+    deviceOffline ? ProxyCheckStatus.offline : ProxyCheckStatus.unavailable;
+
 /// Verdict for an enabled proxy's live link, used before/around a probe:
 /// [offline] when the device has no network; otherwise the link's own state,
 /// or a freshly measured probe when one is available.
