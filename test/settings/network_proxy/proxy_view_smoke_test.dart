@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: theme,
-        child: MaterialApp(home: const ProxyView()),
+        child: const MaterialApp(home: const ProxyView()),
       ),
     );
 
