@@ -1548,7 +1548,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
         // the 11dp text padding. Negative offsets move paint only — the
         // reserved span keeps the text from ever running under them.
         Positioned(
-          right: -4,
+          right: 0,
           bottom: -3,
           child: IgnorePointer(
             child: SelectionContainer.disabled(
