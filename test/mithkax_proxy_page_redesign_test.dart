@@ -198,20 +198,22 @@ class _NoopAutoActions implements ProxyAutoActions {
 }
 
 class _FakeProxyAuto extends ProxyAutoController {
-  _FakeProxyAuto({
-    required SharedPreferences prefs,
-    required this.supported,
-    this.paused = false,
-  }) : super.forTesting(
-         network: _FakeAutoTransport(),
-         actions: _NoopAutoActions(),
-         prefs: prefs,
-       );
+  _FakeProxyAuto({required SharedPreferences prefs, required this.supported})
+    : super.forTesting(
+        network: _FakeAutoTransport(),
+        actions: _NoopAutoActions(),
+        prefs: prefs,
+      );
 
   final bool supported;
   int mask = 0;
-  final bool paused;
+  bool paused = false;
   final List<(int, bool)> conditionCalls = [];
+
+  void setPaused(bool value) {
+    paused = value;
+    notifyListeners();
+  }
 
   @override
   bool get supportsAutoProxyByNetwork => supported;
@@ -693,16 +695,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('auto-paused row stays concise without the long subtitle', (
+  testWidgets('auto toggle turns the enable switch off without a paused row', (
     tester,
   ) async {
     setSurface(tester, const Size(360, 900));
-    final harness = await _prepareHarness();
-    final auto = _FakeProxyAuto(
-      prefs: harness.prefs,
-      supported: true,
-      paused: true,
-    );
+    final harness = await seedEnabledProxy();
+    final auto = _FakeProxyAuto(prefs: harness.prefs, supported: true);
     addTearDown(auto.dispose);
     final monitor = _FakeNetworkMonitor(state: 'connectionStateReady');
     addTearDown(monitor.dispose);
@@ -716,27 +714,23 @@ void main() {
 
     final autoCard = find.byKey(const ValueKey('proxy-auto-card'));
     final paused = find.byKey(const ValueKey('proxy-auto-paused-row'));
-    expect(paused, findsOneWidget);
-    expect(find.descendant(of: autoCard, matching: paused), findsOneWidget);
+    final enableSwitch = find.byKey(const ValueKey('proxy-enable-switch'));
+    expect(paused, findsNothing);
+    expect(tester.widget<SettingsSwitchRow>(enableSwitch).value, isTrue);
     expect(
       find.descendant(of: autoCard, matching: find.byType(SettingsSwitchRow)),
       findsNothing,
     );
     expect(find.byKey(const ValueKey('proxy-auto-vpn')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: paused,
-        matching: find.text(AppStrings.t(AppStringKeys.proxyAutoPausedNow)),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: paused,
-        matching: find.text(AppStrings.t(AppStringKeys.proxyAutoSubtitle)),
-      ),
-      findsNothing,
-    );
+
+    await ProxyConfig.setEnabledFlag(false, preferences: harness.prefs);
+    auto.setPaused(true);
+    await settle(tester);
+
+    expect(auto.autoDisabled, isTrue);
+    expect(tester.widget<SettingsSwitchRow>(enableSwitch).value, isFalse);
+    expect(paused, findsNothing);
+    expect(find.byKey(const ValueKey('proxy-auto-vpn')), findsOneWidget);
     expect(
       find.text(AppStrings.t(AppStringKeys.proxyAutoConditionHint)),
       findsOneWidget,

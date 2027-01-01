@@ -215,6 +215,8 @@ void main() {
         await controller.evaluate(wifi);
 
         expect(controller.autoDisabled, isTrue);
+        expect((await ProxyConfig.load(preferences: prefs)).enabled, isFalse);
+        expect(ProxyConfig.mode(prefs), ProxyMode.disabled);
         expect(actions.applies.length, 2);
         expect(actions.applies.every((e) => e.$1.enabled == false), isTrue);
         expect(actions.applies.map((e) => e.$2).toSet(), equals({1, 2}));
@@ -223,7 +225,7 @@ void main() {
     );
 
     test('restores proxy when leaving matching network', () async {
-      final (transport, actions, controller, _) = await setup();
+      final (transport, actions, controller, prefs) = await setup();
       await controller.setCondition(kProxyAutoWifi, true);
 
       const wifi = ProxyNetworkSnapshot(
@@ -240,10 +242,12 @@ void main() {
       );
       await controller.evaluate(wifi);
       expect(controller.autoDisabled, isTrue);
+      expect((await ProxyConfig.load(preferences: prefs)).enabled, isFalse);
 
       await controller.evaluate(cellular);
 
       expect(controller.autoDisabled, isFalse);
+      expect((await ProxyConfig.load(preferences: prefs)).enabled, isTrue);
       expect(actions.applies.last.$1.enabled, isTrue);
       expect(actions.applies.last.$2, 2);
       expect(
@@ -289,7 +293,7 @@ void main() {
         await ProxyConfig.save(
           const ProxyConfig(
             configured: true,
-            enabled: true,
+            enabled: false,
             type: 'socks5',
             server: 'proxy.example',
             port: 1080,
@@ -333,6 +337,7 @@ void main() {
 
         await controller.evaluate(cellular);
         expect(controller.autoDisabled, isFalse);
+        expect((await ProxyConfig.load(preferences: prefs)).enabled, isTrue);
         expect(actions.applies.length, 1);
         expect(actions.applies.last.$1.enabled, isTrue);
       },

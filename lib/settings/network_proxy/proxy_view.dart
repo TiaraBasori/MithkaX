@@ -339,6 +339,18 @@ class _ProxyViewState extends State<ProxyView> {
   void _onAutoProxyChanged() {
     if (!mounted) return;
     setState(() {});
+    unawaited(_syncProxyModeFromPrefs());
+  }
+
+  Future<void> _syncProxyModeFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final nextMode = ProxyConfig.mode(
+      prefs,
+      legacyEnabled: _mode == ProxyMode.custom,
+    );
+    if (nextMode == _mode) return;
+    setState(() => _mode = nextMode);
   }
 
   /// Whether the device itself has no network right now.
@@ -1384,7 +1396,6 @@ class _ProxyViewState extends State<ProxyView> {
   // ── Auto-by-network card ────────────────────────────────────────────────
 
   Widget _autoProxySection() {
-    final c = context.colors;
     final auto = _autoProxy;
     final mask = auto.disableMask;
     return SettingsSection(
@@ -1442,32 +1453,6 @@ class _ProxyViewState extends State<ProxyView> {
                   ),
                 ],
               ),
-              if (auto.autoDisabled) ...[
-                const SizedBox(height: AppSpacing.md),
-                Container(height: 0.5, color: c.divider),
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Row(
-                    key: const ValueKey('proxy-auto-paused-row'),
-                    children: [
-                      AppIcon(
-                        HeroAppIcons.pause,
-                        size: AppIconSize.md,
-                        color: c.textTertiary,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          AppStrings.t(AppStringKeys.proxyAutoPausedNow),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.footnote(c.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ],
           ),
         ),

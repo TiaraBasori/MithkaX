@@ -4676,7 +4676,6 @@ abstract final class AppStringKeys {
   static const proxyAutoConditionMobile = 'proxyAutoConditionMobile';
   static const proxyAutoConditionVpn = 'proxyAutoConditionVpn';
   static const proxyAutoConditionWifi = 'proxyAutoConditionWifi';
-  static const proxyAutoPausedNow = 'proxyAutoPausedNow';
   static const proxyAutoSection = 'proxyAutoSection';
   static const proxyAutoSubtitle = 'proxyAutoSubtitle';
   static const proxyChangeFailed = 'proxyChangeFailed';

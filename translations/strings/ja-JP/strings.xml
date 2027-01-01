@@ -4799,7 +4799,6 @@
     <string name="proxyAutoConditionMobile">モバイルデータ</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>
-    <string name="proxyAutoPausedNow">このネットワークではプロキシを一時停止中</string>
     <string name="proxyReconnectSection">自動再接続</string>
     <string name="proxyReconnectInterval">再接続の間隔</string>
     <string name="proxyReconnectIntervalValue">{value1} 秒</string>

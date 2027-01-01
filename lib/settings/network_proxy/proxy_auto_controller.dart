@@ -3,15 +3,15 @@
 //
 //  "依照网络情况自动开关代理": when the active bearer matches one of the
 //  user-selected conditions (VPN / mobile data / Wi-Fi) and a custom proxy is
-//  enabled, the proxy is disabled automatically. When the device leaves those
-//  conditions the previously enabled proxy is restored. A manual user change
-//  (toggling the proxy, editing the endpoint, switching to system/direct)
-//  clears the auto-disabled state so the proxy is never re-enabled against the
-//  user's explicit choice.
+//  enabled, the proxy's enabled switch is turned off automatically. When the
+//  device leaves those conditions the previously enabled proxy is switched
+//  back on. A manual user change (toggling the proxy, editing the endpoint,
+//  switching to system/direct) clears the auto-disabled bookmark so the proxy
+//  is never re-enabled against the user's explicit choice.
 //
-//  Auto-disable persists across restarts: if the device boots on a matching
-//  network the proxy stays off until the user leaves that network or toggles
-//  the proxy manually.
+//  The auto-off bookmark persists across restarts: if the device boots on a
+//  matching network the proxy stays off until the user leaves that network
+//  or toggles the proxy manually.
 //
 //  Desktop (macOS / Windows / Linux) and web are not supported: the page gate
 //  hides the whole auto-proxy card there. HarmonyOS is supported through its
@@ -143,6 +143,8 @@ class ProxyAutoController extends ChangeNotifier {
     required this._actions,
     required this._prefs,
   }) {
+    _autoDisabled = _prefs?.getBool(_kAutoDisabledKey) ?? false;
+    _wasDisabled = _autoDisabled;
     _listenToSnapshots();
   }
 
@@ -157,7 +159,7 @@ class ProxyAutoController extends ChangeNotifier {
 
   bool _autoDisabled = false;
 
-  /// Whether the proxy is currently disabled because of a matching network.
+  /// Internal bookmark: the auto feature turned the proxy switch off.
   bool get autoDisabled => _autoDisabled;
 
   ProxyNetworkSnapshot? _networkSnapshot;
@@ -188,6 +190,10 @@ class ProxyAutoController extends ChangeNotifier {
 
     _disableMask = _prefs!.getInt(_kDisableMaskKey) ?? 0;
     _autoDisabled = _prefs!.getBool(_kAutoDisabledKey) ?? false;
+    // A restored bookmark means the last applied decision was "off"; without
+    // this, the first non-matching snapshot after a restart compares false ==
+    // false and skips restoring the switch.
+    _wasDisabled = _autoDisabled;
 
     if (_disableMask != 0) {
       await _startNetwork();
@@ -254,7 +260,7 @@ class ProxyAutoController extends ChangeNotifier {
     if (current == null || _actions == null) return;
     if (!current.hasNetwork) {
       // Offline is not an exit from the disable condition: keep the proxy
-      // paused as-is until a real bearer reading arrives.
+      // as-is until a real bearer reading arrives.
       notifyListeners();
       return;
     }
@@ -298,7 +304,7 @@ class ProxyAutoController extends ChangeNotifier {
     _networkSnapshot = null;
   }
 
-  /// Actually disable or restore the proxy on every managed client.
+  /// Flips the persisted enabled switch and applies it to every managed client.
   Future<void> _applyProxyDisable(bool disable) async {
     if (_actions == null || _prefs == null) return;
 
@@ -308,6 +314,7 @@ class ProxyAutoController extends ChangeNotifier {
       // Never turn off a proxy the user already turned off.
       if (_autoDisabled || !config.enabled) return;
       await _prefs!.setBool(_kAutoDisabledKey, true);
+      await ProxyConfig.setEnabledFlag(false, preferences: _prefs!);
       _autoDisabled = true;
       final effective = config.copyWith(enabled: false);
       final ids = await _actions!.activeClientIds();
@@ -322,16 +329,17 @@ class ProxyAutoController extends ChangeNotifier {
       notifyListeners();
     } else {
       if (!_autoDisabled) return;
-      // Nothing valid to restore.
+      // Nothing valid to restore: only clear the auto-off bookmark.
       if (!config.configured ||
           config.server.trim().isEmpty ||
           config.port <= 0) {
-        _autoDisabled = false;
         await _prefs!.setBool(_kAutoDisabledKey, false);
+        _autoDisabled = false;
         notifyListeners();
         return;
       }
       await _prefs!.setBool(_kAutoDisabledKey, false);
+      await ProxyConfig.setEnabledFlag(true, preferences: _prefs!);
       _autoDisabled = false;
       final effective = config.copyWith(enabled: true);
       final ids = await _actions!.activeClientIds();
@@ -340,7 +348,6 @@ class ProxyAutoController extends ChangeNotifier {
           await _actions!.applyConfig(effective, id);
         } catch (_) {}
       }
-      await ProxyConfig.setEnabledFlag(true, preferences: _prefs!);
       await _actions!.notifyProxiesChanged();
       notifyListeners();
     }

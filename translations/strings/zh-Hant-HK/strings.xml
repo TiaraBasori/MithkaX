@@ -4799,7 +4799,6 @@
     <string name="proxyAutoConditionMobile">流動數據</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>
-    <string name="proxyAutoPausedNow">目前網絡下已自動暫停</string>
     <string name="proxyReconnectSection">自動重新連線</string>
     <string name="proxyReconnectInterval">重連間隔</string>
     <string name="proxyReconnectIntervalValue">{value1} 秒</string>

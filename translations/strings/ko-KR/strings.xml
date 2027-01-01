@@ -4799,7 +4799,6 @@
     <string name="proxyAutoConditionMobile">모바일 데이터</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>
-    <string name="proxyAutoPausedNow">이 네트워크에서 프록시가 일시 중지됨</string>
     <string name="proxyReconnectSection">자동 재연결</string>
     <string name="proxyReconnectInterval">재연결 간격</string>
     <string name="proxyReconnectIntervalValue">{value1}초</string>

@@ -4876,7 +4876,6 @@
     <string name="proxyAutoConditionMobile">Données mobiles</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>
-    <string name="proxyAutoPausedNow">Proxy mis en pause sur ce réseau</string>
     <string name="proxyReconnectSection">Reconnexion automatique</string>
     <string name="proxyReconnectInterval">Intervalle de reconnexion</string>
     <string name="proxyReconnectIntervalValue">{value1} s</string>
