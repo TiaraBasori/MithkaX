@@ -309,6 +309,9 @@ class MainActivity : FlutterFragmentActivity() {
         }
         CachedEngine.noteAttach()
         webProxyBridge = WebProxyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Re-created per attach: dispose any previous instance first so its
+        // NetworkCallback and channel handler cannot leak into this engine.
+        proxyNetworkPlugin?.dispose()
         proxyNetworkPlugin = ProxyNetworkPlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         pushBridge = PushServiceBridge(
             this,
