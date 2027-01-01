@@ -1167,6 +1167,7 @@ class _ProxyViewState extends State<ProxyView> {
       child: Row(
         children: [
           Container(
+            key: const ValueKey('proxy-status-icon-box'),
             width: 36,
             height: 36,
             decoration: BoxDecoration(
@@ -1179,39 +1180,41 @@ class _ProxyViewState extends State<ProxyView> {
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+            child: SizedBox(
+              height: 44,
+              child: Center(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            statusTitle,
+                            key: const ValueKey('proxy-status-title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.title(c.textPrimary),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        statusTitle,
-                        key: const ValueKey('proxy-status-title'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.title(c.textPrimary),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                SizedBox(
-                  height: 18,
-                  width: double.infinity,
-                  child: lineTwo.isEmpty
-                      ? const SizedBox.shrink()
-                      : Align(
+                    if (lineTwo.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      SizedBox(
+                        height: 18,
+                        width: double.infinity,
+                        child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
                             lineTwo,
@@ -1223,8 +1226,11 @@ class _ProxyViewState extends State<ProxyView> {
                             style: lineTwoStyle,
                           ),
                         ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.md),
