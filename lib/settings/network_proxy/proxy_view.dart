@@ -35,6 +35,7 @@ import '../../components/app_confirm_dialog.dart';
 import '../../components/app_dialog.dart';
 import '../../components/app_icons.dart';
 import '../../components/app_interactive_surface.dart';
+import '../../components/app_settings_slider.dart';
 import '../../components/error_toast.dart';
 import '../../components/settings_selection_row.dart';
 import '../../components/toast.dart';
@@ -1052,14 +1053,6 @@ class _ProxyViewState extends State<ProxyView> {
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.proxyTitle),
       showCloudSyncEntry: widget.showCloudSyncEntry,
-      trailing: _proxies.isNotEmpty
-          ? SettingsHeaderAction(
-              key: const ValueKey('proxy-test-all'),
-              label: AppStringKeys.proxyTestAll,
-              working: _probingCount > 0,
-              onTap: _testAll,
-            )
-          : null,
       onBack: () => Navigator.of(context).pop(),
       child: _loading
           ? const Center(child: AppActivityIndicator(size: 24))
@@ -1556,36 +1549,24 @@ class _ProxyViewState extends State<ProxyView> {
                   ),
                 ],
               ),
-              SizedBox(
-                height: 44,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    activeTrackColor: AppTheme.brand,
-                    inactiveTrackColor: c.insetFill,
-                    thumbColor: c.card,
-                    overlayColor: AppTheme.brand.withValues(alpha: 0.12),
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 9,
-                      elevation: 2,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 20,
-                    ),
-                    tickMarkShape: SliderTickMarkShape.noTickMark,
-                  ),
-                  child: Slider(
-                    key: const ValueKey('proxy-reconnect-slider'),
-                    min: NetworkChangeMonitor.minReconnectIntervalSeconds
-                        .toDouble(),
-                    max: NetworkChangeMonitor.maxReconnectIntervalSeconds
-                        .toDouble(),
-                    divisions: 23,
-                    value: interval.toDouble(),
-                    onChanged: (value) => unawaited(
-                      _monitor.setReconnectIntervalSeconds(value.round()),
-                    ),
-                  ),
+              AppSettingsSlider(
+                key: const ValueKey('proxy-reconnect-slider'),
+                compact: true,
+                min: NetworkChangeMonitor.minReconnectIntervalSeconds
+                    .toDouble(),
+                max: NetworkChangeMonitor.maxReconnectIntervalSeconds
+                    .toDouble(),
+                divisions: 23,
+                value: interval.toDouble(),
+                semanticLabel: AppStrings.t(
+                  AppStringKeys.proxyReconnectInterval,
+                ),
+                semanticValueFormatter: (value) => AppStrings.t(
+                  AppStringKeys.proxyReconnectIntervalValue,
+                  {'value1': value.round()},
+                ),
+                onChanged: (value) => unawaited(
+                  _monitor.setReconnectIntervalSeconds(value.round()),
                 ),
               ),
               Row(
@@ -1632,16 +1613,25 @@ class _ProxyViewState extends State<ProxyView> {
         Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
             SettingsMetrics.inset,
-            AppSpacing.xxl,
+            AppSpacing.md,
             SettingsMetrics.inset,
-            AppSpacing.sm,
+            AppSpacing.md,
           ),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              AppStrings.t(AppStringKeys.proxySavedSection),
-              style: AppTextStyle.footnote(context.colors.textSecondary),
-            ),
+          child: Row(
+            children: [
+              if (_proxies.isNotEmpty) ...[
+                _testAllAction(),
+                const SizedBox(width: AppSpacing.md),
+              ],
+              Flexible(
+                child: Text(
+                  AppStrings.t(AppStringKeys.proxySavedSection),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.footnote(context.colors.textSecondary),
+                ),
+              ),
+            ],
           ),
         ),
         SettingsCard.rows(
@@ -1655,6 +1645,30 @@ class _ProxyViewState extends State<ProxyView> {
       ],
     );
   }
+
+  /// Compact brand action leading the saved-proxy section header.
+  Widget _testAllAction() => AppInteractiveSurface(
+    key: const ValueKey('proxy-test-all'),
+    semanticLabel: AppStringKeys.proxyTestAll.l10n(context),
+    enabled: _probingCount == 0,
+    onTap: _probingCount == 0 ? _testAll : null,
+    borderRadius: BorderRadius.circular(AppRadius.control),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs,
+      ),
+      child: _probingCount > 0
+          ? const AppActivityIndicator(size: 18)
+          : Text(
+              AppStrings.t(AppStringKeys.proxyTestAll),
+              style: AppTextStyle.body(
+                AppTheme.brand,
+                weight: AppTextWeight.medium,
+              ),
+            ),
+    ),
+  );
 
   /// The row's second line: its type, plus latency or the failure behind a
   /// real unavailable verdict — never an offline-device error.
