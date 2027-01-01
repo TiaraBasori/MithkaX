@@ -141,8 +141,13 @@ void main() {
       );
       expect(
         viewsRect.left - timeRect.right,
-        greaterThanOrEqualTo(4),
-        reason: 'painted background-to-background gap must be >= 4px',
+        greaterThanOrEqualTo(1.5),
+        reason: 'painted background-to-background gap must be >= 1.5px',
+      );
+      expect(
+        viewsRect.left - timeRect.right,
+        lessThanOrEqualTo(3),
+        reason: 'painted background-to-background gap must stay <= 3px',
       );
       expect(
         (viewsRect.center.dy - timeRect.center.dy).abs(),
@@ -186,8 +191,13 @@ void main() {
     );
     expect(
       replyRect.left - timeRect.right,
-      greaterThanOrEqualTo(4),
-      reason: 'reply badge must not touch the time capsule background',
+      greaterThanOrEqualTo(1.5),
+      reason: 'reply badge keeps a small visible gap from the time capsule',
+    );
+    expect(
+      replyRect.left - timeRect.right,
+      lessThanOrEqualTo(3),
+      reason: 'reply badge gap to the time capsule must stay <= 3px',
     );
     expect(tester.takeException(), isNull);
   });
@@ -250,8 +260,13 @@ void main() {
       );
       expect(
         viewsRect.left - timeRect.right,
-        greaterThanOrEqualTo(4),
-        reason: 'the time capsule keeps its gap before the views chip',
+        greaterThanOrEqualTo(1.5),
+        reason: 'the time capsule keeps a visible gap before the views chip',
+      );
+      expect(
+        viewsRect.left - timeRect.right,
+        lessThanOrEqualTo(3),
+        reason: 'the time capsule to views gap must stay <= 3px',
       );
 
       final reactionChips = find.byWidgetPredicate((widget) {

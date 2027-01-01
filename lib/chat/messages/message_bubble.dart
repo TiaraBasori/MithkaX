@@ -1854,7 +1854,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               // The flow keeps the label at its own 10pt size and closes it on
               // the bubble's right edge instead of stretching it to that width.
               MessageBandFlow(
-                gap: _bandChipGap,
                 marks: IgnorePointer(child: _messageDetailTimestamp()),
               ),
             ],
@@ -2806,7 +2805,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       borderRadius: BorderRadius.circular(4),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Text(
         DateText.clockLabel(message.date),
         maxLines: 1,
@@ -2831,7 +2830,10 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   /// the band's 4dp.
   static const double _artworkBandAir = 2;
 
-  static const double _bandChipGap = 6;
+  static const double _bandChipGap = 4;
+
+  /// The tighter gap between the tapped time capsule and the chip after it.
+  static const double _timeChipGap = 2;
 
   /// The air this message's outside band keeps from the message itself: a
   /// surface bubble gets [_bandAir], a bare artwork [_artworkBandAir].
@@ -2953,7 +2955,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // then the counters. The overlay stands down while it does.
     final bandTimestamp = _pendingBandTimestamp;
     _bandTimestampShown = bandTimestamp != null;
-    // One 6px gap between neighbours, whichever marks a bubble carries.
+    // A 2px gap after the time capsule and 4px between the other marks.
     final bandChips = <Widget>[
       ?bandTimestamp,
       ?viewsChip,
@@ -2984,7 +2986,12 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < bandChips.length; i++) ...[
-                if (i > 0) const SizedBox(width: _bandChipGap),
+                if (i > 0)
+                  SizedBox(
+                    width: bandTimestamp != null && i == 1
+                        ? _timeChipGap
+                        : _bandChipGap,
+                  ),
                 bandChips[i],
               ],
             ],
@@ -2995,11 +3002,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       // their line, so there is no marks edge to flow around.
       band = buildReactions();
     } else if (!hasReactions) {
-      band = MessageBandFlow(gap: _bandChipGap, marks: marksRow);
+      band = MessageBandFlow(marks: marksRow);
     } else {
       band = buildReactions(
         chipsBuilder: (context, chips) =>
-            MessageBandFlow(gap: _bandChipGap, marks: marksRow, chips: chips),
+            MessageBandFlow(marks: marksRow, chips: chips),
       );
     }
     return BubbleBandLayout(

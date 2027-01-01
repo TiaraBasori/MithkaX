@@ -1018,8 +1018,8 @@ void main() {
         find.descendant(of: time, matching: find.byType(Text)),
       );
       final background = tester.getRect(time);
-      expect(background.left, moreOrLessEquals(text.left - 4));
-      expect(background.right, moreOrLessEquals(text.right + 4));
+      expect(background.left, moreOrLessEquals(text.left - 2));
+      expect(background.right, moreOrLessEquals(text.right + 2));
       expect(background.top, moreOrLessEquals(text.top));
       expect(background.bottom, moreOrLessEquals(text.bottom));
 
