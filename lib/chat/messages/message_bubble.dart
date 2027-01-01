@@ -2888,7 +2888,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       borderRadius: BorderRadius.circular(4),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
         DateText.clockLabel(message.date),
         maxLines: 1,
@@ -2914,9 +2914,6 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   static const double _artworkBandAir = 2;
 
   static const double _bandChipGap = 4;
-
-  /// The tighter gap between the tapped time capsule and the chip after it.
-  static const double _timeChipGap = 2;
 
   /// The air this message's outside band keeps from the message itself: a
   /// surface bubble gets [_bandAir], a bare artwork [_artworkBandAir].
@@ -3038,7 +3035,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // then the counters. The overlay stands down while it does.
     final bandTimestamp = _pendingBandTimestamp;
     _bandTimestampShown = bandTimestamp != null;
-    // A 2px gap after the time capsule and 4px between the other marks.
+    // One uniform gap separates the time capsule and every other mark.
     final bandChips = <Widget>[
       ?bandTimestamp,
       ?viewsChip,
@@ -3069,12 +3066,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < bandChips.length; i++) ...[
-                if (i > 0)
-                  SizedBox(
-                    width: bandTimestamp != null && i == 1
-                        ? _timeChipGap
-                        : _bandChipGap,
-                  ),
+                if (i > 0) const SizedBox(width: _bandChipGap),
                 bandChips[i],
               ],
             ],

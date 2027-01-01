@@ -89,6 +89,7 @@ void main() {
     int id = 9,
     bool outgoing = true,
     int viewCount = 0,
+    int forwardCount = 0,
     int commentCount = 0,
     String text = 'A post with enough width for the whole band',
   }) => ChatMessage(
@@ -100,6 +101,7 @@ void main() {
     senderId: outgoing ? 1 : 2,
     senderName: outgoing ? null : 'Alice',
     viewCount: viewCount,
+    forwardCount: forwardCount,
     commentCount: commentCount,
   );
 
@@ -141,13 +143,13 @@ void main() {
       );
       expect(
         viewsRect.left - timeRect.right,
-        greaterThanOrEqualTo(1.5),
-        reason: 'painted background-to-background gap must be >= 1.5px',
+        greaterThanOrEqualTo(3.5),
+        reason: 'time-to-views gap must match the uniform 4px chip gap',
       );
       expect(
         viewsRect.left - timeRect.right,
-        lessThanOrEqualTo(3),
-        reason: 'painted background-to-background gap must stay <= 3px',
+        lessThanOrEqualTo(4.5),
+        reason: 'time-to-views gap must match the uniform 4px chip gap',
       );
       expect(
         (viewsRect.center.dy - timeRect.center.dy).abs(),
@@ -191,13 +193,15 @@ void main() {
     );
     expect(
       replyRect.left - timeRect.right,
-      greaterThanOrEqualTo(1.5),
-      reason: 'reply badge keeps a small visible gap from the time capsule',
+      greaterThanOrEqualTo(3.5),
+      reason:
+          'reply badge keeps the uniform 4px chip gap from the time capsule',
     );
     expect(
       replyRect.left - timeRect.right,
-      lessThanOrEqualTo(3),
-      reason: 'reply badge gap to the time capsule must stay <= 3px',
+      lessThanOrEqualTo(4.5),
+      reason:
+          'reply badge keeps the uniform 4px chip gap from the time capsule',
     );
     expect(tester.takeException(), isNull);
   });
@@ -260,13 +264,13 @@ void main() {
       );
       expect(
         viewsRect.left - timeRect.right,
-        greaterThanOrEqualTo(1.5),
-        reason: 'the time capsule keeps a visible gap before the views chip',
+        greaterThanOrEqualTo(3.5),
+        reason: 'the time capsule keeps the uniform 4px chip gap before views',
       );
       expect(
         viewsRect.left - timeRect.right,
-        lessThanOrEqualTo(3),
-        reason: 'the time capsule to views gap must stay <= 3px',
+        lessThanOrEqualTo(4.5),
+        reason: 'the time capsule to views gap uses the uniform 4px chip gap',
       );
 
       final reactionChips = find.byWidgetPredicate((widget) {
@@ -286,4 +290,30 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('time-to-chip gap equals chip-to-chip gap on the band', (
+    tester,
+  ) async {
+    await pumpBubble(tester, message(viewCount: 42, forwardCount: 7));
+    await tester.tap(find.byKey(const ValueKey('messageTapTarget-9')));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final timeRect = timeCapsuleRect(tester);
+    final viewsRect = tester.getRect(
+      find.byKey(const ValueKey('messageViews-9')),
+    );
+    final forwardsRect = tester.getRect(
+      find.byKey(const ValueKey('messageForwards-9')),
+    );
+    final timeToViews = viewsRect.left - timeRect.right;
+    final viewsToForwards = forwardsRect.left - viewsRect.right;
+    expect(timeToViews, closeTo(4, 0.5));
+    expect(viewsToForwards, closeTo(4, 0.5));
+    expect(
+      (timeToViews - viewsToForwards).abs(),
+      lessThan(0.5),
+      reason: 'gap after time capsule must equal gap between other chips',
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
