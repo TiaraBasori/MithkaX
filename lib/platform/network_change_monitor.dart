@@ -33,12 +33,13 @@ class NetworkChangeMonitor extends ChangeNotifier with WidgetsBindingObserver {
     this.stalledAfter = const Duration(seconds: 20),
     this.reconnectIntervalSecondsOverride,
   }) : _readInterfaces = readInterfaces ?? _deviceInterfaceSignature,
-       _refreshNetwork = refreshNetwork ?? TdClient.shared.refreshNetwork,
        _refreshSystemProxy =
            refreshSystemProxy ?? TdClient.shared.refreshSystemProxy,
        _connectionState =
            connectionState ?? (() => TdClient.shared.activeConnectionState),
-       _now = clock ?? DateTime.now;
+       _now = clock ?? DateTime.now {
+    _refreshNetwork = refreshNetwork ?? _defaultRefreshNetwork;
+  }
 
   static final NetworkChangeMonitor shared = NetworkChangeMonitor();
 
@@ -77,7 +78,7 @@ class NetworkChangeMonitor extends ChangeNotifier with WidgetsBindingObserver {
   final int? reconnectIntervalSecondsOverride;
 
   final Future<String?> Function() _readInterfaces;
-  final void Function() _refreshNetwork;
+  late final void Function() _refreshNetwork;
   final void Function() _refreshSystemProxy;
   final String? Function() _connectionState;
   final DateTime Function() _now;
@@ -96,6 +97,9 @@ class NetworkChangeMonitor extends ChangeNotifier with WidgetsBindingObserver {
   String? _lastNotifiedKey;
   int? _reconnectIntervalSeconds;
   bool _started = false;
+  bool _pollInFlight = false;
+  bool _pollAgainRequested = false;
+  bool _manualRedial = false;
 
   bool get isRunning => _started;
 
@@ -191,21 +195,51 @@ class NetworkChangeMonitor extends ChangeNotifier with WidgetsBindingObserver {
     // Interface changes that happened while the app was paused are only
     // visible now; a background timer can also have been throttled.
     if (state == AppLifecycleState.resumed) {
-      _refreshSystemProxy();
+      if (hasNetworkAddress || !networkKnown) _refreshSystemProxy();
       unawaited(poll());
     }
   }
 
   /// Samples the interface set once, then re-dials on a change or a stall.
+  /// Overlapping calls are coalesced: one sample runs at a time and a burst of
+  /// triggers requests at most one follow-up sample with fresh data.
   @visibleForTesting
   Future<void> poll() async {
+    if (_pollInFlight) {
+      _pollAgainRequested = true;
+      return;
+    }
+    _pollInFlight = true;
+    try {
+      do {
+        _pollAgainRequested = false;
+        await _pollOnce();
+      } while (_pollAgainRequested);
+    } finally {
+      _pollInFlight = false;
+    }
+  }
+
+  Future<void> _pollOnce() async {
     final signature = await _readInterfaces();
     if (signature == null) return;
     final previous = _signature;
     _signature = signature;
     _hasAddress.value = signature.isNotEmpty;
     if (previous != null && signature != previous) {
-      debugPrint('network change: $previous -> $signature');
+      if (signature.isEmpty) {
+        // Device lost all interface addresses (Wi-Fi off / airplane mode):
+        // TDLib already sees no network. Redialling while offline only burns
+        // retry attempts; we redial once when a real address returns.
+        debugPrint('🌐 [Mithka] network offline ($previous -> no address)');
+        _diallingSince = null;
+        _emitIfChanged();
+        return;
+      }
+      debugPrint(
+        '🌐 [Mithka] network change: ${_shortSignature(previous)} -> '
+        '${_shortSignature(signature)}',
+      );
       _redial();
       _emitIfChanged();
       return;
@@ -214,9 +248,35 @@ class NetworkChangeMonitor extends ChangeNotifier with WidgetsBindingObserver {
     _emitIfChanged();
   }
 
+  static String _shortSignature(String signature) =>
+      signature.split(',').map((e) => e.split('|').first).join(',');
+
+  void _defaultRefreshNetwork() {
+    final sig = _signature ?? '';
+    final networkType = sig.isEmpty
+        ? 'networkTypeOther'
+        : (sig.contains('wlan') || sig.contains('wifi') || sig.contains('eth'))
+        ? 'networkTypeWiFi'
+        : (sig.contains('rmnet') ||
+              sig.contains('ccmni') ||
+              sig.contains('wwan'))
+        ? 'networkTypeMobile'
+        : 'networkTypeOther';
+    TdClient.shared.refreshNetwork(
+      networkType: networkType,
+      hasNetwork: hasNetworkAddress,
+      force: _manualRedial,
+    );
+  }
+
   /// Forces an immediate redial and restarts the automatic reconnect window.
   void reconnectNow() {
-    _redial();
+    _manualRedial = true;
+    try {
+      _redial();
+    } finally {
+      _manualRedial = false;
+    }
     _emitIfChanged();
     notifyListeners();
   }
@@ -250,7 +310,7 @@ class NetworkChangeMonitor extends ChangeNotifier with WidgetsBindingObserver {
     _diallingSince = null;
     _stallStartedAt = _now();
     _lastRefreshAt = _now();
-    _refreshSystemProxy();
+    if (hasNetworkAddress) _refreshSystemProxy();
     _refreshNetwork();
   }
 

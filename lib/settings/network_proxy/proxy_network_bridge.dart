@@ -50,10 +50,10 @@ class ProxyNetworkSnapshot {
 
   factory ProxyNetworkSnapshot.fromMap(Map<Object?, Object?> m) =>
       ProxyNetworkSnapshot(
-        vpn: (m['vpn'] as bool?) ?? false,
-        cellular: (m['cellular'] as bool?) ?? false,
-        wifi: (m['wifi'] as bool?) ?? false,
-        hasNetwork: (m['hasNetwork'] as bool?) ?? false,
+        vpn: m['vpn'] == true,
+        cellular: m['cellular'] == true,
+        wifi: m['wifi'] == true,
+        hasNetwork: m['hasNetwork'] == true,
       );
 
   @override
@@ -121,7 +121,8 @@ class ChannelProxyNetworkTransport implements ProxyNetworkTransport {
       final map = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'getCurrent',
       );
-      if (map != null) return _parse(map);
+      final snapshot = _parse(map);
+      if (snapshot != null) return snapshot;
     } on MissingPluginException {
       // Desktop / web have no bridge.
     } on PlatformException {
@@ -134,7 +135,7 @@ class ChannelProxyNetworkTransport implements ProxyNetworkTransport {
   Future<void> start() async {
     try {
       final map = await _channel.invokeMethod<Map<dynamic, dynamic>>('start');
-      final snapshot = map == null ? await current(force: true) : _parse(map);
+      final snapshot = _parse(map) ?? await current(force: true);
       _emit(snapshot);
     } on MissingPluginException {
       // No bridge on this host.
@@ -159,21 +160,37 @@ class ChannelProxyNetworkTransport implements ProxyNetworkTransport {
 
   @override
   Future<void> handleNativeCall(MethodCall call) async {
-    if (call.method == 'onNetworkChanged' && call.arguments is Map) {
-      _emit(_parse(call.arguments));
+    try {
+      if (call.method == 'onNetworkChanged') {
+        final snapshot = _parse(call.arguments);
+        if (snapshot != null) _emit(snapshot);
+      }
+    } catch (error) {
+      debugPrint('🌐 [Mithka] ignored invalid network snapshot event: $error');
     }
-    return;
   }
 
   void _emit(ProxyNetworkSnapshot snapshot) {
     if (snapshot == _lastEmitted || _controller.isClosed) return;
     _lastEmitted = snapshot;
-    _controller.add(snapshot);
+    try {
+      _controller.add(snapshot);
+    } catch (error) {
+      debugPrint('🌐 [Mithka] network snapshot listener failed: $error');
+    }
   }
 
-  ProxyNetworkSnapshot _parse(dynamic arguments) {
-    if (arguments is! Map) return _offlineSnapshot;
-    return ProxyNetworkSnapshot.fromMap(arguments.cast<Object?, Object?>());
+  ProxyNetworkSnapshot? _parse(dynamic arguments) {
+    try {
+      if (arguments is! Map) return null;
+      for (final key in const ['vpn', 'cellular', 'wifi', 'hasNetwork']) {
+        final value = arguments[key];
+        if (value != null && value is! bool) return null;
+      }
+      return ProxyNetworkSnapshot.fromMap(arguments.cast<Object?, Object?>());
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

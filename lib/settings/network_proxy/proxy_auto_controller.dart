@@ -197,21 +197,27 @@ class ProxyAutoController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Select/deselect one condition flag. Persists and re-evaluates.
+  /// Select/deselect one condition flag. Persists and re-evaluates. All
+  /// state transitions run on [_gate] so rapid condition toggles never race
+  /// snapshot evaluations or overlap proxy apply calls.
   Future<void> setCondition(int flag, bool enabled) async {
     if (_prefs == null) return;
-    final newMask = enabled ? _disableMask | flag : _disableMask & ~flag;
-    if (newMask == _disableMask) return;
-    _disableMask = newMask;
-    await _prefs!.setInt(_kDisableMaskKey, newMask);
-    if (newMask == 0) {
-      await _stopNetwork();
-      if (_autoDisabled) await _applyProxyDisable(false);
-    } else {
-      await _startNetworkIfNeeded();
-      await evaluate(_networkSnapshot);
-    }
-    notifyListeners();
+    await _gate.run(() async {
+      final prefs = _prefs;
+      if (prefs == null) return;
+      final newMask = enabled ? _disableMask | flag : _disableMask & ~flag;
+      if (newMask == _disableMask) return;
+      _disableMask = newMask;
+      await prefs.setInt(_kDisableMaskKey, newMask);
+      if (newMask == 0) {
+        await _stopNetwork();
+        if (_autoDisabled) await _applyProxyDisable(false);
+      } else {
+        await _startNetworkIfNeeded();
+        await _evaluateOnGate();
+      }
+      notifyListeners();
+    });
   }
 
   /// Call on every explicit user proxy change: toggling on/off, switching
@@ -220,14 +226,18 @@ class ProxyAutoController extends ChangeNotifier {
   /// a proxy the user just turned on.
   Future<void> onManualProxyChange() async {
     if (_prefs == null) return;
-    _autoDisabled = false;
-    // Remember the current network decision so a matching network does not
-    // immediately re-disable a proxy the user just turned back on.
-    _wasDisabled =
-        _networkSnapshot != null &&
-        proxyAutoMatchesConditions(_networkSnapshot!, _disableMask);
-    await _prefs!.setBool(_kAutoDisabledKey, false);
-    notifyListeners();
+    await _gate.run(() async {
+      final prefs = _prefs;
+      if (prefs == null) return;
+      _autoDisabled = false;
+      // Remember the current network decision so a matching network does not
+      // immediately re-disable a proxy the user just turned back on.
+      _wasDisabled =
+          _networkSnapshot != null &&
+          proxyAutoMatchesConditions(_networkSnapshot!, _disableMask);
+      await prefs.setBool(_kAutoDisabledKey, false);
+      notifyListeners();
+    });
   }
 
   /// Re-evaluate against [snap]. Skips re-application when the disable
@@ -235,21 +245,23 @@ class ProxyAutoController extends ChangeNotifier {
   Future<void> evaluate(ProxyNetworkSnapshot? snap) async {
     if (_actions == null) return;
     if (snap != null) _networkSnapshot = snap;
+    await _gate.run(_evaluateOnGate);
+  }
+
+  /// Must be called while holding [_gate].
+  Future<void> _evaluateOnGate() async {
     final current = _networkSnapshot;
-    if (current == null) return;
-    await _gate.run(() async {
-      if (_actions == null) return;
-      if (!current.hasNetwork) {
-        // Offline is not an exit from the disable condition: keep the proxy
-        // paused as-is until a real bearer reading arrives.
-        notifyListeners();
-        return;
-      }
-      final disable = proxyAutoMatchesConditions(current, _disableMask);
-      if (disable == _wasDisabled) return;
-      _wasDisabled = disable;
-      await _applyProxyDisable(disable);
-    });
+    if (current == null || _actions == null) return;
+    if (!current.hasNetwork) {
+      // Offline is not an exit from the disable condition: keep the proxy
+      // paused as-is until a real bearer reading arrives.
+      notifyListeners();
+      return;
+    }
+    final disable = proxyAutoMatchesConditions(current, _disableMask);
+    if (disable == _wasDisabled) return;
+    _wasDisabled = disable;
+    await _applyProxyDisable(disable);
   }
 
   bool _wasDisabled = false;
