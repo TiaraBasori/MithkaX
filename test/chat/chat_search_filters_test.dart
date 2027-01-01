@@ -16,6 +16,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/chat/links_search/chat_message_search_bar.dart';
 import 'package:mithka/chat/links_search/chat_message_search_controller.dart';
+import 'package:mithka/chat/links_search/chat_search_query.dart';
 import 'package:mithka/components/app_icons.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/tdlib/td_client.dart';
@@ -713,6 +714,42 @@ void main() {
         expect(pages, 20);
         expect(c.results, isEmpty);
       },
+    );
+  });
+
+  test('taking a typed filter back leaves the other words', () {
+    String without(String raw, ChatSearchTokenKind kind) =>
+        withoutTypedFilter(raw, kind);
+    const raw = 'from:"Alice Lee" hello has:photo in:Work has:nothing';
+    expect(
+      without(raw, ChatSearchTokenKind.from),
+      'hello has:photo in:Work has:nothing',
+    );
+    expect(
+      without(raw, ChatSearchTokenKind.has),
+      'from:"Alice Lee" hello in:Work has:nothing',
+    );
+    expect(
+      without(raw, ChatSearchTokenKind.chat),
+      'from:"Alice Lee" hello has:photo has:nothing',
+    );
+  });
+
+  test('taking a typed filter back leaves the other words', () {
+    String without(String raw, ChatSearchTokenKind kind) =>
+        withoutTypedFilter(raw, kind);
+    const raw = 'from:"Alice Lee" hello has:photo in:Work has:nothing';
+    expect(
+      without(raw, ChatSearchTokenKind.from),
+      'hello has:photo in:Work has:nothing',
+    );
+    expect(
+      without(raw, ChatSearchTokenKind.has),
+      'from:"Alice Lee" hello in:Work has:nothing',
+    );
+    expect(
+      without(raw, ChatSearchTokenKind.chat),
+      'from:"Alice Lee" hello has:photo has:nothing',
     );
   });
 }

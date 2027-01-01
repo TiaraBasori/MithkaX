@@ -297,7 +297,7 @@ extension _ChatInputBarPanels on _ChatInputBarState {
 
   void _finishPanelSend() {
     if (_desktopSenderPopoverVisible || _desktopMediaPopoverVisible) {
-      _hideDesktopPopovers();
+      _closeDesktopPopovers();
     } else {
       _setPanel(_Panel.none);
     }
@@ -333,9 +333,16 @@ extension _ChatInputBarPanels on _ChatInputBarState {
     if (changed && rebuild && mounted) _updateState(() {});
   }
 
+  /// Closes a popover on the user's own wish. The panel took the caret, so
+  /// typing went nowhere until the message was clicked again.
+  void _closeDesktopPopovers() {
+    _hideDesktopPopovers();
+    _focus.requestFocus();
+  }
+
   void _toggleDesktopSenderPopover() {
     if (_desktopSenderPopoverVisible) {
-      _hideDesktopPopovers();
+      _closeDesktopPopovers();
       return;
     }
     _hideDesktopPopovers(rebuild: false);
@@ -345,7 +352,7 @@ extension _ChatInputBarPanels on _ChatInputBarState {
 
   void _toggleDesktopMediaPopover() {
     if (_desktopMediaPopoverVisible) {
-      _hideDesktopPopovers();
+      _closeDesktopPopovers();
       return;
     }
     _hideDesktopPopovers(rebuild: false);
@@ -855,21 +862,24 @@ extension _ChatInputBarPanels on _ChatInputBarState {
 
   Widget _mediaSubsectionHeader(Key key, String label) {
     final c = context.colors;
-    return SizedBox(
-      key: key,
-      height: 26,
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 14, top: 4),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: c.textTertiary,
+    return MouseRegion(
+      cursor: SystemMouseCursors.basic,
+      child: SizedBox(
+        key: key,
+        height: 26,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14, top: 4),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: c.textTertiary,
+              ),
             ),
           ),
         ),
@@ -887,22 +897,19 @@ extension _ChatInputBarPanels on _ChatInputBarState {
 
   Widget _mediaPanelSearchButton({required bool active}) {
     final c = context.colors;
-    return Semantics(
-      button: true,
-      label: AppStringKeys.composerMediaSearch.l10n(context),
-      child: GestureDetector(
-        key: const ValueKey('mediaPanelSearchButton'),
-        behavior: HitTestBehavior.opaque,
-        onTap: _togglePanelSearch,
-        child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Center(
-            child: AppIcon(
-              HeroAppIcons.magnifyingGlass,
-              size: 19,
-              color: active ? AppTheme.brand : c.textSecondary,
-            ),
+    return AppInteractiveSurface(
+      key: const ValueKey('mediaPanelSearchButton'),
+      semanticLabel: AppStringKeys.composerMediaSearch.l10n(context),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: _togglePanelSearch,
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: Center(
+          child: AppIcon(
+            HeroAppIcons.magnifyingGlass,
+            size: 19,
+            color: active ? AppTheme.brand : c.textSecondary,
           ),
         ),
       ),

@@ -10,10 +10,13 @@
 //
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../chat/media/file_opener.dart';
 import '../components/app_confirm_dialog.dart';
 import '../components/app_icons.dart';
+import '../components/labeled_tap.dart';
 import '../components/toast.dart';
 import '../components/ui_components.dart';
 import '../config/build_flags.dart';
@@ -559,8 +562,9 @@ class _EntryDeleteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return LabeledTap(
+      label: AppStrings.t(AppStringKeys.chatDelete),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: onDelete,
       child: SizedBox(
         width: 30,

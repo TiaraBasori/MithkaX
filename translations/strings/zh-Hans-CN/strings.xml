@@ -97,7 +97,9 @@
     <string name="accountSecurityEnterANewPassword">输入新密码。</string>
     <string name="accountSecurityEnterCodeSentToRecoveryEmail">请输入发送到你恢复邮箱的验证码。</string>
     <string name="accountSecurityEnterCodeSentToValue1">请输入发送到 {value1} 的验证码。</string>
-    <string name="accountSecurityInactivityDaysValue1">{value1} 天</string>
+    <plurals name="accountSecurityInactivityDaysValue1">
+        <item quantity="other">{value1} 天</item>
+    </plurals>
     <string name="accountSecurityInactivityEighteenMonths">18 个月</string>
     <string name="accountSecurityInactivityOneMonth">1 个月</string>
     <string name="accountSecurityInactivityOneYear">1 年</string>
@@ -176,7 +178,9 @@
     <string name="aiModelProvider">由 {value1} 提供</string>
     <string name="aiModels">模型</string>
     <string name="aiModelsFailed">无法获取模型列表，请检查端点和 API 密钥。</string>
-    <string name="aiModelsLoaded">已加载 {value1} 个模型</string>
+    <plurals name="aiModelsLoaded">
+        <item quantity="other">已加载 {value1} 个模型</item>
+    </plurals>
     <string name="aiNoModel">未选择模型</string>
     <string name="aiNoProvider">还没有添加服务商</string>
     <string name="aiOnDevicePrivacy">AI 功能使用的文本完全由本机 Apple 智能处理，不会发送到服务器。</string>
@@ -259,7 +263,9 @@
     <string name="aiSummaryDecisions">决定</string>
     <string name="aiSummaryDisclaimer">该总结由 AI 生成，可能存在遗漏或错误，仅供参考。</string>
     <string name="aiSummaryFailed">无法总结这些消息。</string>
-    <string name="aiSummaryFoundCount">已找到 {value1} 条未读消息</string>
+    <plurals name="aiSummaryFoundCount">
+        <item quantity="other">已找到 {value1} 条未读消息</item>
+    </plurals>
     <string name="aiSummaryHighlights">重点</string>
     <string name="aiSummaryHistoryIncomplete">部分未读历史记录未能加载。</string>
     <string name="aiSummaryIncomplete">已覆盖 {value1}/{value2} 条未读消息。</string>
@@ -271,13 +277,17 @@
     <string name="aiSummaryOverview">概览</string>
     <string name="aiSummaryPartialFailure">部分 AI 请求失败。</string>
     <string name="aiSummaryPrivate">仅自己可见</string>
-    <string name="aiSummaryProcessedCount">已处理 {value1} 条消息</string>
+    <plurals name="aiSummaryProcessedCount">
+        <item quantity="other">已处理 {value1} 条消息</item>
+    </plurals>
     <string name="aiSummaryQuestions">待解决问题</string>
     <string name="aiSummaryRant">锐评</string>
     <string name="aiSummaryReading">正在读取未读消息…</string>
     <string name="aiSummaryReadingCount">正在读取未读消息… 已找到 {value1} 条</string>
     <string name="aiSummaryRetry">重试</string>
-    <string name="aiSummaryRunningCount">正在总结 {value1} 条未读消息</string>
+    <plurals name="aiSummaryRunningCount">
+        <item quantity="other">正在总结 {value1} 条未读消息</item>
+    </plurals>
     <string name="aiSummarySampled">为适应模型上下文，已对聊天内容进行抽样。</string>
     <string name="aiSummaryTechnicalDetails">技术详情</string>
     <string name="aiSummaryThinking">思考中…</string>
@@ -292,7 +302,6 @@
     <string name="aiTestPromptHint">输入要发送的内容</string>
     <string name="aiTestResponse">模型响应</string>
     <string name="aiTokenContext">{value1}K Token 上下文窗口</string>
-    <string name="aiTranslatePrompts">翻译提示词</string>
     <string name="aiTranslateUsing">翻译使用</string>
     <string name="aiUnreadSummary">未读聊天总结</string>
     <string name="aiUnreadSummaryDescription">在未读数旁显示 AI 按钮，总结使用消息本身的语言。</string>
@@ -632,7 +641,7 @@
     <string name="autoDownloadChatContacts">联系人</string>
     <string name="autoDownloadChatGroups">群聊</string>
     <string name="autoDownloadChatPrivate">私聊</string>
-    <string name="autoDownloadChatTypesDetail">仅勾选的聊天类型会自动下载媒体。</string>
+    <string name="autoDownloadChatTypesDetail">仅此处开启的聊天类型会自动下载媒体。</string>
     <string name="autoDownloadChatTypesTitle">自动下载范围</string>
     <string name="autoDownloadSettingsAutomaticDownload">自动下载</string>
     <string name="autoDownloadSettingsAutomaticMediaDownload">自动下载媒体文件</string>
@@ -705,7 +714,9 @@
     <string name="businessSettingsHoursSet">自定义营业时间</string>
     <string name="businessSettingsLinkDraft">预填消息</string>
     <string name="businessSettingsLinkDraftHint">打开此链接的人看到的可选消息</string>
-    <string name="businessSettingsLinkOpenCount">{value1} 次打开</string>
+    <plurals name="businessSettingsLinkOpenCount">
+        <item quantity="other">{value1} 次打开</item>
+    </plurals>
     <string name="businessSettingsLinkTitle">链接标题</string>
     <string name="businessSettingsLinkTitleHint">例如：客服支持</string>
     <string name="businessSettingsLocation">位置</string>
@@ -791,13 +802,17 @@
     <string name="businessToolsEnds">结束</string>
     <string name="businessToolsEnterAShortcutNameAndMessage">请输入指令名称和消息</string>
     <string name="businessToolsEnterAShortcutNameFirst">请先输入指令名称</string>
-    <string name="businessToolsExcludedChatCount">已排除 {value1} 个聊天</string>
+    <plurals name="businessToolsExcludedChatCount">
+        <item quantity="other">已排除 {value1} 个聊天</item>
+    </plurals>
     <string name="businessToolsExistingChats">现有聊天</string>
     <string name="businessToolsGreetingMessage">问候消息</string>
     <string name="businessToolsGreetingSticker">问候表情</string>
     <string name="businessToolsInvertSelectedChats">除选定聊天外的所有人</string>
     <string name="businessToolsMessage">消息</string>
-    <string name="businessToolsMessageCount">{value1} 条消息</string>
+    <plurals name="businessToolsMessageCount">
+        <item quantity="other">{value1} 条消息</item>
+    </plurals>
     <string name="businessToolsMessages">消息</string>
     <string name="businessToolsNewChats">新聊天</string>
     <string name="businessToolsNewQuickReply">新建快速回复</string>
@@ -832,7 +847,9 @@
     <string name="businessToolsRightViewGiftsAndStars">查看礼物和星星</string>
     <string name="businessToolsSchedule">时间表</string>
     <string name="businessToolsSelectedBot">已选择：{value1}</string>
-    <string name="businessToolsSelectedChatCount">已选择 {value1} 个聊天</string>
+    <plurals name="businessToolsSelectedChatCount">
+        <item quantity="other">已选择 {value1} 个聊天</item>
+    </plurals>
     <string name="businessToolsSendAfterNoActivityFor">多久无活动后发送</string>
     <string name="businessToolsSendAwayMessage">发送离开消息</string>
     <string name="businessToolsSendGreetingMessage">发送问候消息</string>
@@ -915,9 +932,13 @@
     <string name="channelMarkAllReadFailed">无法全部标为已读</string>
     <string name="channelPanelDirect">私聊</string>
     <string name="channelPanelDiscussion">讨论</string>
-    <string name="channelPostForwards">{value1} 次转发</string>
+    <plurals name="channelPostForwards">
+        <item quantity="other">已转发 {value1} 次</item>
+    </plurals>
     <string name="channelPostStats">频道帖子显示阅读量和转发次数</string>
-    <string name="channelPostViews">{value1} 次阅读</string>
+    <plurals name="channelPostViews">
+        <item quantity="other">{value1} 次阅读</item>
+    </plurals>
     <string name="channelsFileAttachment">[文件]</string>
     <string name="channelsFilterUnmuted">筛选未静音的频道</string>
     <string name="channelsLoading">加载频道…</string>
@@ -965,11 +986,15 @@
     <string name="chatAdministratorEditTransferBlocked">无法从此会话转让所有权。</string>
     <string name="chatAdministratorEditTransferOwnership">转让所有权</string>
     <string name="chatAdministratorEditTransferPasswordPromptValue1">{value1} 将成为所有者。请输入你的两步验证密码以继续。</string>
-    <string name="chatAdministratorEditTryAgainInValue1Seconds" xml:space="preserve"> 请在 {value1} 秒后重试。</string>
+    <plurals name="chatAdministratorEditTryAgainInValue1Seconds">
+        <item quantity="other"> 请在 {value1} 秒后重试。</item>
+    </plurals>
     <string name="chatAdministratorManageTopics">管理话题</string>
     <string name="chatAdminsOnlyPosting">只有管理员可以发布内容</string>
     <string name="chatAllMembersMuted">已被全员禁言</string>
-    <string name="chatAndOthersCount" xml:space="preserve"> 等{value1}人</string>
+    <plurals name="chatAndOthersCount">
+        <item quantity="other"> 等{value1}人</item>
+    </plurals>
     <string name="chatAutoDeleteCountdown">消息将在{value1}后自动删除</string>
     <string name="chatBehaviorLinks">链接与浏览器</string>
     <string name="chatBehaviorMedia">媒体与相机</string>
@@ -1012,8 +1037,12 @@
     <string name="chatDeleteOptionReportSpam">举报垃圾内容</string>
     <string name="chatDeleteScopeGroupDescription">选择仅为自己删除此聊天，或为所有成员删除。</string>
     <string name="chatDeleteScopePrivateDescription">选择仅为自己删除此聊天，或为双方删除。</string>
-    <string name="chatDeleteSelectedForEveryone">为所有人删除选中的 {value1} 条消息？</string>
-    <string name="chatDeleteSelectedMessagesConfirmation">确定要删除选中的 {value1} 条消息吗？</string>
+    <plurals name="chatDeleteSelectedForEveryone">
+        <item quantity="other">为所有人删除选中的 {value1} 条消息？</item>
+    </plurals>
+    <plurals name="chatDeleteSelectedMessagesConfirmation">
+        <item quantity="other">确定要删除选中的 {value1} 条消息吗？</item>
+    </plurals>
     <string name="chatDeleteSingleMessageQuestion">确定要删除这条消息吗？</string>
     <string name="chatDeleteUnavailable">无法删除此聊天。</string>
     <string name="chatDeletedAccountName">已注销账号</string>
@@ -1053,8 +1082,8 @@
     <string name="chatFolderManagementFolderNamesMustContain112Characters">文件夹名称必须包含 1–12 个字符</string>
     <string name="chatFolderManagementFolderTags">文件夹标签</string>
     <string name="chatFolderManagementFolders">文件夹</string>
-    <string name="chatFolderManagementHideMutedUnreadBadge">不显示已静音的未读标识</string>
-    <string name="chatFolderManagementHideMutedUnreadBadgeHint">已静音的聊天仍保留在文件夹中，但不计入其未读标识。</string>
+    <string name="chatFolderManagementHideMutedUnreadBadge">不计入已静音的聊天</string>
+    <string name="chatFolderManagementHideMutedUnreadBadgeHint">它们仍保留在文件夹中，但不计入未读标识。</string>
     <string name="chatFolderManagementIncludeBots">机器人</string>
     <string name="chatFolderManagementIncludeChannels">频道</string>
     <string name="chatFolderManagementIncludeContacts">联系人</string>
@@ -1082,13 +1111,17 @@
     <string name="chatFolderManagementSelectAtLeastOneGroupOrChannel">至少选择一组或频道</string>
     <string name="chatFolderManagementShowFolderTagsInChatList">在聊天列表中显示文件夹标签</string>
     <string name="chatFolderManagementThisFolderHasNoChatsThatCanBe">此文件夹中没有可以共享的聊天</string>
-    <string name="chatFolderManagementValue1ChatsTapToCopy">{value1} 个聊天 · 复制链接</string>
+    <plurals name="chatFolderManagementValue1ChatsTapToCopy">
+        <item quantity="other">{value1} 个聊天 · 复制链接</item>
+    </plurals>
     <string name="chatForwardChangeRecipient">更换收件人</string>
     <string name="chatForwardFailed">转发失败：{value1}</string>
     <string name="chatForwardOptionCancel">不转发</string>
     <string name="chatForwardOptionsTitle">转发选项</string>
     <string name="chatForwardPending">转发消息</string>
-    <string name="chatForwardPendingCount">转发 {value1} 条消息</string>
+    <plurals name="chatForwardPendingCount">
+        <item quantity="other">转发 {value1} 条消息</item>
+    </plurals>
     <string name="chatForwardPendingMore">以及另外 {value1} 条</string>
     <string name="chatForwardProtected">该消息受保护，无法转发</string>
     <string name="chatForwardRemoveCaption">移除说明</string>
@@ -1164,7 +1197,9 @@
     <string name="chatInfoStopRecordingConfirmTitle">停止记录这个聊天？</string>
     <string name="chatInfoStories">快拍</string>
     <string name="chatInfoTitle">聊天信息</string>
-    <string name="chatInfoValue1Stories">{value1} 故事</string>
+    <plurals name="chatInfoValue1Stories">
+        <item quantity="other">{value1} 故事</item>
+    </plurals>
     <string name="chatInlineSwitchButtonUnsupported">暂不支持内联切换按钮</string>
     <string name="chatInputBarActionFailed">操作失败</string>
     <string name="chatInputBarAnswerGuestQuery">回答访客查询</string>
@@ -1234,7 +1269,9 @@
     <string name="chatListRemoveFromFolder">从文件夹移除</string>
     <string name="chatListScanQrCode">扫描二维码</string>
     <string name="chatListSelectAll">全选</string>
-    <string name="chatListSelectedCountValue1">已选择 {value1} 个聊天</string>
+    <plurals name="chatListSelectedCountValue1">
+        <item quantity="other">已选择 {value1} 个聊天</item>
+    </plurals>
     <string name="chatListUnarchive">取消归档</string>
     <string name="chatListUnpin">取消置顶</string>
     <string name="chatLoadingTopics">正在加载话题</string>
@@ -1275,15 +1312,21 @@
     <string name="chatMenu">菜单</string>
     <string name="chatMessageInputPlaceholder">发送消息…</string>
     <string name="chatMessageRequired">消息不能为空</string>
-    <string name="chatMessagesForwardedCount">已转发 {value1} 条消息</string>
-    <string name="chatMessagesSavedCount">已保存 {value1} 条消息</string>
+    <plurals name="chatMessagesForwardedCount">
+        <item quantity="other">已转发 {value1} 条消息</item>
+    </plurals>
+    <plurals name="chatMessagesSavedCount">
+        <item quantity="other">已保存 {value1} 条消息</item>
+    </plurals>
     <string name="chatMoreActionsUnsupported">暂未支持更多操作</string>
     <string name="chatMute">静音</string>
     <string name="chatMuteFor1Hour">1 小时</string>
     <string name="chatMuteFor2Days">2 天</string>
     <string name="chatMuteFor8Hours">8 小时</string>
     <string name="chatMuteForever">永久</string>
-    <string name="chatNewMessagesCount">{value1}条新消息</string>
+    <plurals name="chatNewMessagesCount">
+        <item quantity="other">{value1}条新消息</item>
+    </plurals>
     <string name="chatNewMessagesDivider">以下为新消息</string>
     <string name="chatNoTopics">暂无话题</string>
     <string name="chatPeopleDoingAction">{value1} 人正在操作…</string>
@@ -1298,13 +1341,14 @@
     <string name="chatReactionReportMessage">将 {value1} 的回应举报为不当或滥用内容？</string>
     <string name="chatReactionReportSent">已举报回应</string>
     <string name="chatReactionReportTitle">举报回应？</string>
-    <string name="chatReactionUsersCount">显示 {value1} 个回应</string>
+    <plurals name="chatReactionUsersCount">
+        <item quantity="other">显示 {value1} 个回应</item>
+    </plurals>
     <string name="chatReactionUsersLoadFailed">无法加载回应</string>
     <string name="chatReactionUsersRetry">重试</string>
     <string name="chatReplyInAnotherChatTitle">回复到</string>
     <string name="chatReportConfirm">举报</string>
     <string name="chatReportFailed">无法发送举报：{value1}</string>
-    <string name="chatReportMessage">将此消息举报为令人反感或滥用内容？</string>
     <string name="chatReportSent">举报已发送</string>
     <string name="chatReportTitle">举报内容？</string>
     <string name="chatRequestToJoin">申请加入</string>
@@ -1345,7 +1389,9 @@
     <string name="chatSearchTokenFrom">来自:</string>
     <string name="chatSearchTokenHint">试试 from: 或 has:</string>
     <string name="chatSelectUntilHere">选择到这里</string>
-    <string name="chatSelectedMessagesCount">已选择 {value1} 条消息</string>
+    <plurals name="chatSelectedMessagesCount">
+        <item quantity="other">已选择 {value1} 条消息</item>
+    </plurals>
     <string name="chatSendFailedBlocked">由于一方已屏蔽另一方，无法发送此消息。</string>
     <string name="chatSendFailedGeneric">Telegram 拒绝发送此消息：{value1}</string>
     <string name="chatSendFailedInsufficientStars">你的 Telegram 星星不足，无法发送此消息。</string>
@@ -1411,7 +1457,9 @@
     <string name="chatTyping">正在输入…</string>
     <string name="chatUnavailableMessage">无法访问该聊天。它可能已被删除，或你已不在其中。</string>
     <string name="chatUnmute">取消静音</string>
-    <string name="chatUnreadMessagesCount">{value1}条未读消息</string>
+    <plurals name="chatUnreadMessagesCount">
+        <item quantity="other">{value1}条未读消息</item>
+    </plurals>
     <string name="chatUserBoostedChannel">{value1}助力了本频道</string>
     <string name="chatUserBoostedGroup">{value1}助力了本群</string>
     <string name="chatUserDoingAction">{value1} {value2}</string>
@@ -1478,7 +1526,7 @@
     <string name="checklistComposerAllowOthersToMarkTasks">允许其他人标记任务</string>
     <string name="checklistComposerAllowOthersToMarkTasksDetail">成员可以完成任务，也可以标记为未完成。</string>
     <string name="checklistComposerNewChecklistTitle">新建清单</string>
-    <string name="checklistComposerPremiumLimitHint">最多 30 项 · 创建清单需要 Telegram Premium</string>
+    <string name="checklistComposerPremiumLimitHint">最多 30 项</string>
     <string name="checklistComposerPremiumRequired">发送清单需要 Telegram Premium，此账号尚未开通。</string>
     <string name="checklistComposerTaskLabel">任务 {value1}</string>
     <string name="checklistComposerTitleLabel">清单标题</string>
@@ -1543,7 +1591,7 @@
     <string name="communityChatsYouCanView">你可以查看的聊天</string>
     <string name="communityEditAction">编辑资料</string>
     <string name="communityEditChangePhoto">更换社群头像</string>
-    <string name="communityEditChangePhotoHint">点按头像即可更换</string>
+    <string name="communityEditChangePhotoHint">点击头像即可更换</string>
     <string name="communityEditNameLabel">名称</string>
     <string name="communityEditNameTitle">社群名称</string>
     <string name="communityEditPhotoSaveFailed">社群头像保存失败</string>
@@ -1689,8 +1737,8 @@
     <string name="contentSizePresetSemantic">{value1}，百分之 {value2}，第 {value3} 档，共 6 档</string>
     <string name="contentSizePreview">预览</string>
     <string name="contentSizePreviewIncoming">Hello, Alex! 你好 👋
-Shall we meet in the garden tomorrow?
-明天一起去花园吧。</string>
+    Shall we meet in the garden tomorrow?
+    明天一起去花园吧。</string>
     <string name="contentSizePreviewLine1">See you tomorrow! 明天见 👋</string>
     <string name="contentSizePreviewLine2">A quiet afternoon in the garden. 花园散步</string>
     <string name="contentSizePreviewLine3">The photos look lovely! 照片真好看</string>
@@ -1826,7 +1874,6 @@ Shall we meet in the garden tomorrow?
     <string name="editProfileBio">简介</string>
     <string name="editProfileBioPlaceholder">介绍一下自己</string>
     <string name="editProfileBirthDay">{value1}日</string>
-    <string name="editProfileBirthMonth">{value1}月</string>
     <string name="editProfileBirthYear">{value1}年</string>
     <string name="editProfileChangeAvatar">更换头像</string>
     <string name="editProfileChangeBio">修改简介</string>
@@ -2113,17 +2160,23 @@ Shall we meet in the garden tomorrow?
     <string name="groupAdminLinked">已关联</string>
     <string name="groupAdminMessagesSection">消息</string>
     <string name="groupAdminMinute">1 分钟</string>
-    <string name="groupAdminMinutes">{value1} 分钟</string>
+    <plurals name="groupAdminMinutes">
+        <item quantity="other">{value1} 分钟</item>
+    </plurals>
     <string name="groupAdminNotLinked">未关联</string>
     <string name="groupAdminNotSet">未设置</string>
     <string name="groupAdminOff">关闭</string>
     <string name="groupAdminProfileSection">资料</string>
     <string name="groupAdminProtectContent">保护内容</string>
-    <string name="groupAdminReactionCount">{value1} 个回应</string>
+    <plurals name="groupAdminReactionCount">
+        <item quantity="other">{value1} 个回应</item>
+    </plurals>
     <string name="groupAdminRefresh">刷新</string>
     <string name="groupAdminRemovePhoto">移除照片</string>
     <string name="groupAdminRemovePhotoConfirm">移除聊天照片？</string>
-    <string name="groupAdminSeconds">{value1} 秒</string>
+    <plurals name="groupAdminSeconds">
+        <item quantity="other">{value1} 秒</item>
+    </plurals>
     <string name="groupAdminShowSenderProfiles">显示发送者资料</string>
     <string name="groupAdminSignMessages">消息署名</string>
     <string name="groupAdminSlowMode">慢速模式</string>
@@ -2160,7 +2213,6 @@ Shall we meet in the garden tomorrow?
     <string name="groupAdministrationCustomReactions">自定义回应</string>
     <string name="groupAdministrationDeclineAll">全部拒绝</string>
     <string name="groupAdministrationDeleteTopicAndMessages">删除“{value1}”和所有消息？</string>
-    <string name="groupAdministrationDetailedGraphDataIsLoadedFromTelegramAnd">图表的详细数据从 Telegram 加载，并在此汇总。</string>
     <string name="groupAdministrationEditInviteLink">编辑邀请链接</string>
     <string name="groupAdministrationEditTopic">编辑话题</string>
     <string name="groupAdministrationExpiration">到期日</string>
@@ -2183,13 +2235,15 @@ Shall we meet in the garden tomorrow?
     <string name="groupAdministrationNeverExpires">永不过期</string>
     <string name="groupAdministrationNewInviteLink">新建邀请链接</string>
     <string name="groupAdministrationNewTopic">新建话题</string>
-    <string name="groupAdministrationNextLevel">下一个级别</string>
+    <string name="groupAdministrationNextLevel">升至下一级所需助力</string>
     <string name="groupAdministrationNoActiveInviteLinks">没有有效的邀请链接</string>
     <string name="groupAdministrationNoMembersJoinedThroughLink">没有成员通过此链接加入</string>
     <string name="groupAdministrationNoOtherTopics">没有其他话题</string>
     <string name="groupAdministrationNoPendingJoinRequests">没有待处理的加入请求</string>
     <string name="groupAdministrationOverview">概况</string>
-    <string name="groupAdministrationPeopleCanAddUpToValue1DifferentReactions">每人最多可以对一条消息添加 {value1} 种不同的回应。</string>
+    <plurals name="groupAdministrationPeopleCanAddUpToValue1DifferentReactions">
+        <item quantity="other">每人最多可以对一条消息添加 {value1} 种不同的回应。</item>
+    </plurals>
     <string name="groupAdministrationPerMessageLimit">每条消息的限制</string>
     <string name="groupAdministrationPinnedTopicsDragToReorder">置顶话题 · 拖动即可重新排序</string>
     <string name="groupAdministrationPremiumGiveaways">优质赠品</string>
@@ -2213,7 +2267,9 @@ Shall we meet in the garden tomorrow?
     <string name="groupAdministrationStatisticsArenTAvailableValue1">统计数据不可用：{value1}</string>
     <string name="groupAdministrationTopicIcon">话题图标</string>
     <string name="groupAdministrationUserValue1">用户 {value1}</string>
-    <string name="groupAdministrationValue1JoinedMembers">已加入 {value1} 位成员</string>
+    <plurals name="groupAdministrationValue1JoinedMembers">
+        <item quantity="other">已加入 {value1} 位成员</item>
+    </plurals>
     <string name="groupAdministrationValue1Pending">{value1} 待处理</string>
     <string name="groupAdministrationValue1PurchaseOptions">{value1} 购买选项</string>
     <string name="groupAdministrationValue1ReadyToLaunch">{value1} 个可启动</string>
@@ -2489,7 +2545,9 @@ Shall we meet in the garden tomorrow?
     <string name="keywordBlockerInputPlaceholder">输入关键词</string>
     <string name="keywordBlockerListUrl">关键词列表 URL</string>
     <string name="keywordBlockerRuleAdded">已屏蔽关键词：{value1}</string>
-    <string name="keywordBlockerRulesAdded">已添加 {value1} 条规则</string>
+    <plurals name="keywordBlockerRulesAdded">
+        <item quantity="other">已添加 {value1} 条规则</item>
+    </plurals>
     <string name="keywordBlockerRulesUpToDate">规则已是最新</string>
     <string name="keywordBlockerTitle">关键词屏蔽</string>
     <string name="languageMithkaLanguage">应用语言</string>
@@ -2509,11 +2567,6 @@ Shall we meet in the garden tomorrow?
     <string name="linkBrowserReload">重新加载</string>
     <string name="linkBrowserTitle">浏览器</string>
     <string name="linkHandlerAddBotAsAdministratorValue1Value2">将 @{value1} 添加为 {value2} 的管理员？</string>
-    <string name="linkHandlerAlsoAccessPhone">此请求还要求访问你的电话号码。</string>
-    <string name="linkHandlerAlsoSendMessages">该请求还要求发送消息。</string>
-    <string name="linkHandlerAlsoSendMessagesAndAccessPhone">此请求还要求发送消息并访问你的电话号码。</string>
-    <string name="linkHandlerAuthorizationCode">授权码</string>
-    <string name="linkHandlerAuthorizeDomain">授权{value1}？</string>
     <string name="linkHandlerBoostChat">助力聊天</string>
     <string name="linkHandlerBuyTelegramStars">购买 Telegram 星星</string>
     <string name="linkHandlerCallSubtitle">此通话未关联任何聊天。请先查看参与人数，然后通过 Telegram 安全加入。</string>
@@ -2576,7 +2629,6 @@ Shall we meet in the garden tomorrow?
     <string name="linkHandlerStarsPickerSubtitleWithPurposeValue1Value2">请选择一个至少包含 {value1} 颗星星的套餐，用于{value2}。</string>
     <string name="linkHandlerStarsPurchaseUnavailable">无法购买星星</string>
     <string name="linkHandlerStoreDependencySubtitleValue1">Mithka 不支持{value1}。未产生任何费用，请改用 Telegram 官方应用。</string>
-    <string name="linkHandlerTelegramLogin">Telegram 登录</string>
     <string name="linkHandlerTelegramPassportRequest">Telegram 护照请求</string>
     <string name="linkHandlerTelegramPremium">Telegram Premium</string>
     <string name="linkHandlerTelegramPremiumGift">Telegram Premium 礼物</string>
@@ -2872,7 +2924,7 @@ Shall we meet in the garden tomorrow?
     <string name="messageSendOptionsWhenOnline">上线时</string>
     <string name="messageSpecialContentViewResults">查看结果</string>
     <string name="messageStoryMention">你在此快拍中被提及</string>
-    <string name="messageStoryOpen">点按查看</string>
+    <string name="messageStoryOpen">点击查看</string>
     <string name="messageStoryShared">分享的快拍</string>
     <string name="messageTranscribeVideo">转写视频消息</string>
     <string name="messageTranscribeVoice">转写语音</string>
@@ -2882,8 +2934,8 @@ Shall we meet in the garden tomorrow?
     <string name="messageWidgetLoading">正在加载小组件…</string>
     <string name="messageWidgetOpenLinkConfirm">打开</string>
     <string name="messageWidgetOpenLinkTitle">要打开此链接吗？</string>
-    <string name="messageWidgetStopped">小组件已停止。轻点重新加载。</string>
-    <string name="messageWidgetTapToLoad">轻点以加载小组件</string>
+    <string name="messageWidgetStopped">小组件已停止，点击重新加载</string>
+    <string name="messageWidgetTapToLoad">加载小组件</string>
     <string name="messageWidgetTitle">小组件</string>
     <string name="messageWidgetUnsupported">此设备暂不支持显示小组件</string>
     <string name="miniAppCannotStart">小程序暂时无法启动</string>
@@ -2926,11 +2978,15 @@ Shall we meet in the garden tomorrow?
     <string name="momentsLikeFailed">点赞失败：{value1}</string>
     <string name="momentsLiked">已赞</string>
     <string name="momentsLikedByCount">{value1} 人赞了</string>
-    <string name="momentsLikedByListWithOthers">{value1} 和另外 {value2} 人赞了</string>
+    <plurals name="momentsLikedByListWithOthers">
+        <item quantity="other">{value1} 和另外 {value2} 人赞了</item>
+    </plurals>
     <string name="momentsLoadingPosts">加载动态…</string>
     <string name="momentsMore">更多</string>
     <string name="momentsMusic">音乐</string>
-    <string name="momentsNewPostsCount">{value1} 条新动态</string>
+    <plurals name="momentsNewPostsCount">
+        <item quantity="other">{value1} 条新动态</item>
+    </plurals>
     <string name="momentsNoChannelContent">暂无频道内容</string>
     <string name="momentsNoComments">暂无评论</string>
     <string name="momentsNoFriendPosts">暂无好友动态</string>
@@ -3052,7 +3108,9 @@ Shall we meet in the garden tomorrow?
     <string name="notificationExceptionStoryPosterHidden">故事发布者已隐藏</string>
     <string name="notificationExceptionStorySoundOff">故事提示音已关闭</string>
     <string name="notificationExceptionUnmuted">提醒已开启</string>
-    <string name="notificationExceptions">{value1} 个例外</string>
+    <plurals name="notificationExceptions">
+        <item quantity="other">{value1} 个例外</item>
+    </plurals>
     <string name="notificationExceptionsTitle">通知例外</string>
     <string name="notificationGroupMessages">群聊</string>
     <string name="notificationInAppBanners">应用内消息横幅</string>
@@ -3142,7 +3200,9 @@ Shall we meet in the garden tomorrow?
     <string name="pollResultsFilterVoters">筛选投票者</string>
     <string name="pollResultsPollResults">投票结果</string>
     <string name="pollResultsUnableToLoadVoters">无法加载投票者</string>
-    <string name="pollResultsVotesWithDetailedStatistics">{value1} 票 · 可查看详细统计</string>
+    <plurals name="pollResultsVotesWithDetailedStatistics">
+        <item quantity="other">{value1} 票 · 可查看详细统计</item>
+    </plurals>
     <string name="pollVoterListUnavailable">无法获取投票者列表</string>
     <string name="premiumLabel">Premium</string>
     <string name="presenceConnecting">正在连接…</string>
@@ -3281,7 +3341,9 @@ Shall we meet in the garden tomorrow?
     <string name="profileDetailBusinessHours">营业时间</string>
     <string name="profileDetailCardLinkCopied">已复制名片链接</string>
     <string name="profileDetailChannel">频道</string>
-    <string name="profileDetailChannelSubscribers">{value1} 位订阅者</string>
+    <plurals name="profileDetailChannelSubscribers">
+        <item quantity="other">{value1} 位订阅者</item>
+    </plurals>
     <string name="profileDetailCopied">已复制</string>
     <string name="profileDetailCopyFailed">复制失败</string>
     <string name="profileDetailCopyId">复制 ID</string>
@@ -3495,7 +3557,7 @@ Shall we meet in the garden tomorrow?
     <string name="qrScannerTitle">扫描二维码</string>
     <string name="quickReactionsAvailable">可用回应</string>
     <string name="quickReactionsCount">已选 {value1} 个</string>
-    <string name="quickReactionsHint">轻触可添加或移除，长按并拖动已选回应可调整顺序。</string>
+    <string name="quickReactionsHint">点击可添加或移除，拖动已选回应可调整顺序。</string>
     <string name="quickReactionsKeepOne">请至少保留一个快捷回应。</string>
     <string name="quickReactionsLimit">最多可选择 9 个快捷回应。</string>
     <string name="quickReactionsSelected">已选择</string>
@@ -3859,7 +3921,9 @@ Shall we meet in the garden tomorrow?
     <string name="stickerStudioFormatVideo">VP9 视频 · 最大 256 KB</string>
     <string name="stickerStudioFormatWebp">PNG 或 WEBP · 最大 512 KB</string>
     <string name="stickerStudioHorizontalShift">水平偏移</string>
-    <string name="stickerStudioItemCount">{value1} · {value2} 项</string>
+    <plurals name="stickerStudioItemCount">
+        <item quantity="other">{value1} · {value2} 项</item>
+    </plurals>
     <string name="stickerStudioKeywordsHint">逗号分隔，最多 20 个</string>
     <string name="stickerStudioLinkCopied">链接已复制</string>
     <string name="stickerStudioLinkInvalid">无法打开链接</string>
@@ -3882,7 +3946,9 @@ Shall we meet in the garden tomorrow?
     <string name="stickerStudioRemoveMessage">该表情将从本表情包中移除。</string>
     <string name="stickerStudioRemoveSelectedFailed">已移除 {value2} 个表情中的 {value1} 个。其余失败——请再次尝试移除剩余表情。</string>
     <string name="stickerStudioRemoveSelectedMessage">选中的表情将从该表情包中移除。</string>
-    <string name="stickerStudioRemoveSelectedTitle">移除 {value1} 个表情？</string>
+    <plurals name="stickerStudioRemoveSelectedTitle">
+        <item quantity="other">移除 {value1} 个表情？</item>
+    </plurals>
     <string name="stickerStudioRemoveSticker">移除表情？</string>
     <string name="stickerStudioRemoveThumbnail">移除缩略图</string>
     <string name="stickerStudioRename">重命名表情包</string>
@@ -3890,7 +3956,7 @@ Shall we meet in the garden tomorrow?
     <string name="stickerStudioRepaint">按周围文字重新着色</string>
     <string name="stickerStudioSave">保存</string>
     <string name="stickerStudioScale">缩放</string>
-    <string name="stickerStudioSelectHint">点按表情以选择</string>
+    <string name="stickerStudioSelectHint">请选择表情</string>
     <string name="stickerStudioSelectedCount">已选 {value1} 项</string>
     <string name="stickerStudioSetLimit">该表情包最多可包含 {value1} 项。</string>
     <string name="stickerStudioSetThumbnail">设置缩略图</string>
@@ -3993,15 +4059,21 @@ Shall we meet in the garden tomorrow?
     <string name="storageUsageNoCachedChatMedia">没有缓存的聊天媒体。</string>
     <string name="storageUsageStorageByChat">各聊天占用空间</string>
     <string name="storageUsageStorageUsage">存储使用情况</string>
-    <string name="storageUsageValue1CachedFiles">{value1} 个缓存文件</string>
+    <plurals name="storageUsageValue1CachedFiles">
+        <item quantity="other">{value1} 个缓存文件</item>
+    </plurals>
     <string name="storePurchaseComplete">购买完成</string>
     <string name="storePurchaseFailed">无法完成购买。</string>
     <string name="storePurchaseRetryNote">如果已经扣款，重试只会确认这笔付款，不会重复扣款。</string>
     <string name="storePurchaseWaiting">正在等待 App Store…</string>
     <string name="storiesActiveCount">{value1} 条活跃故事</string>
     <string name="storiesAdd">发布故事</string>
-    <string name="storiesCountNew">{value1} 个故事 · 新故事</string>
-    <string name="storiesCountViewed">{value1} 个故事 · 已看过</string>
+    <plurals name="storiesCountNew">
+        <item quantity="other">{value1} 个故事 · 新故事</item>
+    </plurals>
+    <plurals name="storiesCountViewed">
+        <item quantity="other">{value1} 个故事 · 已看过</item>
+    </plurals>
     <string name="storiesCreate">创建故事</string>
     <string name="storiesEmptyDescription">联系人的新故事会显示在这里。</string>
     <string name="storiesEmptyTitle">暂无活跃故事</string>
@@ -4064,7 +4136,9 @@ Shall we meet in the garden tomorrow?
     <string name="storyAuthoringSecondsFromStart">距开头的秒数</string>
     <string name="storyAuthoringStoryLink">故事链接</string>
     <string name="storyAuthoringThisMessageCannotBeSharedInAStory">此消息无法在故事中共享</string>
-    <string name="storyAuthoringValue1ItemsCouldNotBeOpened">{value1} 个项目无法打开</string>
+    <plurals name="storyAuthoringValue1ItemsCouldNotBeOpened">
+        <item quantity="other">{value1} 个项目无法打开</item>
+    </plurals>
     <string name="storyAuthoringWeeklyLimitReached">已达到每周快拍上限</string>
     <string name="storyCamera">相机</string>
     <string name="storyCameraAccessDescription">拍摄照片和录制视频需要相机权限。</string>
@@ -4081,13 +4155,17 @@ Shall we meet in the garden tomorrow?
     <string name="storyClickableAreas">可点击区域</string>
     <string name="storyClickableAreasHint">添加链接、回应或地点</string>
     <string name="storyGallery">相册</string>
-    <string name="storyHours">{value1} 小时</string>
+    <plurals name="storyHours">
+        <item quantity="other">{value1} 小时</item>
+    </plurals>
     <string name="storyKeepOnProfile">在个人主页保留</string>
     <string name="storyLoadFailed">动态加载失败</string>
     <string name="storyManagementActions">更多故事操作</string>
     <string name="storyManagementActive">活跃</string>
     <string name="storyManagementAddStories">添加快拍</string>
-    <string name="storyManagementAlbumCount">{value1} 个故事</string>
+    <plurals name="storyManagementAlbumCount">
+        <item quantity="other">{value1} 个故事</item>
+    </plurals>
     <string name="storyManagementAlbumNameHint">故事集名称（1–12 个字符）</string>
     <string name="storyManagementAlbumOpenFailed">无法打开故事集：{value1}</string>
     <string name="storyManagementAlbumUpdateFailedValue1">故事集更新失败：{value1}</string>
@@ -4158,7 +4236,6 @@ Shall we meet in the garden tomorrow?
     <string name="storyProtectSharing">禁止转发</string>
     <string name="storyPublish">发布</string>
     <string name="storyPublished">快拍已发布</string>
-    <string name="storyPublishedCount">已发布 {count} 条快拍</string>
     <string name="storyPublishing">发布中…</string>
     <string name="storyReplyHint">回复快拍</string>
     <string name="storyReplySent">回复已发送</string>
@@ -4267,7 +4344,9 @@ Shall we meet in the garden tomorrow?
     <string name="tdMessageChannelVideoChatStarted">频道直播已开始</string>
     <string name="tdMessageChecklist">[清单]</string>
     <string name="tdMessageContactCard">[名片]</string>
-    <string name="tdMessageDaysDuration">{value1}天</string>
+    <plurals name="tdMessageDaysDuration">
+        <item quantity="other">{value1}天</item>
+    </plurals>
     <string name="tdMessageDice">[骰子]</string>
     <string name="tdMessageExpiredPhoto">[照片已过期]</string>
     <string name="tdMessageExpiredVideo">[视频已过期]</string>
@@ -4284,7 +4363,9 @@ Shall we meet in the garden tomorrow?
     <string name="tdMessageGroupUpgraded">群聊已升级为超级群</string>
     <string name="tdMessageGroupVideoChatEnded">群视频通话已结束</string>
     <string name="tdMessageGroupVideoChatStarted">群视频通话已开始</string>
-    <string name="tdMessageHoursDuration">{value1}小时</string>
+    <plurals name="tdMessageHoursDuration">
+        <item quantity="other">{value1}小时</item>
+    </plurals>
     <string name="tdMessageJoinedChannel">加入了频道</string>
     <string name="tdMessageJoinedChannelByLink">通过链接加入了频道</string>
     <string name="tdMessageJoinedGroupByLink">通过链接加入了群聊</string>
@@ -4296,7 +4377,9 @@ Shall we meet in the garden tomorrow?
     <string name="tdMessageMemberLeftChannel">有成员离开了频道</string>
     <string name="tdMessageMemberLeftGroup">有成员离开了群聊</string>
     <string name="tdMessageMessagePinned">置顶了一条消息</string>
-    <string name="tdMessageMinutesDuration">{value1}分钟</string>
+    <plurals name="tdMessageMinutesDuration">
+        <item quantity="other">{value1}分钟</item>
+    </plurals>
     <string name="tdMessageMusic">[音乐]</string>
     <string name="tdMessageNewMemberJoinedChannel">新成员加入了频道</string>
     <string name="tdMessageNewMemberJoinedGroup">新成员加入了群聊</string>
@@ -4316,7 +4399,9 @@ Shall we meet in the garden tomorrow?
     <string name="tdMessageProduct">[商品]</string>
     <string name="tdMessageProtectedContentDisabled">内容保护已关闭</string>
     <string name="tdMessageProtectedContentEnabled">内容保护已开启</string>
-    <string name="tdMessageSecondsDuration">{value1}秒</string>
+    <plurals name="tdMessageSecondsDuration">
+        <item quantity="other">{value1}秒</item>
+    </plurals>
     <string name="tdMessageSticker">表情</string>
     <string name="tdMessageStickerPreview">[表情]</string>
     <string name="tdMessageStickerWithEmoji">[表情{value1}]</string>
@@ -4456,21 +4541,22 @@ Shall we meet in the garden tomorrow?
     <string name="topicChatBeKindPrompt">发言要友善</string>
     <string name="topicChatBotNewThreadBody">发送任意消息即可创建新话题。</string>
     <string name="topicChatBotNewThreadTitle">新话题</string>
-    <string name="topicChatBrowseCount">浏览 {value1}</string>
+    <plurals name="topicChatBrowseCount">
+        <item quantity="other">浏览 {value1}</item>
+    </plurals>
     <string name="topicChatChannelMembers">频道成员</string>
     <string name="topicChatChannelMessages">频道消息</string>
     <string name="topicChatChannelNumber">频道号：{value1}</string>
     <string name="topicChatChannelSettings">频道设置</string>
     <string name="topicChatCloseTopic">关闭话题</string>
-    <string name="topicChatCommentCount">评论 {value1}</string>
+    <plurals name="topicChatCommentCount">
+        <item quantity="other">评论 {value1}</item>
+    </plurals>
     <string name="topicChatComposerPlaceholder">分享想法、图片说明或链接</string>
     <string name="topicChatExpand">展开</string>
     <string name="topicChatGroupChatTitle">话题群聊</string>
     <string name="topicChatInvite">邀请</string>
-    <string name="topicChatLeave">退出</string>
     <string name="topicChatLeaveChannel">退出频道</string>
-    <string name="topicChatLeaveChannelConfirm">退出“{value1}”后将删除该话题频道。继续？</string>
-    <string name="topicChatLeaveChannelFailed">退出频道失败</string>
     <string name="topicChatLikeCommentSummary">{value1} 赞 · {value2} 评</string>
     <string name="topicChatLoading">加载中</string>
     <string name="topicChatMarkAllRead">全部标为已读</string>
@@ -4478,7 +4564,6 @@ Shall we meet in the garden tomorrow?
     <plurals name="topicChatMemberCount">
         <item quantity="other">{count}人</item>
     </plurals>
-    <string name="topicChatMostRelevant">最相关</string>
     <string name="topicChatMuteFailed">设置免打扰失败</string>
     <string name="topicChatMuteMessagesToggle">消息免打扰</string>
     <string name="topicChatMyProfile">我的资料</string>
@@ -4487,13 +4572,15 @@ Shall we meet in the garden tomorrow?
     <string name="topicChatPinnedPrefix" xml:space="preserve">置顶 | </string>
     <string name="topicChatPublish">发布</string>
     <string name="topicChatReopenTopic">重新打开话题</string>
-    <string name="topicChatReplyCount">{value1}  回复</string>
+    <plurals name="topicChatReplyCount">
+        <item quantity="other">{value1}  回复</item>
+    </plurals>
     <string name="topicChatSearch">搜索</string>
-    <string name="topicChatSelectSection">选择版块</string>
-    <string name="topicChatSelectTime">选择时间</string>
     <string name="topicChatSetPinnedFailed">设置置顶失败</string>
     <string name="topicChatShare">分享</string>
-    <string name="topicChatTopicCount">{value1} 个话题</string>
+    <plurals name="topicChatTopicCount">
+        <item quantity="other">{value1} 个话题</item>
+    </plurals>
     <string name="topicChatTopicTitle">话题</string>
     <string name="topicChatUsers">用户</string>
     <string name="topicPostContentActionFailed">按钮操作失败</string>
@@ -4561,15 +4648,15 @@ Shall we meet in the garden tomorrow?
     <string name="translationSettingsAiPromptCustom">自定义</string>
     <string name="translationSettingsAiPromptDefault">默认</string>
     <string name="translationSettingsAiPromptDescription">编辑发送给 AI 的指令。源语言、目标语言、最近上下文和当前消息会自动作为结构化数据添加。</string>
-    <string name="translationSettingsAiPromptEmpty">翻译提示词不能为空。</string>
     <string name="translationSettingsAiPromptReset">恢复默认</string>
-    <string name="translationSettingsAiPromptSave">保存提示词</string>
     <string name="translationSettingsAiProvider">AI 提供商</string>
     <string name="translationSettingsAiSection">AI 翻译</string>
     <string name="translationSettingsDisplayStyle">译文显示方式</string>
     <string name="translationSettingsDoNotTranslate">不翻译</string>
     <string name="translationSettingsFallbackDescription">将从上到下依次尝试已启用的选项。</string>
-    <string name="translationSettingsLanguageCount">{value1} 种语言</string>
+    <plurals name="translationSettingsLanguageCount">
+        <item quantity="other">{value1} 种语言</item>
+    </plurals>
     <string name="translationSettingsNone">无</string>
     <string name="translationSettingsOptionUnavailable">配置完成或此设备支持后才能使用。</string>
     <string name="translationSettingsOptionsSection">翻译选项</string>
@@ -4718,4 +4805,203 @@ Shall we meet in the garden tomorrow?
     <string name="proxyReconnectIntervalValue">{value1} 秒</string>
     <string name="proxyReconnectNow">立即重连</string>
     <string name="proxyReconnectCountdown">{value1} 秒后自动重连</string>
+    <string name="accountNoticeAppeal">申诉</string>
+    <string name="accountNoticeBotConnected">你的账号连接了一个机器人</string>
+    <string name="accountNoticeDisconnect">不是我，断开连接</string>
+    <string name="accountNoticeFrozen">此账号已被冻结</string>
+    <string name="accountNoticeFrozenDeletion">你可以查看消息，但不能发送。如不申诉，账号将于 {value1} 被删除。</string>
+    <string name="accountNoticeFrozenMessage">你可以查看消息，但不能发送。</string>
+    <string name="accountNoticeLoggedOutMessage">其他人可能拿到了你的登录验证码。请勿将验证码告诉任何人，并开启两步验证。</string>
+    <string name="accountNoticeLoggedOutTitle">已将该设备退出登录</string>
+    <string name="accountNoticeNewLogin">你的账号有新的登录</string>
+    <string name="accountNoticeNewLoginFor">{value1} 有新的登录</string>
+    <string name="accountNoticeNotMe">不是我，将其退出</string>
+    <string name="accountNoticeTermsAge">同意即表示你确认自己已年满 {value1} 岁。</string>
+    <string name="accountNoticeTermsAgree">同意</string>
+    <string name="accountNoticeTermsDeclineMessage">不同意条款将无法保留 Telegram 账号。你可以稍后再决定，或删除账号。</string>
+    <string name="accountNoticeTermsDeclineTitle">拒绝新的条款？</string>
+    <string name="accountNoticeTermsTitle">新的服务条款</string>
+    <string name="accountNoticeWasMe">是我</string>
+    <string name="accountSecurityPasswordPending">密码尚未生效。请输入发送到 {value1} 的验证码。</string>
+    <plurals name="addMembersNotAllowed">
+        <item quantity="other">由于对方的隐私设置，有 {count} 人未能添加。</item>
+    </plurals>
+    <string name="botLoginQuestion">登录 {value1}？</string>
+    <string name="botPasswordExplain">{value1} 需要你的两步验证密码才能继续。密码由 Telegram 验证，机器人无法看到。</string>
+    <string name="botShareChatAddsBot">如果机器人不在此聊天中，将会被加入。</string>
+    <string name="botShareChatMakesAdmin">机器人还将成为此聊天的管理员。</string>
+    <string name="botShareChatQuestion">将“{value1}”分享给 {value2}？</string>
+    <plurals name="botShareLimit">
+        <item quantity="other">最多可选择 {count} 人。</item>
+    </plurals>
+    <string name="botShareNoChats">没有适合此机器人的聊天。</string>
+    <string name="botShareWith">分享给 {value1}</string>
+    <string name="chatJumpToLatest">最新消息</string>
+    <plurals name="chatMembersOnline">
+        <item quantity="other">{count} 人在线</item>
+    </plurals>
+    <string name="chatNoticeBlockQuestion">屏蔽 {value1}？</string>
+    <string name="chatNoticeBlocked">你已屏蔽此人。</string>
+    <string name="chatNoticeBotInvite">有人邀请你使用此机器人。</string>
+    <string name="chatNoticeJoinRequestAdmin">{value1} 是你申请加入的“{value2}”的管理员。</string>
+    <plurals name="chatNoticeJoinRequests">
+        <item quantity="other">{count} 个加入请求</item>
+    </plurals>
+    <string name="chatNoticeLiveStream">频道直播进行中</string>
+    <string name="chatNoticeVideoChat">视频通话进行中</string>
+    <string name="chatReportPickMessage">Telegram 需要知道是哪条消息。请打开该消息的菜单，选择“{value1}”。</string>
+    <string name="chatSearchOlderMessages">搜索更早的消息</string>
+    <string name="chatSelectMessage">选择消息</string>
+    <string name="chatServiceActor">{value1}：{value2}</string>
+    <string name="chatUserAddedUsers">{value1} 邀请 {value2} 加入了群聊</string>
+    <string name="chatUserRemovedUser">{value1} 将 {value2} 移出了群聊</string>
+    <plurals name="composerAttachmentsLeftOut">
+        <item quantity="other">有 {value1} 个文件未添加，最多可添加 {value2} 个。</item>
+    </plurals>
+    <plurals name="composerSendFilesQuestion">
+        <item quantity="other">将 {value1} 个文件发送给“{value2}”？</item>
+    </plurals>
+    <string name="callCameraNotAllowed">请在系统设置中允许摄像头权限</string>
+    <string name="folderInviteDone">分组已添加</string>
+    <string name="folderInviteExplain">将加入你选择的聊天，并把它们放入此分组。</string>
+    <plurals name="folderInviteJoin">
+        <item quantity="other">加入 {count} 个聊天</item>
+    </plurals>
+    <string name="folderInviteNothingNew">你已有此分组及其全部聊天。</string>
+    <string name="globalThemeCustomColor">自定义颜色</string>
+    <string name="groupAdministrationStatAverageStoryViews">动态平均浏览量</string>
+    <string name="groupAdministrationStatPeriod">{value1} – {value2}，与上一时段相比。</string>
+    <string name="groupManagementLogChangedSetting">修改了“{value1}”</string>
+    <string name="groupManagementLogStoppedPoll">结束了投票</string>
+    <string name="groupManagementLogTurnedOff">关闭了“{value1}”</string>
+    <string name="groupManagementLogTurnedOn">开启了“{value1}”</string>
+    <string name="imageEditOpenFailed">无法打开此图片</string>
+    <string name="linkHandlerAuctionEnded">已结束</string>
+    <string name="liveLocation">实时位置</string>
+    <string name="liveLocationEnded">已停止共享</string>
+    <string name="liveLocationNoEnd">持续共享，直到停止</string>
+    <string name="liveLocationPreview">[实时位置]</string>
+    <string name="liveLocationUntil">共享至 {value1}</string>
+    <string name="locationPickerMyLocation">我的位置</string>
+    <string name="loginEmailExplain">Telegram 会将登录验证码发送到此邮箱，没有短信也能登录。</string>
+    <string name="loginEmailExplainCurrent">登录验证码会发送到 {value1}。如需更改，请输入其他邮箱。</string>
+    <string name="loginEmailSaved">登录邮箱已保存</string>
+    <string name="loginEmailTitle">登录邮箱</string>
+    <string name="mapCredit">© OpenStreetMap</string>
+    <string name="messageFactCheck">事实核查</string>
+    <string name="messageNotPlayed">尚未播放</string>
+    <string name="messageSendOptionsLess">减少</string>
+    <string name="messageSendOptionsMore">增加</string>
+    <string name="messageStatusRead">已读</string>
+    <string name="messageStatusSent">已发送</string>
+    <string name="menuServices">服务</string>
+    <string name="menuHideApp">隐藏 Mithka</string>
+    <string name="menuHideOthers">隐藏其他</string>
+    <string name="menuShowAll">全部显示</string>
+    <string name="menuShowApp">显示 Mithka</string>
+    <string name="menuQuitApp">退出 Mithka</string>
+    <string name="menuEdit">编辑</string>
+    <string name="menuUndo">撤销</string>
+    <string name="menuRedo">重做</string>
+    <string name="menuCloseWindow">关闭窗口</string>
+    <string name="menuCut">剪切</string>
+    <string name="menuPaste">粘贴</string>
+    <string name="menuPasteMatchStyle">粘贴并匹配样式</string>
+    <string name="menuSelectAll">全选</string>
+    <string name="menuView">显示</string>
+    <string name="menuWindow">窗口</string>
+    <string name="menuMinimize">最小化</string>
+    <string name="menuZoom">缩放</string>
+    <string name="menuBringAllToFront">前置全部窗口</string>
+    <string name="menuHelp">帮助</string>
+    <string name="miniAppRemoveEmojiStatus">移除你的表情状态？</string>
+    <string name="miniAppSetEmojiStatus">使用 {value1} 推荐的表情状态？</string>
+    <string name="momentsComments">评论</string>
+    <string name="momentsLike">赞</string>
+    <string name="paidReaction">星星回应</string>
+    <string name="paidReactionViewOnly">星星回应在这里只能查看，不能发送</string>
+    <string name="paymentReceipt">收据</string>
+    <string name="peerTrustFake">假冒</string>
+    <string name="peerTrustFakeExplain">许多人举报此处冒充知名人士或机构。</string>
+    <string name="peerTrustScam">诈骗</string>
+    <string name="peerTrustScamExplain">许多人举报此处涉嫌诈骗。如果对方向你要钱，请务必小心。</string>
+    <string name="peerTrustVerified">已认证</string>
+    <string name="pollComposerCorrectAnswer">正确答案</string>
+    <string name="privacySessionUnconfirmed">新登录，尚未确认</string>
+    <string name="reminderLoginEmailAdd">添加邮箱</string>
+    <string name="reminderLoginEmailTitle">添加登录邮箱</string>
+    <string name="reminderPasswordForgotten">忘记了</string>
+    <string name="reminderPasswordMessage">下次登录时需要用到。</string>
+    <string name="reminderPasswordRight">密码正确</string>
+    <string name="reminderPasswordTitle">你还记得两步验证密码吗？</string>
+    <string name="reminderPhoneMessage">如果号码已停用，你可能会无法登录账号。</string>
+    <string name="reminderPhoneTitle">{value1} 还是你的号码吗？</string>
+    <string name="reminderPhoneYes">是</string>
+    <string name="reminderSetPasswordMessage">这样仅凭登录验证码就无法登录。</string>
+    <string name="reminderSetPasswordTitle">设置密码保护账号</string>
+    <string name="sharedContactNotOnTelegram">此号码尚未注册 Telegram</string>
+    <string name="stickerStudioReorderHintDesktop">拖动表情可调整顺序。</string>
+    <string name="storyAuthoringPartlyPublished">已发布 {value1} 条，随后中断：{value2}</string>
+    <string name="storyUploadFailed">快拍未发布</string>
+    <plurals name="storyUploading">
+        <item quantity="other">正在上传 {count} 条快拍…</item>
+    </plurals>
+    <string name="tdMessageAppDataReceived">已收到来自“{value1}”的数据</string>
+    <string name="tdMessageAppDataSent">已将“{value1}”的数据发送给机器人</string>
+    <string name="tdMessageBotCreated">创建了机器人</string>
+    <string name="tdMessageBotInvited">邀请你使用此机器人</string>
+    <string name="tdMessageBotMayWrite">已允许此机器人发送消息</string>
+    <plurals name="tdMessageChecklistAdded">
+        <item quantity="other">在清单中添加了 {count} 项任务</item>
+    </plurals>
+    <plurals name="tdMessageChecklistDone">
+        <item quantity="other">完成了 {count} 项任务</item>
+    </plurals>
+    <plurals name="tdMessageChecklistUndone">
+        <item quantity="other">将 {count} 项任务标为未完成</item>
+    </plurals>
+    <string name="tdMessageExpiredVideoMessage">[视频消息已过期]</string>
+    <string name="tdMessageExpiredVoice">[语音消息已过期]</string>
+    <string name="tdMessageFreeByLink">已通过个人链接免费发送消息</string>
+    <string name="tdMessageGameScore">在游戏中获得 {value1} 分</string>
+    <string name="tdMessageGeneralTopicHidden">“常规”话题已隐藏</string>
+    <string name="tdMessageGeneralTopicShown">“常规”话题已重新显示</string>
+    <string name="tdMessageGroupCall">群语音通话</string>
+    <string name="tdMessageGroupCallMissed">未接群语音通话</string>
+    <string name="tdMessageInvitedToVideoChat">邀请了成员加入视频通话</string>
+    <string name="tdMessageJoinedFromCommunity">从社群加入</string>
+    <string name="tdMessageOwnerChanged">此聊天的群主已更换</string>
+    <string name="tdMessageOwnerLeft">群主已退出此聊天</string>
+    <string name="tdMessagePaid">已支付 {value1}</string>
+    <plurals name="tdMessagePaidMessagesRefunded">
+        <item quantity="other">已退回 {count} 条付费消息的费用</item>
+    </plurals>
+    <string name="tdMessagePassportData">分享了 Telegram Passport 数据</string>
+    <string name="tdMessagePaymentReceived">已收到付款：{value1}</string>
+    <string name="tdMessagePaymentRefunded">付款已退回：{value1}</string>
+    <string name="tdMessagePollOptionAdded">在投票中添加了“{value1}”</string>
+    <string name="tdMessagePollOptionDeleted">从投票中移除了“{value1}”</string>
+    <string name="tdMessageProtectionOffRequested">请求关闭内容保护</string>
+    <string name="tdMessageProximity">已靠近至 {value1} 米以内</string>
+    <string name="tdMessageScreenshotTaken">有人截取了屏幕</string>
+    <string name="tdMessageSharedChat">向机器人分享了聊天</string>
+    <string name="tdMessageSharedPeople">向机器人分享了用户</string>
+    <string name="tdMessageSuggestedBirthday">建议了生日日期</string>
+    <string name="tdMessageSuggestedPhoto">推荐了一张头像</string>
+    <string name="tdMessageVideoChatScheduled">视频通话已预约：{value1}</string>
+    <string name="tdMessageWalletRequest">{value1} 请求连接钱包</string>
+    <string name="telegramInvoiceCheckoutTipLimit">小费最多为 {value1}。</string>
+    <string name="topicChatViewAsChat">以聊天形式查看</string>
+    <string name="topicSearchNothing">未找到话题或消息</string>
+    <string name="topicSearchPrompt">搜索此群聊的话题和消息</string>
+    <string name="unreadPollVotes">新的投票</string>
+    <string name="videoNotePaused">已暂停 · {value1}</string>
+    <string name="webLoginAllowMessages">允许给我发消息</string>
+    <string name="webLoginAs">账号：{value1}</string>
+    <string name="webLoginDone">已登录</string>
+    <string name="webLoginExplain">对方将获得你的姓名、用户名和头像。如果不是你本人操作，请点“取消”。</string>
+    <string name="webLoginNoCode">都不是</string>
+    <string name="webLoginPickCode">网站上显示的是哪个验证码？</string>
+    <string name="webLoginSharePhone">分享我的手机号码</string>
+    <string name="webLoginUnverifiedApp">未经验证的应用</string>
 </resources>

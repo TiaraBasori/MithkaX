@@ -32,6 +32,7 @@ import 'app_icons.dart';
 import 'app_interactive_surface.dart';
 import 'desktop_affordances.dart';
 import 'desktop_content_constraint.dart';
+import 'labeled_tap.dart';
 import 'settings_window_chrome.dart';
 
 /// Marks only the first route hosted by the settings split-detail pane.
@@ -355,8 +356,9 @@ class SettingsSearchField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.textInputAction = TextInputAction.search,
-    this.compact = false,
+    this.compact,
     this.onWhite = false,
+    this.autofocus = false,
   });
 
   final String hintText;
@@ -365,14 +367,18 @@ class SettingsSearchField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final TextInputAction textInputAction;
-  final bool compact;
+
+  /// The pointer-sized field. Follows the platform unless said otherwise.
+  final bool? compact;
 
   /// The field rests on a white page rather than the grey settings one.
   final bool onWhite;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final compact = this.compact ?? isDesktopTargetPlatform();
     final fontSize = compact ? 13.0 : AppTextSize.callout;
     final iconSize = compact ? 16.0 : AppMetric.searchIcon;
     final scaledLineHeight =
@@ -408,6 +414,8 @@ class SettingsSearchField extends StatelessWidget {
                 key: const ValueKey('settings-search-field'),
                 controller: controller,
                 focusNode: focusNode,
+                autofocus: autofocus,
+                autocorrect: false,
                 textInputAction: textInputAction,
                 onChanged: onChanged,
                 onSubmitted: onSubmitted,
@@ -429,7 +437,7 @@ class SettingsSearchField extends StatelessWidget {
                 builder: (context, value, _) => value.text.isEmpty
                     ? const SizedBox.shrink()
                     : AppInteractiveSurface(
-                        semanticLabel: AppStringKeys.countryPickerCancel.l10n(
+                        semanticLabel: AppStringKeys.desktopSearchClear.l10n(
                           context,
                         ),
                         onTap: () {
@@ -492,6 +500,44 @@ class SettingsHeaderAction extends StatelessWidget {
                   weight: AppTextWeight.medium,
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// Icon action for the trailing side of a page header: one size, one colour,
+/// one target, whatever the page.
+class HeaderIconAction extends StatelessWidget {
+  const HeaderIconAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final AppIconData icon;
+  final String label;
+
+  /// Null while the page is busy.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return LabeledTap(
+      label: label.l10n(context),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: SizedBox.square(
+        dimension: 36,
+        child: Center(
+          child: AppIcon(
+            icon,
+            // The plus has more air around it than the other glyphs.
+            size: icon == HeroAppIcons.plus ? 23 : 19,
+            color: onTap == null ? c.textTertiary : c.textPrimary,
+          ),
+        ),
       ),
     );
   }
@@ -1408,9 +1454,11 @@ class SettingsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: effectiveChildren,
+      child: CardHoverTint(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: effectiveChildren,
+        ),
       ),
     );
     return margin == null ? card : Padding(padding: margin!, child: card);
@@ -1507,7 +1555,7 @@ class SettingsPanel extends StatelessWidget {
         color: context.colors.card,
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
-      child: child,
+      child: CardHoverTint(child: child),
     );
     return margin == null ? panel : Padding(padding: margin!, child: panel);
   }
@@ -1592,6 +1640,9 @@ class SettingsRow extends StatelessWidget {
   final String value;
   final Widget? leading;
   final VoidCallback? onTap;
+
+  /// An arrow only ever shows on a row that leads somewhere: without [onTap]
+  /// there is none.
   final bool showChevron;
   final double height;
   final double leadingInset;
@@ -1630,9 +1681,7 @@ class SettingsRow extends StatelessWidget {
     return AppInteractiveSurface(
       enabled: enabled,
       onTap: enabled ? onTap : null,
-      // The neutral hover grey is nearly the page colour, which made a card
-      // holding one row look as if it had vanished.
-      hoverColor: AppTheme.brand.withValues(alpha: 0.07),
+      hoverColor: CardHoverTint.color,
       toggled: onTap == null ? null : trailingSwitch?.value,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: ConstrainedBox(
@@ -1714,7 +1763,7 @@ class SettingsRow extends StatelessWidget {
                     ),
                   ),
               ],
-              if (showChevron) ...[
+              if (showChevron && onTap != null) ...[
                 SizedBox(width: pointerDense ? AppSpacing.sm : AppSpacing.md),
                 AppIcon(
                   HeroAppIcons.chevronRight,
@@ -1826,6 +1875,71 @@ class SettingsFieldRow extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A text field that fills a [SettingsPanel]: one line, or a taller box when
+/// [minLines] asks for it. The panel names it, so it carries only a hint.
+class SettingsTextBox extends StatelessWidget {
+  const SettingsTextBox({
+    super.key,
+    required this.controller,
+    this.hint = '',
+    this.prefix = '',
+    this.maxLength,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+
+  /// Always shown in front of the text and not part of it: "@", "/".
+  final String prefix;
+  final int? maxLength;
+  final int minLines;
+  final int maxLines;
+  final bool autofocus;
+
+  static const double _inset = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final field = TextField(
+      controller: controller,
+      autofocus: autofocus,
+      autocorrect: maxLines > 1,
+      maxLength: maxLength,
+      minLines: minLines,
+      maxLines: maxLines,
+      style: SettingsMetrics.title(c.textPrimary),
+      cursorColor: AppTheme.brand,
+      decoration: InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        counterText: '',
+        contentPadding: EdgeInsetsDirectional.fromSTEB(
+          prefix.isEmpty ? _inset : AppSpacing.xs,
+          _inset,
+          _inset,
+          _inset,
+        ),
+        hintText: hint.l10n(context),
+        hintStyle: SettingsMetrics.title(c.textTertiary),
+      ),
+    );
+    if (prefix.isEmpty) return field;
+    return Row(
+      children: [
+        const SizedBox(width: _inset),
+        ExcludeSemantics(
+          child: Text(prefix, style: SettingsMetrics.title(c.textSecondary)),
+        ),
+        Expanded(child: field),
+      ],
+    );
+  }
 }
 
 enum SettingsButtonKind { primary, secondary, destructive }
@@ -2294,9 +2408,15 @@ class _AppActivityIndicatorState extends State<AppActivityIndicator>
 /// A bright arc over a faint full ring. The spinner used to be the
 /// refresh icon turning, which reads as a button.
 class _ActivityRingPainter extends CustomPainter {
-  const _ActivityRingPainter(this.color);
+  const _ActivityRingPainter(
+    this.color, {
+    this.start = 0,
+    this.sweep = math.pi * 0.75,
+  });
 
   final Color color;
+  final double start;
+  final double sweep;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2313,12 +2433,12 @@ class _ActivityRingPainter extends CustomPainter {
       false,
       paint..color = color.withValues(alpha: color.a * 0.18),
     );
-    canvas.drawArc(rect, 0, math.pi * 0.75, false, paint..color = color);
+    canvas.drawArc(rect, start, sweep, false, paint..color = color);
   }
 
   @override
   bool shouldRepaint(_ActivityRingPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.sweep != sweep;
 }
 
 /// A frosted glass medallion painted above the transcript while a message
@@ -2433,16 +2553,63 @@ class _StaticWaitingRing extends StatelessWidget {
   );
 }
 
-/// Project-owned determinate progress track.
-class AppProgressBar extends StatelessWidget {
-  const AppProgressBar({super.key, required this.value, this.height = 3});
-
-  final double value;
-  final double height;
+/// How far something has come, as a ring; [value] null turns like
+/// [AppActivityIndicator] until there is a number.
+class AppProgressRing extends StatelessWidget {
+  const AppProgressRing({
+    super.key,
+    required this.value,
+    required this.size,
+    this.color,
+  });
+  final double? value;
+  final double size;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final progress = value.clamp(0.0, 1.0);
+    final progress = value?.clamp(0.0, 1.0);
+    if (progress == null) return AppActivityIndicator(size: size, color: color);
+    return Semantics(
+      value: '${(progress * 100).round()}%',
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: _ActivityRingPainter(
+          color ?? context.colors.linkBlue,
+          start: -math.pi / 2,
+          sweep: math.pi * 2 * progress,
+        ),
+      ),
+    );
+  }
+}
+
+/// Project-owned progress track. Without a [value] a short piece runs along
+/// it: something is happening, and nobody knows yet how much is left.
+class AppProgressBar extends StatelessWidget {
+  const AppProgressBar({
+    super.key,
+    required this.value,
+    this.height = 3,
+    this.color,
+    this.trackColor,
+  });
+
+  final double? value;
+  final double height;
+  final Color? color;
+  final Color? trackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = value?.clamp(0.0, 1.0);
+    if (progress == null) {
+      return _RunningBar(
+        height: height,
+        color: color ?? context.colors.linkBlue,
+        trackColor: trackColor ?? context.colors.divider,
+      );
+    }
     return Semantics(
       value: '${(progress * 100).round()}%',
       child: ClipRRect(
@@ -2453,13 +2620,15 @@ class AppProgressBar extends StatelessWidget {
             builder: (context, constraints) => Stack(
               children: [
                 Positioned.fill(
-                  child: ColoredBox(color: context.colors.divider),
+                  child: ColoredBox(
+                    color: trackColor ?? context.colors.divider,
+                  ),
                 ),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
                   width: constraints.maxWidth * progress,
-                  color: context.colors.linkBlue,
+                  color: color ?? context.colors.linkBlue,
                 ),
               ],
             ),
@@ -2468,6 +2637,92 @@ class AppProgressBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RunningBar extends StatefulWidget {
+  const _RunningBar({
+    required this.height,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double height;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  State<_RunningBar> createState() => _RunningBarState();
+}
+
+class _RunningBarState extends State<_RunningBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: AppStrings.t(AppStringKeys.topicChatLoading),
+    // Own layer, or the page around it is painted again with every frame.
+    child: RepaintBoundary(
+      child: SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _RunningBarPainter(
+            _controller,
+            color: widget.color,
+            trackColor: widget.trackColor,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _RunningBarPainter extends CustomPainter {
+  _RunningBarPainter(
+    this.position, {
+    required this.color,
+    required this.trackColor,
+  }) : super(repaint: position);
+
+  final Animation<double> position;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
+    canvas
+      ..clipRRect(shape)
+      ..drawRRect(shape, Paint()..color = trackColor);
+    final length = size.width * 0.32;
+    final start =
+        Curves.easeInOut.transform(position.value) * (size.width + length) -
+        length;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(start, 0, length, size.height),
+        Radius.circular(size.height / 2),
+      ),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RunningBarPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.trackColor != trackColor;
 }
 
 /// Project-owned single-value scrubber with pointer, keyboard and assistive
@@ -2483,14 +2738,28 @@ class AppValueScrubber extends StatelessWidget {
     this.semanticValue,
     this.semanticValueFormatter,
     this.step,
+    this.divisions,
     this.compact = false,
     this.focusNode,
+    this.onChangeEnd,
+    this.color,
+    this.trackColor,
   });
 
   final double value;
   final double min;
   final double max;
-  final ValueChanged<double> onChanged;
+
+  /// Null shows the value and takes no input.
+  final ValueChanged<double>? onChanged;
+
+  /// Once a drag, a click or a key press is through.
+  final ValueChanged<double>? onChangeEnd;
+
+  /// Lets the thumb rest only on this many even steps.
+  final int? divisions;
+  final Color? color;
+  final Color? trackColor;
   final String semanticLabel;
   final String? semanticValue;
   final String Function(double value)? semanticValueFormatter;
@@ -2500,6 +2769,14 @@ class AppValueScrubber extends StatelessWidget {
   /// Slimmer track and thumb, for a scrubber sitting inline in a toolbar.
   final bool compact;
 
+  /// One step up or down, as an arrow key does.
+  void adjust(int direction) {
+    final step = this.step ?? math.max(0.000001, max - min) / (divisions ?? 20);
+    final next = (value + step * direction).clamp(min, max);
+    onChanged?.call(next);
+    onChangeEnd?.call(next);
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -2507,7 +2784,19 @@ class AppValueScrubber extends StatelessWidget {
       final progress = ((value - min) / range).clamp(0.0, 1.0);
       final thumbRadius = compact ? 6.0 : 9.0;
       final trackWidth = math.max(1.0, constraints.maxWidth - thumbRadius * 2);
-      final adjustment = step ?? range / 20;
+      final divisions = this.divisions;
+      final adjustment = step ?? range / (divisions ?? 20);
+      final onChanged = this.onChanged;
+      var latest = value;
+      void change(double next) {
+        final steps = divisions;
+        final snapped = steps == null
+            ? next
+            : min + ((next - min) / range * steps).round() * range / steps;
+        latest = snapped.clamp(min, max);
+        onChanged?.call(latest);
+      }
+
       final decreased = (value - adjustment).clamp(min, max);
       final increased = (value + adjustment).clamp(min, max);
       String fallbackValue(double next) =>
@@ -2515,14 +2804,17 @@ class AppValueScrubber extends StatelessWidget {
       String formattedValue(double next) =>
           semanticValueFormatter?.call(next) ?? fallbackValue(next);
 
-      void updateFromOffset(double dx) => onChanged(
+      void updateFromOffset(double dx) => change(
         min + ((dx - thumbRadius) / trackWidth).clamp(0.0, 1.0) * range,
       );
-      void adjust(int direction) =>
-          onChanged((value + adjustment * direction).clamp(min, max));
+      void adjust(int direction) {
+        change((value + adjustment * direction).clamp(min, max));
+        onChangeEnd?.call(latest);
+      }
 
       return FocusableActionDetector(
         focusNode: focusNode,
+        enabled: onChanged != null,
         shortcuts: _scrubberShortcuts,
         actions: <Type, Action<Intent>>{
           _ScrubberAdjustIntent: CallbackAction<_ScrubberAdjustIntent>(
@@ -2538,14 +2830,29 @@ class AppValueScrubber extends StatelessWidget {
           value: semanticValue ?? formattedValue(value),
           increasedValue: formattedValue(increased),
           decreasedValue: formattedValue(decreased),
-          onIncrease: () => adjust(1),
-          onDecrease: () => adjust(-1),
+          onIncrease: onChanged == null ? null : () => adjust(1),
+          onDecrease: onChanged == null ? null : () => adjust(-1),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onTapDown: (event) => updateFromOffset(event.localPosition.dx),
-            onHorizontalDragUpdate: (event) =>
-                updateFromOffset(event.localPosition.dx),
+            onTapDown: onChanged == null
+                ? null
+                : (event) => updateFromOffset(event.localPosition.dx),
+            onTapUp: onChanged == null
+                ? null
+                : (event) {
+                    updateFromOffset(event.localPosition.dx);
+                    onChangeEnd?.call(latest);
+                  },
+            onHorizontalDragUpdate: onChanged == null
+                ? null
+                : (event) => updateFromOffset(event.localPosition.dx),
+            onHorizontalDragEnd: onChanged == null
+                ? null
+                : (event) {
+                    updateFromOffset(event.localPosition.dx);
+                    onChangeEnd?.call(latest);
+                  },
             child: SizedBox(
               height: compact ? 44 : 48,
               child: Stack(
@@ -2557,7 +2864,7 @@ class AppValueScrubber extends StatelessWidget {
                     child: Container(
                       height: compact ? 3 : 4,
                       decoration: BoxDecoration(
-                        color: context.colors.divider,
+                        color: trackColor ?? context.colors.divider,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -2568,7 +2875,7 @@ class AppValueScrubber extends StatelessWidget {
                     child: Container(
                       height: compact ? 3 : 4,
                       decoration: BoxDecoration(
-                        color: AppTheme.brand,
+                        color: color ?? AppTheme.brand,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -2579,7 +2886,7 @@ class AppValueScrubber extends StatelessWidget {
                       width: compact ? 12 : 18,
                       height: compact ? 12 : 18,
                       decoration: BoxDecoration(
-                        color: AppTheme.brand,
+                        color: color ?? AppTheme.brand,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: context.colors.card,

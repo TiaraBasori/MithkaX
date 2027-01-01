@@ -743,9 +743,23 @@ class ChatMessageSearchController extends ChangeNotifier {
 
   /// Drops the sender filter picked from the From chip.
   void clearSender() {
-    if (_disposed || _committedSender == null) return;
+    if (_disposed || senderUserId == null) return;
     _committedSender = null;
-    _restart();
+    focusNode.requestFocus();
+    _dropTypedFilter(ChatSearchTokenKind.from);
+  }
+
+  void _dropTypedFilter(ChatSearchTokenKind kind) {
+    final text = withoutTypedFilter(_query, kind);
+    if (text == _query) {
+      _restart();
+      return;
+    }
+    textController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    updateQuery(text);
   }
 
   void clear() {

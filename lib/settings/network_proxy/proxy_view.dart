@@ -35,6 +35,7 @@ import '../../components/app_confirm_dialog.dart';
 import '../../components/app_dialog.dart';
 import '../../components/app_icons.dart';
 import '../../components/app_interactive_surface.dart';
+import '../../components/error_toast.dart';
 import '../../components/settings_selection_row.dart';
 import '../../components/toast.dart';
 import '../../components/ui_components.dart';
@@ -681,7 +682,9 @@ class _ProxyViewState extends State<ProxyView> {
     try {
       await owner.query({'@type': 'removeProxy', 'proxy_id': id});
       removedNow = true;
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) showErrorToast(context, error);
+    }
     if (removedNow &&
         removed.isNotEmpty &&
         _isOwnerCurrent(owner, ownerGeneration)) {

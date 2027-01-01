@@ -28,6 +28,7 @@ import '../settings/privacy_security/keyword_blocker.dart';
 import '../settings/privacy_security/message_filter_settings.dart';
 import '../tdlib/chat_membership.dart';
 import '../tdlib/json_helpers.dart';
+import '../tdlib/peer_trust.dart';
 import '../tdlib/td_client.dart';
 import '../tdlib/td_models.dart';
 import '../tdlib/td_user_index.dart';
@@ -435,7 +436,7 @@ class ChatListViewModel extends ChangeNotifier {
   final Map<int, String?> _lastSenderKeys = {};
   final Set<String> _resolvingSenders = {};
   final Set<int> _resolvingPeers = {};
-  final Set<int> _resolvingForums = {};
+  final Set<int> _resolvingSupergroups = {};
   final Set<int> _resolvingFolders = {};
   final Map<int, CommunitySummary> _communities = {};
   final Map<int, int> _communityByChat = {};
@@ -2607,6 +2608,8 @@ class ChatListViewModel extends ChangeNotifier {
           'updateChatUnreadMentionCount',
           'updateMessageMentionRead',
           'updateChatUnreadReactionCount',
+          'updateChatUnreadPollVoteCount',
+          'updateMessageContainsUnreadPollVotes',
           'updateMessageUnreadReactions',
           'updateChatIsMarkedAsUnread',
           'updateChatTitle',
@@ -2810,6 +2813,17 @@ class ChatListViewModel extends ChangeNotifier {
         _scheduleBadgeRefresh(chatIds: [id]);
         _reevaluateMutedChatFolders(id);
 
+      case 'updateChatUnreadPollVoteCount':
+      case 'updateMessageContainsUnreadPollVotes':
+        final id = update.int64('chat_id');
+        if (id == null) return;
+        _mutate(
+          id,
+          (s) => s.unreadPollVoteCount =
+              update.integer('unread_poll_vote_count') ?? s.unreadPollVoteCount,
+        );
+        _scheduleBadgeRefresh(chatIds: [id]);
+
       case 'updateChatIsMarkedAsUnread':
         final id = update.int64('chat_id');
         if (id == null) return;
@@ -2860,6 +2874,7 @@ class ChatListViewModel extends ChangeNotifier {
             ? null
             : _chatBySupergroup[supergroupId];
         if (chatId == null || supergroup == null) return;
+        _applySupergroup(chatId, supergroup);
         final joined = isJoinedMemberStatus(supergroup.obj('status'));
         _joinedChatCache[chatId] = joined;
         if (allowTelegramTosViolations) {
@@ -3182,7 +3197,7 @@ class ChatListViewModel extends ChangeNotifier {
       lastMessageId: summary.lastMessageId,
     );
     _indexCommunityPeer(summary.id, raw);
-    _resolveForumIfNeeded(summary, raw);
+    _resolveSupergroup(summary, raw);
     _resolveCommunityIfNeeded(summary, raw);
     final cachedJoined = _joinedChatCache[summary.id];
     if (cachedJoined == false) {
@@ -3267,23 +3282,31 @@ class ChatListViewModel extends ChangeNotifier {
     _scheduleResort(chatId: summary.id);
   }
 
-  void _resolveForumIfNeeded(ChatSummary summary, Map<String, dynamic> raw) {
-    if (summary.isForum) return;
+  void _resolveSupergroup(ChatSummary summary, Map<String, dynamic> raw) {
     final type = raw.obj('type');
     if (type?.type != 'chatTypeSupergroup') return;
     final supergroupId = type?.int64('supergroup_id');
-    if (supergroupId == null || !_resolvingForums.add(summary.id)) return;
+    if (supergroupId == null || !_resolvingSupergroups.add(summary.id)) return;
     _client
         .query({'@type': 'getSupergroup', 'supergroup_id': supergroupId})
         .then((supergroup) {
           if (_disposed) return;
-          if (supergroup.boolean('is_forum') != true) return;
-          _mutate(summary.id, (s) => s.isForum = true);
-          // Changes how the row draws, not where it sorts.
-          _scheduleBadgeRefresh(chatIds: [summary.id]);
+          _applySupergroup(summary.id, supergroup);
         })
         .catchError((_) {})
-        .whenComplete(() => _resolvingForums.remove(summary.id));
+        .whenComplete(() => _resolvingSupergroups.remove(summary.id));
+  }
+
+  void _applySupergroup(int chatId, Map<String, dynamic> supergroup) {
+    final chat = _map[chatId] ?? _communityDirectoryChats[chatId];
+    if (chat == null) return;
+    final isForum = chat.isForum || (supergroup.boolean('is_forum') ?? false);
+    final trust = PeerTrust.of(supergroup);
+    if (chat.isForum == isForum && chat.trust == trust) return;
+    chat.isForum = isForum;
+    chat.trust = trust;
+    // Changes how the row draws, not where it sorts.
+    _scheduleBadgeRefresh(chatIds: [chatId]);
   }
 
   Future<bool> _isJoinedSummary(
@@ -4283,6 +4306,7 @@ class ChatListViewModel extends ChangeNotifier {
     final isBot = !isDeleted && TDParse.isBotUser(user);
     final supportsBotTopics = isBot && TDParse.botUserHasTopics(user);
     final isPremium = user.boolean('is_premium') ?? false;
+    final trust = PeerTrust.of(user);
     final isContact = user.boolean('is_contact') ?? false;
     final phoneNumber = user.str('phone_number');
     final accent = user.integer('accent_color_id') ?? -1;
@@ -4306,6 +4330,7 @@ class ChatListViewModel extends ChangeNotifier {
       if (chat.title == nextTitle &&
           chat.peerIsDeleted == isDeleted &&
           chat.peerIsPremium == isPremium &&
+          chat.trust == trust &&
           chat.peerIsContact == isContact &&
           chat.peerPhoneNumber == phoneNumber &&
           chat.peerAccentColorId == accent &&
@@ -4319,6 +4344,7 @@ class ChatListViewModel extends ChangeNotifier {
       chat.title = nextTitle;
       chat.peerIsDeleted = isDeleted;
       chat.peerIsPremium = isPremium;
+      chat.trust = trust;
       chat.peerIsContact = isContact;
       chat.peerPhoneNumber = phoneNumber;
       chat.peerAccentColorId = accent;

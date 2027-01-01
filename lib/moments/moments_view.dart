@@ -45,12 +45,15 @@ import '../chat/stickers/animated_sticker_view.dart';
 import '../chat/stickers/custom_emoji.dart';
 import '../chat/stickers/video_sticker_view.dart';
 import '../chats/chat_list_view_model.dart';
+import '../components/app_anchored_menu.dart';
 import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
 import '../components/app_text_selection_toolbar.dart';
 import '../components/desktop_content_constraint.dart';
 import '../components/discard_guard.dart';
 import '../components/drawer_avatar.dart';
+import '../components/empty_state.dart';
+import '../components/enter_to_send.dart';
 import '../components/labeled_tap.dart';
 import '../components/photo_avatar.dart';
 import '../components/root_tab_header.dart';
@@ -925,8 +928,7 @@ class _MomentsViewState extends State<MomentsView> {
     Widget? trailing,
   }) {
     final c = context.colors;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return AppInteractiveSurface(
       onTap: onTap,
       child: SizedBox(
         height: 50,
@@ -984,11 +986,13 @@ class _MomentsViewState extends State<MomentsView> {
             ),
           )
         else
-          Text(
-            newPosts,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 14, color: c.textSecondary),
+          Flexible(
+            child: Text(
+              newPosts,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: c.textSecondary),
+            ),
           ),
         const SizedBox(width: AppSpacing.sm),
         SizedBox(
@@ -2950,8 +2954,7 @@ class _ChannelMomentsViewState extends State<_ChannelMomentsFeed>
               children: [
                 // Muting filters which channels merge; one channel has none.
                 if (scoped == null && !view.forYou) ...[
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  AppInteractiveSurface(
                     onTap: _toggleNonMutedOnly,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 8, 0, 8),
@@ -2966,9 +2969,9 @@ class _ChannelMomentsViewState extends State<_ChannelMomentsFeed>
                   ),
                   const SizedBox(width: AppSpacing.lg),
                 ],
-                GestureDetector(
+                LabeledTap(
+                  label: AppStrings.t(AppStringKeys.groupAdminRefresh),
                   key: const ValueKey('moments-refresh-latest'),
-                  behavior: HitTestBehavior.opaque,
                   onTap: _refreshingLatest ? null : _refreshLatest,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 8, 0, 8),
@@ -2981,8 +2984,8 @@ class _ChannelMomentsViewState extends State<_ChannelMomentsFeed>
                 ),
                 const SizedBox(width: AppSpacing.lg),
                 if (!view.forYou)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  LabeledTap(
+                    label: AppStrings.t(AppStringKeys.topicChatSearch),
                     onTap: _openSearch,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 0, 8),
@@ -3181,8 +3184,9 @@ class _ChannelMomentsViewState extends State<_ChannelMomentsFeed>
                   const SizedBox(width: 18),
                   AppIcon(HeroAppIcons.at, size: 24, color: c.textPrimary),
                   const Spacer(),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  LabeledTap(
+                    label: AppStrings.t(AppStringKeys.confirmCancel),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     onTap: () {
                       setState(() => _replyPost = null);
                       _replyFocus.unfocus();
@@ -3206,27 +3210,32 @@ class _ChannelMomentsViewState extends State<_ChannelMomentsFeed>
                 child: Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: EnterToSend(
                         controller: _replyController,
-                        focusNode: _replyFocus,
-                        minLines: 1,
-                        maxLines: 3,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _sendQuickReply(),
-                        style: TextStyle(fontSize: 16, color: c.textPrimary),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          isCollapsed: true,
-                          hintText: AppStrings.t(
-                            AppStringKeys.momentsReplyToPlaceholder,
-                            {'value1': post.channel.title},
+                        onSend: _sendQuickReply,
+                        child: TextField(
+                          controller: _replyController,
+                          focusNode: _replyFocus,
+                          minLines: 1,
+                          maxLines: 3,
+                          textInputAction: EnterToSend.action,
+                          onSubmitted: (_) => _sendQuickReply(),
+                          style: TextStyle(fontSize: 16, color: c.textPrimary),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            isCollapsed: true,
+                            hintText: AppStrings.t(
+                              AppStringKeys.momentsReplyToPlaceholder,
+                              {'value1': post.channel.title},
+                            ),
+                            hintStyle: TextStyle(color: c.textTertiary),
                           ),
-                          hintStyle: TextStyle(color: c.textTertiary),
                         ),
                       ),
                     ),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    LabeledTap(
+                      label: AppStrings.t(AppStringKeys.composerSend),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       onTap: _sendQuickReply,
                       child: Padding(
                         padding: const EdgeInsets.only(left: 10),
@@ -3293,6 +3302,9 @@ class MomentsViewModel extends ChangeNotifier {
   String selfName = '';
   TdFileRef? selfPhoto;
   bool loading = false;
+
+  /// The stories could not be asked for, which is not the same as none.
+  bool failed = false;
   final Map<int, StoryGroup> _map = {};
   int? _selfChatId;
   bool _started = false;
@@ -3311,6 +3323,7 @@ class MomentsViewModel extends ChangeNotifier {
   void refresh() {
     if (!_started) return;
     loading = true;
+    failed = false;
     notifyListeners();
     unawaited(_loadAll());
   }
@@ -3355,7 +3368,9 @@ class MomentsViewModel extends ChangeNotifier {
               'story_list': {'@type': 'storyListMain'},
             })
             .timeout(const Duration(seconds: 10));
-      } catch (_) {
+        failed = false;
+      } catch (error) {
+        if (i == 0) failed = !(error is TdError && error.code == 404);
         // 404 (all loaded), a timeout, or any error → stop paging. Crucially we
         // must still drop the spinner below so the tab can't hang on a black
         // loading screen forever.

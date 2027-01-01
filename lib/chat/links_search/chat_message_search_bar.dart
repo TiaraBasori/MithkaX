@@ -783,7 +783,7 @@ class ChatSearchNavigator extends StatelessWidget {
                     key: const ValueKey('chatSearchShowResults'),
                     semanticLabel:
                         (canContinue
-                                ? AppStringKeys.publicDiscoveryLoadMore
+                                ? AppStringKeys.chatSearchOlderMessages
                                 : AppStringKeys.chatSearchAllResults)
                             .l10n(context),
                     enabled: canShowResults || canContinue,
@@ -806,7 +806,11 @@ class ChatSearchNavigator extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyle.footnote(
-                                canShowResults ? c.textPrimary : c.textTertiary,
+                                canShowResults
+                                    ? c.textPrimary
+                                    : canContinue
+                                    ? AppTheme.brand
+                                    : c.textTertiary,
                               ),
                             ),
                           ),
@@ -850,7 +854,7 @@ String chatSearchStatusLabel(
     }
     return (controller.isLoadingMore
             ? AppStringKeys.chatSearchSearching
-            : AppStringKeys.publicDiscoveryLoadMore)
+            : AppStringKeys.chatSearchOlderMessages)
         .l10n(context);
   }
   if (controller.hasResults) {
@@ -1153,7 +1157,7 @@ class _ChatSearchResultsPaneState extends State<ChatSearchResultsPane> {
           child: Text(
             (controller.isLoadingMore
                     ? AppStringKeys.chatSearchSearching
-                    : AppStringKeys.publicDiscoveryLoadMore)
+                    : AppStringKeys.chatSearchOlderMessages)
                 .l10n(context),
             style: AppTextStyle.footnote(AppTheme.brand),
           ),
@@ -1162,7 +1166,19 @@ class _ChatSearchResultsPaneState extends State<ChatSearchResultsPane> {
     );
     if (!controller.hasResults) {
       if (controller.hasPartialCount) {
-        return Center(child: more());
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!controller.isLoadingMore)
+                Text(
+                  AppStringKeys.chatSearchNoMessagesFound.l10n(context),
+                  style: AppTextStyle.footnote(c.textTertiary),
+                ),
+              more(),
+            ],
+          ),
+        );
       }
       return Center(
         child: Padding(
