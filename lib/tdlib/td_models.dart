@@ -1828,10 +1828,10 @@ class MessageSummaryCard {
 
 /// A peer's presence as the avatar corner dot draws it.
 ///
-/// exteraless derives four colours from the user's status
+/// The reference client derives four colours from the user's status
 /// (`AndroidUtil.getOnlineColor`): online, and offline for under 15 / 30 / 60
 /// minutes. TDLib's coarser `userStatusRecently` / `LastWeek` / `LastMonth`
-/// carry no minute, so they draw nothing — the same way exteraless draws
+/// carry no minute, so they draw nothing — the same way the reference client draws
 /// nothing for a status without an expiry.
 enum AvatarPresence {
   none,

@@ -1206,7 +1206,7 @@ class ThemeController extends ChangeNotifier {
     // Viewer media facts are on by default, like the Swift reference setting.
     _mediaMetadataEnabled = _prefs.getBool(_mediaMetadataEnabledKey) ?? true;
     // Channel posts stretch to the full width only when the reader asks for it,
-    // the way exteraless and Nagram ship it: off by default.
+    // the way the reference client and Nagram ship it: off by default.
     _wideChannelPosts = _prefs.getBool(_wideChannelPostsKey) ?? false;
     // 盘古之白 changes how text reads, never what a message says, so all three
     // directions stay opt-in.
@@ -1511,7 +1511,7 @@ class ThemeController extends ChangeNotifier {
   bool _liquidGlassBottomBar = false;
   bool _replyQuoteSenderStyle = true;
 
-  /// exteraless's sticker-size value (4..20, default 14). One value drives both
+  /// The reference client's sticker-size value (4..20, default 14). One value drives both
   /// stickers and GIFs in the transcript; [stickerMediaScale] is the relative
   /// factor it maps to, so the stock look stays 1.0.
   double _stickerMediaSize = 14;
@@ -2016,7 +2016,7 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// exteraless `showOnlineStatus`, default off: the avatar corner dot.
+  /// The reference client `showOnlineStatus`, default off: the avatar corner dot.
   bool get showAvatarOnlineStatus => _showAvatarOnlineStatus;
 
   set showAvatarOnlineStatus(bool value) {
@@ -2107,14 +2107,14 @@ class ThemeController extends ChangeNotifier {
   bool get liquidGlassBottomBar => _liquidGlassBottomBar;
 
   /// Reply markers use the quoted author's name colour and emoji status,
-  /// exteraless's reply-line styling. Off renders a plain theme-coloured line.
+  /// The reference client's reply-line styling. Off renders a plain theme-coloured line.
   bool get replyQuoteSenderStyle => _replyQuoteSenderStyle;
 
   double get stickerMediaSize => _stickerMediaSize;
 
-  /// Relative size factor: 1.0 at exteraless's default 14. Its mobile formula
+  /// Relative size factor: 1.0 at the reference client's default 14. Its mobile formula
   /// spans `0.5 + (size - 14) / 30` of the viewport, so the same % swing is
-  /// `1 + (size - 14) / 15` here (0.2×..1.4×, exteraless's 2..20 range).
+  /// `1 + (size - 14) / 15` here (0.2×..1.4×, the reference client's 2..20 range).
   double get stickerMediaScale => 1 + (_stickerMediaSize - 14) / 15;
 
   /// Collapses the phone composer to one row and moves its tools into the

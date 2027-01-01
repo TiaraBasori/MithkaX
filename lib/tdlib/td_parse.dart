@@ -3875,7 +3875,7 @@ abstract final class TDParse {
   /// The avatar-dot presence of a TDLib `User.status`, optionally at a given
   /// unix time (tests pin [now]).
   ///
-  /// Mirrors exteraless `AndroidUtil.getOnlineColor`: online now, then a
+  /// Mirrors the reference client `AndroidUtil.getOnlineColor`: online now, then a
   /// yellow / orange / red dot for a last-seen within 15 / 30 / 60 minutes.
   /// The avatar-dot presence of a TDLib user. Bots never carry one — the
   /// reference client returns no colour for `user.bot` before it even reads the

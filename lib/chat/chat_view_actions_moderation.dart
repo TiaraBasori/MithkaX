@@ -710,7 +710,7 @@ extension _ChatViewActions on _ChatViewState {
   Future<void> _jumpToMessage(int messageId, {bool reply = false}) async {
     if (!mounted) return;
     // The media viewer names a destination, not a row the reader was reading,
-    // so there is no return target — exteraless passes `fromMessageId = 0`
+    // so there is no return target — the reference client passes `fromMessageId = 0`
     // there, and 0 clears the arrow's target.
     _captureJumpOrigin();
     _updateState(() => _setScrollTarget(messageId, forceNavigation: true));
@@ -2385,13 +2385,13 @@ extension _ChatViewActions on _ChatViewState {
     );
   }
 
-  /// exteraless asks before a message is pinned (ChatActivity `OPTION_PIN`):
+  /// The reference client asks before a message is pinned (ChatActivity `OPTION_PIN`):
   /// a centred dialog whose checkbox decides whether everyone is notified.
   ///
   /// Groups and supergroups default to notifying all members. A broadcast
   /// channel pins silently and has no choice to make. A private chat pins
   /// only on this account unless "also pin for the peer" is ticked, which is
-  /// exteraless's `PinAlsoFor` checkbox mapped to TDLib `only_for_self`.
+  /// The reference client's `PinAlsoFor` checkbox mapped to TDLib `only_for_self`.
   Future<({bool notify, bool onlyForSelf})?> _askPinOptions() async {
     final groupPin = _vm.isGroup;
     final privatePin = !_vm.isGroup && !_vm.isChannel;
@@ -2423,7 +2423,7 @@ extension _ChatViewActions on _ChatViewState {
   }
 }
 
-/// The two checkboxes exteraless puts inside its pin dialog. A StatefulWidget
+/// The two checkboxes the reference client puts inside its pin dialog. A StatefulWidget
 /// rather than a rebuild-free builder: the dialog lives in its own route, so
 /// the toggles must repaint themselves.
 class _PinDialogChoices extends StatefulWidget {
@@ -2524,7 +2524,7 @@ class _PinDialogChoicesState extends State<_PinDialogChoices> {
 }
 
 /// Double-tap on a message: the incoming/outgoing choice from the chat-view
-/// settings, ported from exteraless `ChatActivity.hasDoubleTap` /
+/// settings, ported from the reference client `ChatActivity.hasDoubleTap` /
 /// `onDoubleTap`.
 extension _ChatViewDoubleTap on _ChatViewState {
   /// The recognizer's callback for [message], or null when the double tap is
@@ -2547,7 +2547,7 @@ extension _ChatViewDoubleTap on _ChatViewState {
   ) {
     final canForward =
         _vm.canForwardContent || (_protectedCopyEnabled && !message.isService);
-    // exteraless refuses a double tap on service traffic except the delete
+    // The reference client refuses a double tap on service traffic except the delete
     // path, which is the only menu item a call log offers.
     if (message.isService || message.isCall) {
       return action == MessageDoubleTapAction.delete;
@@ -2585,7 +2585,7 @@ extension _ChatViewDoubleTap on _ChatViewState {
       case MessageDoubleTapAction.none:
         return;
       case MessageDoubleTapAction.sendReaction:
-        // The first configured quick reaction, the same slot exteraless sends
+        // The first configured quick reaction, the same slot the reference client sends
         // from `getDoubleTapReaction()`.
         final configured = effectiveQuickReactions(
           context.read<ThemeController>().quickReactions,

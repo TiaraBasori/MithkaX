@@ -908,7 +908,7 @@ extension _MessageBubbleTextEntities on _MessageBubbleState {
   }
 
   /// A URL copies as itself; a mail or phone run copies the readable value,
-  /// the way exteraless's CopyLink/CopyMail items do. A mention copies the
+  /// the way the reference client's CopyLink/CopyMail items do. A mention copies the
   /// visible @name, not its tg:// resolve target.
   String _linkCopyValueFor(String target, String visible) {
     final lower = target.toLowerCase();

@@ -109,7 +109,7 @@ typedef ImageGalleryOpenCallback =
     void Function({required List<TdFileRef> items, required int startIndex});
 
 /// Inner padding of an ordinary text message bubble.
-/// exteraless lays text out at 11dp from the bubble's edge and 8dp from its
+/// The reference client lays text out at 11dp from the bubble's edge and 8dp from its
 /// top (`ChatMessageCell.layoutTextXY`); the old 12/9 read slightly larger.
 const EdgeInsets messageTextBubblePadding = EdgeInsets.symmetric(
   horizontal: 11,
@@ -128,7 +128,7 @@ const double messageBubbleMetaStrip = 15;
 
 /// Line cap for a link preview's description.
 ///
-/// exteraless lays the description out with `maxLines = 6` (3 in its compact
+/// The reference client lays the description out with `maxLines = 6` (3 in its compact
 /// layout). Its Twitter escape hatch compares the site name to the literal
 /// "twitter", which a fixupx/fxtwitter mirror card is not — so a mirrored
 /// tweet is capped like everything else. Without the cap a Telegraph article
@@ -150,7 +150,7 @@ double messageBubbleMaxWidth(double layoutWidth, [TargetPlatform? platform]) {
 /// cannot each own the run. The tap stays here — it wins the gesture arena the
 /// way it always has — and the bubble resolves the link under the finger at
 /// `onLongPressStart` through `RenderParagraph.getSpanForPosition`, the same
-/// order exteraless uses (`pressedLink` before `didLongPressLink`).
+/// order the reference client uses (`pressedLink` before `didLongPressLink`).
 class _MessageLinkRecognizer extends TapGestureRecognizer {
   _MessageLinkRecognizer({
     required this.kind,
@@ -434,7 +434,7 @@ class _ScopedMessageBubble extends StatefulWidget {
   State<_ScopedMessageBubble> createState() => _MessageBubbleState();
 }
 
-/// exteraless `DoubleTap`: a second press within the double-tap window and
+/// The reference client `DoubleTap`: a second press within the double-tap window and
 /// close to the first one runs the configured action. Kept pure so the window
 /// and slop can be asserted without a widget.
 @visibleForTesting
@@ -473,7 +473,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   final VoicePlayer _voice = VoicePlayer();
 
   /// The edit blink: when a bot (or another device) rewrites a message in
-  /// place, the bubble's body fades back in once, the way exteraless
+  /// place, the bubble's body fades back in once, the way the reference client
   /// cross-fades the changed text. Renders that change no content never run
   /// it — [ChatMessage.contentFlashToken] only moves on a real body change.
   late final AnimationController _contentFlash = AnimationController(
@@ -641,7 +641,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   }
 
   /// The link under the open link menu, painted with a select tint for as long
-  /// as the menu is up (exteraless's `chat_linkSelectBackground` behind a
+  /// as the menu is up (the reference client's `chat_linkSelectBackground` behind a
   /// pressed link). Null when no link menu is showing.
   String? _pressedLinkValue;
 
@@ -1238,7 +1238,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // orange/green/red) can sink into the outgoing fill, and the reply has to
     // stay readable before it has to stay colourful.
     if (outgoing) return [fallback];
-    // exteraless uses UserObject.getColorId: a peer without a custom accent
+    // The reference client uses UserObject.getColorId: a peer without a custom accent
     // still gets its id-derived theme colour (id % 7), not the plain reply
     // line. That default is what keeps a reply-to-me marker coloured.
     final accentColorId = message.replyToSenderAccentColorId >= 0
@@ -1616,7 +1616,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
   double _bubbleMaxWidth() {
     final layoutWidth = _layoutWidth ?? MediaQuery.sizeOf(context).width;
-    // exteraless / Nagram's wide channel posts: a channel's post uses the whole
+    // The reference client / Nagram's wide channel posts: a channel's post uses the whole
     // content width instead of the 75% band (and the desktop 720 cap). Opt-in,
     // off by default, and only for channels.
     if (widget.bubble.isChannel &&
@@ -1804,7 +1804,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
               behavior: HitTestBehavior.opaque,
               onTap: () => _handleTap(detailForced),
               // A long press on a link opens the link's own menu; everywhere else it
-              // is the message's menu (exteraless checks the pressed span first).
+              // is the message's menu (the reference client checks the pressed span first).
               onLongPressStart:
                   !desktopTouchInteraction &&
                       widget.bubble.mobileTextSelectionAreaKey == null
@@ -2591,7 +2591,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       mainAxisSize: MainAxisSize.min,
       children: [
         // A round video has no bubble either; its reply quote rides above the
-        // circle, the way exteraless draws the reply panel for TYPE_ROUND_VIDEO.
+        // circle, the way the reference client draws the reply panel for TYPE_ROUND_VIDEO.
         if (message.replyPreviewText != null) ...[
           SizedBox(width: size, child: _replyQuote(message.isOutgoing)),
           const SizedBox(height: 4),
@@ -3805,7 +3805,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
   bool _emojiOnlyValue = false;
 
-  /// Rich-message page buttons, drawn the way exteraless lays out
+  /// Rich-message page buttons, drawn the way the reference client lays out
   /// `RichButtonRowBlock`: pill-shaped buttons on one line, 7pt apart, the
   /// label's natural width plus 20pt each side, and a missing alignment (the
   /// page block's FILL default) stretching them across the post. The old Wrap
@@ -3873,7 +3873,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     );
   }
 
-  /// Width a rich button wants (label + exteraless's 20pt side padding) and
+  /// Width a rich button wants (label + the reference client's 20pt side padding) and
   /// the lower bound it can be squeezed to (the pill's own height, so it never
   /// loses its rounded ends). The badge sits inside the right padding.
   ({double preferred, double min}) _richButtonMetrics(
@@ -3909,7 +3909,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     );
   }
 
-  /// exteraless's row arithmetic: grow the flexible pills to fill the row
+  /// The reference client's row arithmetic: grow the flexible pills to fill the row
   /// (over-wide pills keep their natural width), or, when the labels do not
   /// fit, take the overflow from every pill in proportion to what it can give
   /// up. The last resort scales the whole row so it can never paint past the
@@ -5812,9 +5812,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   static const double _stickerReplyMinWidth = 150;
 
   /// A background-less message (sticker, round video) that answers another
-  /// message carries its reply marker ABOVE the content, where exteraless
+  /// message carries its reply marker ABOVE the content, where the reference client
   /// draws the sticker reply over the empty bubble. A sticker is not a card,
-  /// so it does not get the filled quote block: exteraless paints the sticker
+  /// so it does not get the filled quote block: the reference client paints the sticker
   /// reply as a thin accent line with the author and a one-line preview in the
   /// wallpaper's reply ink. The marker keeps a readable floor width and never
   /// grows past the bubble lane.
@@ -5846,7 +5846,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     );
   }
 
-  /// exteraless's reply line for a background-less sticker: a faint rounded
+  /// The reference client's reply line for a background-less sticker: a faint rounded
   /// wash in the quoted author's colour, a 3px rule, the author and the quoted
   /// line, with the author's reply-header emoji scattered behind them. Tapping
   /// still opens the original message.
@@ -5855,7 +5855,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // opaque plate and uses the reference client's sticker-specific ink
     // instead of the quoted author's accent: accent text over an arbitrary
     // sticker picture disappears. Light surfaces use the link blue/grey,
-    // dark surfaces white, exactly like exteraless's
+    // dark surfaces white, exactly like the reference client's
     // `chat_stickerReply{Line,NameText,MessageText}`.
     final plate = servicePlateBackground(context.colors);
     final line = _brightness == Brightness.dark
@@ -5995,7 +5995,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
   /// 引用 quote block shown above a reply's text.
   ///
-  /// exteraless's reply line, not a second bubble: a faint wash in the quoted
+  /// The reference client's reply line, not a second bubble: a faint wash in the quoted
   /// author's peer colour, a 3px rule, the author in that colour with their
   /// reply-header emoji scattered behind the panel, then the quoted body one
   /// step below the message's size. The colour applies in both directions (see
@@ -6170,7 +6170,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
   /// The quoted author's name in ONE solid colour.
   ///
-  /// exteraless paints the reply author with the single name colour its
+  /// The reference client paints the reply author with the single name colour its
   /// `getColorId` resolved; the split two-colour name only exists on the
   /// author line of the message itself, never inside a reply marker. The
   /// gradient here made a quote's name read as a different kind of label.
@@ -6419,7 +6419,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     final c = _colors;
     final language = (pre.language ?? '').trim();
     final code = text.substring(start, end);
-    // exteraless shrinks a preformatted run with its own length
+    // The reference client shrinks a preformatted run with its own length
     // (chat_msgTextCode{,2,3}Paint) and draws the language label one step under
     // the body size, so a long shell block stops towering over the message.
     final codeSize = AppTextSize.messageCode(fontSize, code.length);
@@ -7734,7 +7734,7 @@ class _ReplyEmojiAssetGlyph extends StatelessWidget {
       CustomEmojiView(id: id, size: size, color: color, animate: false);
 }
 
-/// exteraless's reply-header emoji: the quoted author's peer-colour background
+/// The reference client's reply-header emoji: the quoted author's peer-colour background
 /// emoji (`user.background_custom_emoji_id`), scattered as nine faint glyphs
 /// toward the marker's trailing edge exactly like
 /// `ReplyMessageLine.drawBackground`. The account's own emoji status is never
@@ -7782,7 +7782,7 @@ class _ReplyEmojiWatermark extends StatelessWidget {
                 Builder(
                   builder: (_) {
                     final glyph = _glyphs[i];
-                    // exteraless sets the drawable bounds to ±dp(10)*scale,
+                    // The reference client sets the drawable bounds to ±dp(10)*scale,
                     // i.e. a 20dp glyph at scale 1, and dims every entry by
                     // 0.30 * its own alpha multiplier.
                     final size = 20 * glyph.scale;

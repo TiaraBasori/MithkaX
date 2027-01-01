@@ -465,16 +465,16 @@ extension _ChatViewChrome on _ChatViewState {
   Future<void> _openReplyMessage(int messageId, [int? sourceMessageId]) async {
     // Capture before the viewport is claimed: the claim marks a navigation in
     // progress and the recorded origin is the frame the reader just left.
-    // `sourceMessageId` is the row that carried the marker — exteraless's
+    // `sourceMessageId` is the row that carried the marker — the reference client's
     // `fromMessageId`, the arrow's return target.
     _captureJumpOrigin(sourceMessageId: sourceMessageId);
     _claimTranscriptViewport();
     final didReachTarget = await _scrollToMessageAndReport(messageId);
     if (!didReachTarget || !mounted) return;
-    // exteraless confirms the destination on every platform. Keeping this
+    // The reference client confirms the destination on every platform. Keeping this
     // desktop-only left a phone reply jump with no visible landing mark.
     _flashLinkedMessageHighlight(messageId);
-    // exteraless refreshes the arrow inside `scrollToMessageId` and shows it
+    // The reference client refreshes the arrow inside `scrollToMessageId` and shows it
     // unconditionally (`canShowPagedownButton = true`), so the way back exists
     // the moment the jump lands — even next to the tail.
     _refreshJumpDownVisibility(landed: true);
@@ -1021,7 +1021,7 @@ extension _ChatViewChrome on _ChatViewState {
   /// header, shown for forum groups and bot topic chats on narrow layouts —
   /// the whole chat included, where the "All" tab is the selected one. Wide
   /// shells render their rail instead. Any topic chat can dock the strip at
-  /// the side or above the composer, the way exteraless's vertical tabs do.
+  /// the side or above the composer, the way the reference client's vertical tabs do.
   Widget? _topicTabsOrNull(ThemeController theme) {
     if (!_topicsKnown || usesSplitSelectionLayout(MediaQuery.sizeOf(context))) {
       return null;
@@ -1253,7 +1253,7 @@ extension _ChatViewChrome on _ChatViewState {
           icon: HeroAppIcons.pen,
           onSelected: () => unawaited(_editTopic(topic)),
         ),
-      // exteraless's FilterReorder lives on a pinned tab's menu: only pins
+      // The reference client's FilterReorder lives on a pinned tab's menu: only pins
       // have a server-side order to rewrite.
       if (_vm.canReorderPinnedTopics && topic.isPinned)
         AppMenuAction(

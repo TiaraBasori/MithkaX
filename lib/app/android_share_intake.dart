@@ -4,7 +4,7 @@
 //  What happens after Android hands Mithka a share: pick the destination, then
 //  prepare and send the payload.
 //
-//  The order matters and it is the reference client's. exteraless's
+//  The order matters and it is the reference client's. the reference client's
 //  `LaunchActivity` parses the SEND intent and immediately opens
 //  `DialogsActivity` with the shared entries attached; the provider URIs are
 //  only read for the chat the user picked. A share therefore always puts a

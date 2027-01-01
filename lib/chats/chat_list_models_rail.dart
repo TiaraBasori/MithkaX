@@ -1120,12 +1120,12 @@ const double chatListFolderDragActivation = kTouchSlop;
 /// has to reach three quarters of the vertical one, so a diagonal (45°, or a
 /// thumb drifting up to ~53°) still switches folders instead of scrolling.
 ///
-/// exteraless compares `|dx| > dy` at the touch slop, which a diagonal release
+/// The reference client compares `|dx| > dy` at the touch slop, which a diagonal release
 /// passes only by chance; a phone thumb almost always drifts, and the pager is
 /// the gesture users mean when they swipe sideways at all.
 const double chatListFolderDiagonalBias = 0.75;
 
-/// exteraless's flick gate for the folder pager.
+/// The reference client's flick gate for the folder pager.
 ///
 /// `DialogsActivity.onTouchEvent` treats a release as a folder switch when
 /// `|velX| >= AppUtils.getSwipeVelocity()` (850 in portrait, 1250 in
@@ -1141,7 +1141,7 @@ double chatListFolderFlickVelocity({
 /// Whether a live contact is a fast horizontal flick at the folder pager.
 ///
 /// [minimumTravel] keeps a stationary press whose VelocityTracker happens to
-/// report a spike from starting the pager; exteraless gets the same protection
+/// report a spike from starting the pager; the reference client gets the same protection
 /// from requiring the pointer to have moved at all.
 bool chatListFolderFlick({
   required Offset travel,
@@ -1291,7 +1291,7 @@ class ChatListSwipeSession {
   /// Whether the live contact is a fast horizontal flick, which starts the
   /// folder pager before it has travelled the activation distance.
   ///
-  /// exteraless acts on the flick at release; a Flutter row's tap recognizer
+  /// The reference client acts on the flick at release; a Flutter row's tap recognizer
   /// has already fired by then, so the pager has to claim the contact while
   /// the finger is still down. The release then commits through
   /// [chatListFolderDragShouldCommit], exactly like a travelled drag.

@@ -142,7 +142,7 @@ class TopicNavigationLayout extends StatelessWidget {
   final TdFileRef? generalAvatarPhoto;
 
   /// Where the horizontal topic tab bar sits: above the topic content, or
-  /// between it and [bottomBar] (the composer), the way exteraless's per-chat
+  /// between it and [bottomBar] (the composer), the way the reference client's per-chat
   /// tabs position works. The vertical rail ignores it.
   final TopicTabsPlacement placement;
 
@@ -575,10 +575,10 @@ class TopicTabStrip extends StatefulWidget {
   final TopicTabsPlacement placement;
 
   /// Moves the strip between the top of the conversation and the composer,
-  /// the way exteraless's tabs toggle does. Null hides the control.
+  /// the way the reference client's tabs toggle does. Null hides the control.
   final VoidCallback? onTogglePlacement;
 
-  /// Pinned-tab reorder mode (exteraless's FilterReorder): only the pinned
+  /// Pinned-tab reorder mode (the reference client's FilterReorder): only the pinned
   /// topics are draggable, and the ordering is persisted server-side by the
   /// host's [onReorder].
   final bool reordering;
@@ -649,7 +649,7 @@ class _TopicTabStripState extends State<TopicTabStrip> {
         ),
         child: Row(
           children: [
-            // exteraless puts the position control inside the tab bar; tabs
+            // The reference client puts the position control inside the tab bar; tabs
             // stay on top until the reader moves them above the composer.
             if (!reordering && widget.onTogglePlacement != null)
               _TopicTabsPlacementToggle(
@@ -716,7 +716,7 @@ class _TopicTabStripState extends State<TopicTabStrip> {
     );
   }
 
-  /// Reorder mode (exteraless's FilterReorder): only pinned topics move, and
+  /// Reorder mode (the reference client's FilterReorder): only pinned topics move, and
   /// the order is the pin order the server stores. Long-press-to-drag keeps
   /// the bar scrollable while a long strip is being rearranged.
   Widget _reorderList(List<TopicNavigationItem> pinned) {
@@ -758,7 +758,7 @@ class _TopicTabStripState extends State<TopicTabStrip> {
   }
 }
 
-/// exteraless's side tabs — the `VerticalTabView` column inside
+/// The reference client's side tabs — the `VerticalTabView` column inside
 /// `TopicsTabsView`: a 64dp strip docked at the conversation's left edge with
 /// the topic glyph over up to three lines of its name, the unread pill on the
 /// glyph's top-right corner and a brand bar on the selected row's left edge.
@@ -783,7 +783,7 @@ class TopicTabsSideBar extends StatefulWidget {
     this.canCreateTopics = true,
   });
 
-  /// exteraless's `SIDE_TABS_WIDTH`.
+  /// The reference client's `SIDE_TABS_WIDTH`.
   static const double barWidth = 64;
 
   /// The chat whose topics these are; keys the scroll-offset memory.
@@ -1117,7 +1117,7 @@ class _SideTopicTab extends StatelessWidget {
 }
 
 /// The move control's label for what the NEXT tap does, mirroring
-/// exteraless's top → side → bottom → top cycle.
+/// The reference client's top → side → bottom → top cycle.
 String topicTabsMoveLabelKey(TopicTabsPlacement placement) =>
     switch (nextTopicTabsPlacement(placement)) {
       TopicTabsPlacement.top => AppStringKeys.topicTabsMoveToTop,
@@ -1172,7 +1172,7 @@ class _TopicTabsPlacementToggle extends StatelessWidget {
   }
 }
 
-/// Closes reorder mode, the check exteraless hangs at the bar's trailing edge.
+/// Closes reorder mode, the check the reference client hangs at the bar's trailing edge.
 /// [compact] keeps it inside the 64dp side bar: glyph only, no label.
 class _TopicTabsReorderDoneButton extends StatelessWidget {
   const _TopicTabsReorderDoneButton({

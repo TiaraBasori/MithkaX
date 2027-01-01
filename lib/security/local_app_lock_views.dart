@@ -1013,7 +1013,7 @@ class _CredentialChallengeState extends State<_CredentialChallenge>
   );
 
   /// A wrong credential shakes the identity cluster above the keypad, the way
-  /// exteraless springs its passcode title. Finite, so widget tests settle.
+  /// The reference client springs its passcode title. Finite, so widget tests settle.
   late final AnimationController _shake;
   String _pin = '';
   bool _busy = false;

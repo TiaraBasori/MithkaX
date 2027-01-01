@@ -715,7 +715,7 @@ class ChatSwipeRow extends StatefulWidget {
   final bool pressRippleEnabled;
 
   /// False while another gesture owns the contact (the folder pager): the tap
-  /// recognizer is removed so the release cannot open the chat. exteraless
+  /// recognizer is removed so the release cannot open the chat. the reference client
   /// gets the same effect by intercepting the touch stream; a raw listener
   /// here cannot cancel a recognizer after the fact.
   final bool tapEnabled;

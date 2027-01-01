@@ -80,11 +80,11 @@ ChatNewMessagesControlPlacement chatNewMessagesControlPlacement({
       : ChatNewMessagesControlPlacement.hidden;
 }
 
-/// Where the page-down control sends the reader, exteraless's
+/// Where the page-down control sends the reader, the reference client's
 /// `onPageDownClicked`: the return target recorded by the last in-transcript
 /// jump while the arrow is on screen, the newest message otherwise.
 ///
-/// exteraless ties that target to the button itself — `returnToMessageId` is
+/// The reference client ties that target to the button itself — `returnToMessageId` is
 /// zeroed by `updatePagedownButtonVisibility` whenever the button hides — so a
 /// target can never outlive the arrow. Deciding from the arrow's own
 /// visibility keeps a target recorded before the reader went back to the
@@ -215,7 +215,7 @@ class ChatUnreadProgress {
   final Set<int> _reportedVisibleMessageIds = <int>{};
 
   /// Set once the reader has caught up with the newest message and the unread
-  /// range captured at chat open is spent. exteraless zeroes its page-down
+  /// range captured at chat open is spent. the reference client zeroes its page-down
   /// counter (`newUnreadMessageCount`) as soon as the list reaches the bottom,
   /// so a count captured at open must never come back afterwards.
   bool _entryRemainderCleared = false;
@@ -244,7 +244,7 @@ class ChatUnreadProgress {
   /// still holds — the entry range the reader has not reached plus live
   /// arrivals.
   ///
-  /// exteraless keeps ONE counter for exactly this (`newUnreadMessageCount`:
+  /// The reference client keeps ONE counter for exactly this (`newUnreadMessageCount`:
   /// a live arrival increments it, reading the message decrements it), so an
   /// arrival must add to the count instead of replacing it. Letting the live
   /// count win made the badge drop to it and jump back to the entry count as

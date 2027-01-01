@@ -2,7 +2,7 @@
 //  settings_cloud_sync.dart
 //
 //  Backs the fork's user-facing settings up to Telegram's own
-//  Mini-App CloudStorage (reference: exteraless CloudSettingsHelper) and
+//  Mini-App CloudStorage (reference: the reference client CloudSettingsHelper) and
 //  restores them on another device. The payload is a versioned, chunked,
 //  commit-marker-last document: every chunk lands before the metadata keys,
 //  and readers treat the chunk-count key as the only commit signal, so an

@@ -1665,7 +1665,7 @@ Future<void> openLinkInBrowser(BuildContext context, String url) =>
     _openBrowserLink(context, url, allowInstantView: false);
 
 /// Telegraph and Telegram articles are served as Instant Views without a
-/// preview lookup, matching exteraless's `tryTelegraph` shortcut: the link
+/// preview lookup, matching the reference client's `tryTelegraph` shortcut: the link
 /// opens as an article even when the user prefers an external browser.
 bool instantViewTryFirst(String url) {
   final uri = Uri.tryParse(url.trim());
@@ -2895,7 +2895,7 @@ Future<void> _openBrowserLink(
   final platform = Theme.of(context).platform;
   final theme = Provider.of<ThemeController?>(context, listen: false);
   // Telegraph/Telegram articles are native Telegram content: try their
-  // Instant View before any browser choice, like exteraless does.
+  // Instant View before any browser choice, like the reference client does.
   if (allowInstantView && instantViewTryFirst(url)) {
     final opened = await _tryOpenInstantView(context, url);
     if (opened || !context.mounted) return;

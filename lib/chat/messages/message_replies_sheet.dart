@@ -94,7 +94,7 @@ class MessageRepliesViewTarget {
   final String title;
 
   /// The message that carried the "N replies" pill. A same-chat jump records it
-  /// as the page-down arrow's return target, exteraless's `fromMessageId`.
+  /// as the page-down arrow's return target, the reference client's `fromMessageId`.
   final int? sourceMessageId;
 }
 
@@ -1461,7 +1461,7 @@ class _MessageRepliesSheetState extends State<_MessageRepliesSheet> {
 
   /// A comment that answers the thread root (the channel post or the
   /// discussion's first message) carries no reply marker in a comments view.
-  /// exteraless suppresses that header in a thread chat (`isThreadChat`
+  /// The reference client suppresses that header in a thread chat (`isThreadChat`
   /// replies to the top message are not drawn); the sheet does the same by
   /// clearing the quote before the bubble is built.
   void _dropThreadRootReply(ChatMessage message, _ReplyThreadTarget? target) {

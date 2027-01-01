@@ -926,7 +926,7 @@ extension ChatViewModelUpdates on ChatViewModel {
     m.replyToIsOwnMessage = ownQuoted;
     final quotedSenderId = quoted.senderId ?? 0;
     m.replyToSenderId = quotedSenderId;
-    // exteraless's UserObject.getColorId falls back to `user.id % 7` when the
+    // The reference client's UserObject.getColorId falls back to `user.id % 7` when the
     // peer has no custom accent. Without that fallback a quote of an account
     // with no accent (the common case, including our own) lost its name
     // colour entirely and painted the plain theme reply line.

@@ -331,7 +331,7 @@ class _ChatInfoViewState extends State<ChatInfoView> {
 
   /// Opens the peer's own profile from this chat's settings.
   ///
-  /// exteraless's ChatInfoActivity gives a private chat's identity row the same
+  /// The reference client's ChatInfoActivity gives a private chat's identity row the same
   /// "open the user's profile" action its avatar carries everywhere else: the
   /// screen describes a person, so the way to that person is on it. The row
   /// used to be inert for a private chat (only a group's had an action, the

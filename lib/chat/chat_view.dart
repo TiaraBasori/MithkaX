@@ -841,7 +841,7 @@ class _ChatJumpOrigin {
   });
 
   /// The message the reader jumped FROM — the row carrying the reply marker,
-  /// the replies pill or the link. exteraless calls it `returnToMessageId`.
+  /// the replies pill or the link. the reference client calls it `returnToMessageId`.
   final int messageId;
 
   /// The transcript entry key that holds [messageId], captured while the source
@@ -1242,7 +1242,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
 
   double _cachedShellLayoutWidth = double.nan;
 
-  /// Where this chat's topic tabs sit: exteraless keeps the tabs position per
+  /// Where this chat's topic tabs sit: the reference client keeps the tabs position per
   /// dialog, so a forum can move its strip above the composer without
   /// dragging every other chat's tabs along.
   TopicTabsPlacement _topicTabsPlacement = TopicTabsPlacement.top;
@@ -1371,7 +1371,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   String? _detectedChatLanguage;
 
   /// Whether the classifier found this chat's messages to be in a language
-  /// the user translates. This is exteraless's `isDialogTranslatable`: a
+  /// the user translates. This is the reference client's `isDialogTranslatable`: a
   /// per-message language verdict, not a comparison of one dominant language
   /// with the target (which misread ML Kit's `zh` answer as foreign to
   /// `zh-Hans` and offered translate-all in Chinese chats).
@@ -2662,7 +2662,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     return mask != 0 && _dismissedBotApiWarningMask != mask;
   }
 
-  /// exteraless refuses the dialog-level translation feature for secret chats
+  /// The reference client refuses the dialog-level translation feature for secret chats
   /// and the self chat; neither has messages Telegram will translate.
   bool get _chatTranslationSupported =>
       !_vm.isSecretChat && !_vm.isSavedMessages;
@@ -2674,7 +2674,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       _translation.autoTranslateEnabledFor(widget.chatId);
 
   /// The chat's messages carry a language the user translates, judged from
-  /// per-message detections (exteraless's `isDialogTranslatable`). A chat
+  /// per-message detections (the reference client's `isDialogTranslatable`). A chat
   /// already in the target language, and a chat whose samples could not be
   /// identified, both come back false.
   bool get _chatNeedsTranslation =>
@@ -2765,11 +2765,12 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       InternalChatLinkTarget(
         chatId: widget.chatId,
         accountSlot: _sessionKey.accountSlot,
-        // A message link that names THIS chat is a jump like any other: it
-        // has to land with the same sweep a tapped reply marker paints, or the
-        // reader cannot tell which row the link picked. exteraless routes both
-        // through `scrollToMessageId(..., select = true)`; `_openReplyMessage`
-        // is this view's equivalent with no source row to return to.
+        // A message link that names THIS chat is a jump like any other: it has
+        // to land with the same sweep a tapped reply marker paints, or the
+        // reader cannot tell which row the link picked. the reference client
+        // routes both through `scrollToMessageId(..., select = true)`;
+        // `_openReplyMessage` is this view's equivalent with no source row to
+        // return to.
         openMessage: _openReplyMessage,
       );
 
@@ -2900,7 +2901,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                               final searching = _search.isActive;
                               // The strip can sit under the header, docked at
                               // the conversation's left edge, or above the
-                              // composer (exteraless's per-chat tabs
+                              // composer (the reference client's per-chat tabs
                               // position); the host places it so it never
                               // becomes a sibling of the composer.
                               final placement = _effectiveTopicTabsPlacement;
@@ -4098,12 +4099,13 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     return AppInteractiveSurface(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       onTap: pointsDown
-          // This pill IS the page-down control while it is up: exteraless's
-          // pagedown button carries the unread counter and still returns to
-          // `returnToMessageId` before it considers the newest message. A tap
-          // that always went to the newest row dropped the return target a
-          // reply jump had just recorded — the reported "tap the reply marker,
-          // then the jump button, and it lands on the newest message".
+          // This pill IS the page-down control while it is up: the reference
+          // client's pagedown button carries the unread counter and still
+          // returns to `returnToMessageId` before it considers the newest
+          // message. A tap that always went to the newest row dropped the
+          // return target a reply jump had just recorded — the reported "tap
+          // the reply marker, then the jump button, and it lands on the newest
+          // message".
           ? _onReturnToLatestTapped
           : () => unawaited(_jumpToFirstUnread()),
       child: Container(
@@ -5180,9 +5182,10 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     return AppInteractiveSurface(
       borderRadius: BorderRadius.circular(AppRadius.card),
       onTap: () => _openPinnedFromBar(pinned),
-      // exteraless opens the whole pinned list from a long press on the top
-      // bar (`pinnedMessageView` long-click → `openPinnedMessagesList`); the
-      // tap stays "scroll to the pinned message".
+      // The reference client opens the whole pinned list from a long press on
+      // the top bar (`pinnedMessageView` long-click →
+      // `openPinnedMessagesList`); the tap stays "scroll to the pinned
+      // message".
       onLongPress: () {
         unawaited(AppHaptics.tap());
         unawaited(_openPinnedMessages());

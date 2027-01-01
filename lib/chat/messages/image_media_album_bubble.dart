@@ -531,7 +531,7 @@ class ImageMediaAlbumBubble extends StatelessWidget {
     // A channel post is the exception, exactly like a text bubble: its card
     // bottom belongs to the band (views, forwards) and, when the post has one,
     // to the comment row — a clock tucked into the caption reads as a second,
-    // competing footer. exteraless keeps one footer per post, so the clock
+    // competing footer. the reference client keeps one footer per post, so the clock
     // moves into that band.
     final showsInsideClock =
         theme.alwaysShowMessageTime &&

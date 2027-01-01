@@ -3262,7 +3262,7 @@ class ChatViewModel extends ChangeNotifier {
 
   /// Installs a forward carried from the picking chat. A pending reply and a
   /// pending forward cannot coexist — the composer shows one banner — so
-  /// adopting a forward drops the reply, exactly like exteraless's field
+  /// adopting a forward drops the reply, exactly like the reference client's field
   /// panel swap. A forward whose target is this same chat (转发到本聊天)
   /// stays here and adopts too: the composer preview holds it until send.
   void adoptForwardHandoff(ForwardMessagesHandoff handoff) {
@@ -3304,7 +3304,7 @@ class ChatViewModel extends ChangeNotifier {
       return;
     }
     // A bot topic chat has no General topic, so a forward dropped into its
-    // "All" view must start a topic first — exteraless retargets the pending
+    // "All" view must start a topic first — the reference client retargets the pending
     // forward's top message the same way.
     final startedTopicId = _forumTopicRef == null && _inBotTopicAllView
         ? await _createBotTopicForSend(
@@ -3432,7 +3432,7 @@ class ChatViewModel extends ChangeNotifier {
     ForwardOptions options = const ForwardOptions(),
   }) async {
     // Protected source + the kept-messages toggle: re-send as a copy
-    // (exteraless ForwardProtectedAsCopy). The plan's counts surface
+    // (the reference client ForwardProtectedAsCopy). The plan's counts surface
     // through ProtectedForwardResult below; a fully-uncopyable selection
     // still throws so the UI keeps its single failure path.
     if (hasProtectedContent &&
@@ -4647,7 +4647,7 @@ class ChatViewModel extends ChangeNotifier {
     m.replyToIsOwnMessage = ownQuoted;
     final quotedSenderId = quoted.senderId ?? 0;
     m.replyToSenderId = quotedSenderId;
-    // exteraless's UserObject.getColorId falls back to `user.id % 7` when the
+    // The reference client's UserObject.getColorId falls back to `user.id % 7` when the
     // peer has no custom accent. Without that fallback a quote of an account
     // with no accent (the common case, including our own) lost its name
     // colour entirely and painted the plain theme reply line.

@@ -3415,7 +3415,7 @@ class _MainTabNavigation extends StatelessWidget {
                         );
                       },
                     ),
-                  // exteraless closes the folder menu with "Mark all as
+                  // The reference client closes the folder menu with "Mark all as
                   // read": the folders pick the list, the row under them acts
                   // on it.
                   Container(height: 0.5, color: sheetContext.colors.divider),

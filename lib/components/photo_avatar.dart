@@ -293,7 +293,7 @@ final class _AvatarPlayerLease {
 /// The ghost surface a deleted account's avatar paints instead of a photo.
 const ghostAvatarKey = ValueKey('photoAvatarGhost');
 
-/// exteraless `AndroidUtil.getOnlineColor`: the dot's fill, or null when the
+/// The reference client `AndroidUtil.getOnlineColor`: the dot's fill, or null when the
 /// peer's presence draws no dot at all.
 Color? avatarPresenceColor(AvatarPresence presence) => switch (presence) {
   AvatarPresence.none => null,
@@ -329,7 +329,7 @@ class PhotoAvatar extends StatefulWidget {
   final double? cornerRadius;
   final bool showOnlineDot;
 
-  /// exteraless's presence dot: online is green, then yellow / orange / red
+  /// The reference client's presence dot: online is green, then yellow / orange / red
   /// for a last-seen within 15 / 30 / 60 minutes. [showOnlineDot] is the
   /// legacy boolean the contacts and members lists pass; it maps to
   /// [AvatarPresence.online].
@@ -658,7 +658,7 @@ class _PhotoAvatarState extends State<PhotoAvatar> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
-              // exteraless punches the dot out of the avatar; the closest
+              // The reference client punches the dot out of the avatar; the closest
               // Flutter equivalent is a ring in the surface behind it, which
               // follows the theme instead of staying white in dark mode.
               border: Border.all(

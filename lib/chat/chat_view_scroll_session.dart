@@ -854,7 +854,7 @@ extension _ChatViewScrollSession on _ChatViewState {
 
   /// Whether the reader's offset is flush with the measured loaded bottom.
   ///
-  /// exteraless drives its pagedown button from the adapter
+  /// The reference client drives its pagedown button from the adapter
   /// (`firstVisibleItem == 0 && forwardEndReached`), not from the reason the
   /// window was loaded. A jump that happens to load the newest message leaves
   /// the reader at the same edge as a plain scroll to the bottom, so
@@ -897,7 +897,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       changed = true;
       _syncBotTopicFlight();
       // The arrow is gone, so the return target it offered goes with it —
-      // exteraless clears `returnToMessageId` in the same place.
+      // The reference client clears `returnToMessageId` in the same place.
       _forgetJumpOrigin();
     }
     if (!_isAtLoadedBottom()) {
@@ -909,7 +909,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       changed = true;
     }
     // Reaching the newest message spends the range captured at chat open:
-    // exteraless zeroes `newUnreadMessageCount` there, so the counter can never
+    // The reference client zeroes `newUnreadMessageCount` there, so the counter can never
     // resurface as the count the chat opened with. While that range still sits
     // ABOVE the reader (the up-pointing pill) or the opening position has not
     // been chosen yet, it is not spent.
@@ -1057,7 +1057,7 @@ extension _ChatViewScrollSession on _ChatViewState {
 
   /// Records where the page-down arrow must return the reader before a jump.
   ///
-  /// exteraless's `scrollToMessageId` ends with `returnToMessageId =
+  /// The reference client's `scrollToMessageId` ends with `returnToMessageId =
   /// fromMessageId` — it ASSIGNS, on every jump. A second jump therefore
   /// replaces the target (and a jump with no source message clears it) instead
   /// of keeping the place the first jump left; and the target is the message
@@ -1123,12 +1123,12 @@ extension _ChatViewScrollSession on _ChatViewState {
         .dy;
   }
 
-  /// exteraless refreshes the page-down button the moment a jump lands
+  /// The reference client refreshes the page-down button the moment a jump lands
   /// (`canShowPagedownButton = true; updatePagedownButtonVisibility(true)` in
   /// `scrollToMessageId`), so the arrow is on screen while the reader is away
   /// from the newest edge — not only after their next scroll tick.
   ///
-  /// `landed`: the caller is a jump reporting its own landing. exteraless then
+  /// `landed`: the caller is a jump reporting its own landing. the reference client then
   /// shows the button unconditionally; the `distanceToLatest` gate belongs to
   /// the scroll path only, where it keeps a one-row wobble from flashing the
   /// arrow. Requiring it after a jump hid the arrow for a landing next to the
@@ -1136,14 +1136,14 @@ extension _ChatViewScrollSession on _ChatViewState {
   /// jump had just recorded — the reader scrolled, the arrow appeared, and the
   /// tap fell through to the newest message.
   ///
-  /// The target itself is never cleared here: exteraless ties it to
+  /// The target itself is never cleared here: the reference client ties it to
   /// `updatePagedownButtonVisibility`, which only zeroes it when the button is
   /// hidden for good reasons (a menu, a selection), and `_clearBottomIndicators`
   /// already handles reaching the newest edge.
   void _refreshJumpDownVisibility({bool landed = false}) {
     if (!mounted || !_scroll.hasClients) return;
     _resumeLatestHistoryAtEdge();
-    // A jump ALWAYS leaves the arrow up (exteraless: `canShowPagedownButton =
+    // A jump ALWAYS leaves the arrow up (the reference client: `canShowPagedownButton =
     // true` inside `scrollToMessageId`, then `updatePagedownButtonVisibility`).
     // The edge test must not veto it: a landing one row above the tail can
     // still report "at the newest edge" through the sliver's clamped extent,
@@ -1159,7 +1159,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     _syncBotTopicFlight();
   }
 
-  /// exteraless keeps `returnToMessageId` for as long as the arrow is up: only
+  /// The reference client keeps `returnToMessageId` for as long as the arrow is up: only
   /// `updatePagedownButtonVisibility` clears it, and a scroll never does. This
   /// used to forget the origin as soon as a drag travelled past a threshold,
   /// measured from a baseline captured on the first user-scroll notification —
@@ -1171,7 +1171,7 @@ extension _ChatViewScrollSession on _ChatViewState {
   }
 
   void _onReturnToLatestTapped() {
-    // exteraless's `onPageDownClicked`: the recorded return target wins over
+    // The reference client's `onPageDownClicked`: the recorded return target wins over
     // the newest message, but only while the arrow that offered it is on
     // screen.
     final target = chatPageDownTarget(
@@ -1277,7 +1277,7 @@ extension _ChatViewScrollSession on _ChatViewState {
       _returnToLatestEdgeFromJump(origin.messageId);
       return;
     }
-    // exteraless returns with `select = true`: the row the reader came from is
+    // The reference client returns with `select = true`: the row the reader came from is
     // marked on arrival, so a return never leaves them guessing which message
     // the arrow picked.
     _flashLinkedMessageHighlight(origin.messageId);
@@ -2123,7 +2123,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     // The new-messages pill stays until the reader reaches the bottom or taps
     // it. It used to auto-hide after six seconds, which read as the count
     // suddenly vanishing into the plain scroll-to-bottom arrow while the
-    // unread messages were still above; exteraless keeps it up.
+    // unread messages were still above; the reference client keeps it up.
     if ((wasPinnedToLoadedBottom || rebasedParkedShortArm) &&
         !_transcriptViewportClaimedByUser &&
         !_bottomScrollScheduled) {

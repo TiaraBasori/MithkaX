@@ -77,7 +77,7 @@ class AutomaticTranslationLanguageSample {
 /// Messages that can be fed to language identification, oldest first.
 ///
 /// Every message with text counts — including short ones, exactly like
-/// exteraless: a detector that answers "unknown" for a short message is
+/// The reference client: a detector that answers "unknown" for a short message is
 /// evidence too, and excluding it would make a chat of one-word replies look
 /// translatable forever.
 List<AutomaticTranslationLanguageSample> automaticTranslationLanguageSamples(
@@ -112,7 +112,7 @@ class AutomaticTranslationLanguageEvidence {
 }
 
 /// The per-message language evidence of one chat, computed the way
-/// exteraless's `TranslateController.checkDialogTranslatable` counts it.
+/// The reference client's `TranslateController.checkDialogTranslatable` counts it.
 class ChatTranslationDecision {
   const ChatTranslationDecision({
     required this.translatable,
@@ -129,7 +129,7 @@ class ChatTranslationDecision {
   int get totalCount => translatableCount + unknownCount + notTranslatableCount;
 }
 
-/// exteraless's dialog-classification thresholds (`TranslateController`).
+/// The reference client's dialog-classification thresholds (`TranslateController`).
 ///
 /// A chat is offered "translate this chat" when at least three of its
 /// messages were checked, at least 60% of the classified ones are in a
@@ -145,7 +145,7 @@ abstract final class ChatTranslationThresholds {
   static const double maximumUnknownRatioWhileTranslating = .80;
 }
 
-/// exteraless's `TranslatableDecision`, evaluated over [evidence].
+/// The reference client's `TranslatableDecision`, evaluated over [evidence].
 ///
 /// [shouldTranslate] is the restricted-language check: a message whose
 /// language is the target language (or a language the user told the app not
@@ -195,13 +195,13 @@ ChatTranslationDecision decideChatTranslation({
   );
 }
 
-/// How many ids on each side of the visible range exteraless also translates
+/// How many ids on each side of the visible range the reference client also translates
 /// (`mid >= minId - 7 && mid <= maxId + 7`).
 const int automaticTranslationViewportNeighborDistance = 7;
 
 /// The messages an automatic translation pass may translate.
 ///
-/// exteraless translates only what is near the transcript's viewport: every
+/// The reference client translates only what is near the transcript's viewport: every
 /// message within seven ids of the visible range, and nothing else. Scrolling
 /// publishes a new viewport, so the next page is translated when it is about
 /// to be read instead of walking the whole loaded history in the background.
@@ -230,7 +230,7 @@ List<ChatMessage> automaticTranslationViewportCandidates(
   final target = TranslationController.normalizeLanguageCode(
     targetLanguageCode,
   );
-  // Transcript order, like exteraless's `messages` walk: a page is queued
+  // Transcript order, like the reference client's `messages` walk: a page is queued
   // oldest first. The viewport is what bounds the work, not a newest-N cut.
   return [
     for (final message in window)

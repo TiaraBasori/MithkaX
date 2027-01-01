@@ -964,7 +964,7 @@ extension ChatViewModelHeaderTopics on ChatViewModel {
     await loadForumTopics();
   }
 
-  /// Persists a new pinned-topic order, the way exteraless's FilterReorder
+  /// Persists a new pinned-topic order, the way the reference client's FilterReorder
   /// does (`setPinnedForumTopics`). The strip, the rail and the topic list are
   /// reordered optimistically; a rejected request reloads the server's order
   /// and returns the error text for the caller's toast.
