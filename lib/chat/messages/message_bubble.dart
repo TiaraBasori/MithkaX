@@ -17,7 +17,7 @@ import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show RenderParagraph, RenderProxyBox, SelectedContent;
+    show RenderParagraph, RenderProxyBox, SelectedContent, ShaderMaskLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:mithka/chat/messages/bubble_band_layout.dart';
@@ -1359,7 +1359,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     )..layout();
     final width = painter.width;
     painter.dispose();
-    return width + (outgoing ? 3 + AppDeliveryChecks.width : 0);
+    return width + (outgoing ? 4 + AppDeliveryChecks.width : 0);
   }
 
   /// Whether the clock's inline reservation still fits on the last line.
@@ -1424,7 +1424,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           style: _insideClockStyle(outgoing),
         ),
         if (outgoing) ...[
-          const SizedBox(width: 3),
+          const SizedBox(width: 4),
           _deliveryTick(color: color),
         ],
       ],
@@ -1632,6 +1632,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     super.initState();
     _sensitiveContentController.addListener(_handleSensitiveContentChange);
     _swipe = MessageSwipeReplyController(vsync: this);
+    _voice.onFailed = (fileId, _) {
+      if (mounted && message.voice?.file?.id == fileId) {
+        showToast(context, AppStrings.t(AppStringKeys.musicPlayerStartFailed));
+      }
+    };
     _paintedContentFlashToken = message.contentFlashToken;
   }
 
@@ -1839,7 +1844,10 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     final content = detailTimeInFlow
         ? BubbleBandLayout(
             air: _outsideBandAir,
-            alignEnd: outgoing,
+            // A surface band closes on the bubble's trailing edge in both
+            // directions; a sticker's band stays pinned to the artwork's own
+            // edge when a wider reply marker sets the block's width.
+            alignEnd: _canvasBandWidth == null || outgoing,
             bandWidth: _canvasBandWidth,
             children: [
               contentWidget,
@@ -2004,17 +2012,23 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             controller: _hoverTimestampPortal,
             overlayChildBuilder: (context) {
               if (!_hoverTimestampAllowed) return const SizedBox.shrink();
-              return CompositedTransformFollower(
-                link: _hoverTimestampLink,
-                showWhenUnlinked: false,
-                targetAnchor: outgoing
-                    ? Alignment.bottomRight
-                    : Alignment.bottomLeft,
-                followerAnchor: outgoing
-                    ? Alignment.topRight
-                    : Alignment.topLeft,
-                offset: Offset(outgoing ? -58 : 58, hoverTimestampDy),
-                child: IgnorePointer(child: _messageDetailTimestamp()),
+              // The overlay forces its child to fill the window. Align lets
+              // the follower take the label's own size, which its background
+              // and the outgoing anchor both need.
+              return Align(
+                alignment: Alignment.topLeft,
+                child: CompositedTransformFollower(
+                  link: _hoverTimestampLink,
+                  showWhenUnlinked: false,
+                  targetAnchor: outgoing
+                      ? Alignment.bottomRight
+                      : Alignment.bottomLeft,
+                  followerAnchor: outgoing
+                      ? Alignment.topRight
+                      : Alignment.topLeft,
+                  offset: Offset(outgoing ? -58 : 58, hoverTimestampDy),
+                  child: IgnorePointer(child: _messageDetailTimestamp()),
+                ),
               );
             },
           ),
@@ -2784,24 +2798,16 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   /// instead of relying on the ink alone over the wallpaper or the bubble
   /// below. The backing is painted outside the label's own box, so the digits
   /// still line up with the edge of the bubble or artwork above them.
-  Widget _messageDetailTimestamp() => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Positioned(
-        left: -4,
-        right: -4,
-        top: 0,
-        bottom: 0,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _colors.card.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-      ),
-      Text(
+  Widget _messageDetailTimestamp() => DecoratedBox(
+    key: const ValueKey('messageTappedTimestamp'),
+    decoration: BoxDecoration(
+      color: _colors.card.withValues(alpha: 0.9),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Text(
         DateText.clockLabel(message.date),
-        key: const ValueKey('messageTappedTimestamp'),
         maxLines: 1,
         textScaler: TextScaler.noScaling,
         style: TextStyle(
@@ -2810,7 +2816,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           color: _colors.textSecondary,
         ),
       ),
-    ],
+    ),
   );
 
   /// The air between a surface bubble and its outside band, and between band
@@ -2825,6 +2831,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   static const double _artworkBandAir = 2;
 
   static const double _bandChipGap = 4;
+
+  /// The tighter gap between the tapped time capsule and the chip after it.
+  static const double _timeChipGap = 2;
 
   /// The air this message's outside band keeps from the message itself: a
   /// surface bubble gets [_bandAir], a bare artwork [_artworkBandAir].
@@ -2946,7 +2955,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // then the counters. The overlay stands down while it does.
     final bandTimestamp = _pendingBandTimestamp;
     _bandTimestampShown = bandTimestamp != null;
-    // One 4px gap between neighbours, whichever marks a bubble carries.
+    // A 2px gap after the time capsule and 4px between the other marks.
     final bandChips = <Widget>[
       ?bandTimestamp,
       ?viewsChip,
@@ -2977,7 +2986,12 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < bandChips.length; i++) ...[
-                if (i > 0) const SizedBox(width: _bandChipGap),
+                if (i > 0)
+                  SizedBox(
+                    width: bandTimestamp != null && i == 1
+                        ? _timeChipGap
+                        : _bandChipGap,
+                  ),
                 bandChips[i],
               ],
             ],

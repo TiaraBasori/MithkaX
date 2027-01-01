@@ -32,6 +32,7 @@ import '../platform/ohos_support.dart';
 import '../profile/profile_proxy_button.dart';
 import '../settings/language_settings_view.dart';
 import '../settings/network_proxy/api_credentials_view.dart';
+import '../settings/network_proxy/proxy_auto_controller.dart';
 import '../settings/network_proxy/proxy_config.dart';
 import '../settings/network_proxy/proxy_status.dart';
 import '../settings/network_proxy/proxy_view.dart';
@@ -2202,11 +2203,13 @@ class _LoginViewState extends State<LoginView> {
     final backToPhone = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const AccountBackupView(
-          showCreateAction: false,
-          closeAfterRestore: true,
-          returnToPhoneOnBack: true,
-          excludeLoggedInBackups: true,
+        builder: (_) => const SettingsCloudSyncScope.outsideMenu(
+          child: AccountBackupView(
+            showCreateAction: false,
+            closeAfterRestore: true,
+            returnToPhoneOnBack: true,
+            excludeLoggedInBackups: true,
+          ),
         ),
       ),
     );
@@ -2228,7 +2231,8 @@ class _LoginViewState extends State<LoginView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const ProxyView(),
+        builder: (_) =>
+            const SettingsCloudSyncScope.outsideMenu(child: ProxyView()),
       ),
     );
     unawaited(ProxyStatusController.shared.refresh());
@@ -2239,12 +2243,15 @@ class _LoginViewState extends State<LoginView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const AppLanguageSettingsView(),
+        builder: (_) => const SettingsCloudSyncScope.outsideMenu(
+          child: AppLanguageSettingsView(),
+        ),
       ),
     );
   }
 
   Future<void> _disableProxy() async {
+    unawaited(ProxyAutoController.shared.onManualProxyChange());
     await ProxyConfig.disable();
     unawaited(TdClient.shared.applySavedProxyToActive());
     unawaited(ProxyStatusController.shared.refresh());
@@ -2670,7 +2677,9 @@ class _LoginViewState extends State<LoginView> {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ApiCredentialsView(onSaved: auth.retryStart),
+        builder: (_) => SettingsCloudSyncScope.outsideMenu(
+          child: ApiCredentialsView(onSaved: auth.retryStart),
+        ),
       ),
     );
   }

@@ -3412,6 +3412,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">¿Eliminar todos los proxies cuya última comprobación falló? Esta acción no se puede deshacer.</string>
     <string name="proxyDescription">El proxy solo se usa para conectar con Telegram y puede reducir la velocidad de conexión.</string>
     <string name="proxyDisabled">No usar proxy</string>
+    <string name="proxyEnabled">Activar proxy</string>
     <string name="proxyHostOrIp">Host o IP</string>
     <string name="proxyOptional">Opcional</string>
     <string name="proxyPassword">Contraseña</string>
@@ -3422,8 +3423,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">Servidor</string>
     <string name="proxyStatusConnected">Conectado</string>
     <string name="proxyStatusConnecting">Conectando</string>
+    <string name="proxyStatusNotConnected">Desconectado</string>
     <string name="proxyStatusOff">Desactivado</string>
     <string name="proxyStatusUnreachable">Sin red</string>
+    <string name="proxyStatusViaProxy">Conectado a través de proxy</string>
     <string name="proxySystem">Usar el proxy del sistema</string>
     <string name="proxySystemUnavailable">No se pudo aplicar la configuración del sistema. Prueba con un proxy HTTP o SOCKS5 personalizado.</string>
     <string name="proxyTestAll">Probar todos</string>
@@ -4725,4 +4728,18 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">Fallo nativo de la aplicación</string>
     <string name="errorLogsSourcePlatform">Error sin capturar</string>
     <string name="errorLogsTitle">Registros de errores</string>
+    <string name="proxyModeSection">Modo de proxy</string>
+    <string name="proxySavedSection">Proxies guardados</string>
+    <string name="proxyAutoSection">Proxy automático por red</string>
+    <string name="proxyAutoSubtitle">Desactivar el proxy en las redes elegidas y restaurarlo al salir.</string>
+    <string name="proxyAutoConditionHint">En las redes activadas, el proxy se desactiva automáticamente y se restablece al salir.</string>
+    <string name="proxyAutoConditionMobile">Datos móviles</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">Proxy pausado en esta red</string>
+    <string name="proxyReconnectSection">Reconexión automática</string>
+    <string name="proxyReconnectInterval">Intervalo de reconexión</string>
+    <string name="proxyReconnectIntervalValue">{value1} s</string>
+    <string name="proxyReconnectNow">Reconectar ahora</string>
+    <string name="proxyReconnectCountdown">Reconexión automática en {value1} s</string>
 </resources>

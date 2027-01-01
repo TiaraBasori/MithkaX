@@ -3412,6 +3412,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">Remove every proxy whose last test failed? This cannot be undone.</string>
     <string name="proxyDescription">The proxy is only used to connect to Telegram and may slow down your connection.</string>
     <string name="proxyDisabled">No proxy</string>
+    <string name="proxyEnabled">Enable proxy</string>
     <string name="proxyHostOrIp">Host or IP</string>
     <string name="proxyOptional">Optional</string>
     <string name="proxyPassword">Password</string>
@@ -3422,8 +3423,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">Server</string>
     <string name="proxyStatusConnected">Connected</string>
     <string name="proxyStatusConnecting">Connecting</string>
+    <string name="proxyStatusNotConnected">Not connected</string>
     <string name="proxyStatusOff">Off</string>
     <string name="proxyStatusUnreachable">No network</string>
+    <string name="proxyStatusViaProxy">Connected via proxy</string>
     <string name="proxySystem">Use system proxy settings</string>
     <string name="proxySystemUnavailable">Could not apply system settings. Try a custom HTTP or SOCKS5 proxy.</string>
     <string name="proxyTestAll">Test all</string>
@@ -4725,4 +4728,18 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">Native app crash</string>
     <string name="errorLogsSourcePlatform">Uncaught error</string>
     <string name="errorLogsTitle">Error logs</string>
+    <string name="proxyModeSection">Proxy mode</string>
+    <string name="proxySavedSection">Saved proxies</string>
+    <string name="proxyAutoSection">Auto proxy by network</string>
+    <string name="proxyAutoSubtitle">Turn proxy off on selected networks and back on when you leave them.</string>
+    <string name="proxyAutoConditionHint">When on for a network, proxy turns off there and turns back on when you leave.</string>
+    <string name="proxyAutoConditionMobile">Mobile data</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">Proxy paused on this network</string>
+    <string name="proxyReconnectSection">Automatic reconnect</string>
+    <string name="proxyReconnectInterval">Reconnect interval</string>
+    <string name="proxyReconnectIntervalValue">{value1} s</string>
+    <string name="proxyReconnectNow">Reconnect now</string>
+    <string name="proxyReconnectCountdown">Auto-reconnect in {value1} s</string>
 </resources>

@@ -29,6 +29,7 @@ jobs:
     name: Verify source snapshot
     runs-on: ubuntu-latest
     if: github.repository == 'iebb/mithka'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,6 +41,9 @@ jobs:
   quality:
     name: Required quality gate
     needs: source
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/quality.yml
 
   archive-upload:
@@ -66,7 +70,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: .fvmrc
           channel: stable

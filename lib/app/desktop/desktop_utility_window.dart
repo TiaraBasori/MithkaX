@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:latlong2/latlong.dart';
@@ -88,6 +89,7 @@ import '../chat_deep_link_controller.dart';
 import '../global_video_split_host.dart';
 import '../scaled_app_view.dart';
 import 'desktop_call_bridge.dart';
+import 'desktop_panel_dialog.dart';
 import 'desktop_utility_window_models.dart';
 import 'desktop_utility_window_stub.dart'
     if (dart.library.io) 'desktop_utility_window_io.dart'
@@ -119,8 +121,56 @@ class DesktopUtilityWindowService {
   void notifyAccountIdentityChanged() =>
       implementation.notifyDesktopUtilityAccountIdentityChanged();
 
-  Future<bool> open(DesktopUtilityWindowArguments arguments) =>
-      implementation.openDesktopUtilityWindow(arguments);
+  Route<void>? _settingsPanel;
+
+  Future<bool> open(DesktopUtilityWindowArguments arguments) {
+    // Both the rail and Ctrl+, come here. On Windows starting a second
+    // engine for Settings can take down the entire process (#377).
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.windows &&
+        arguments.kind == DesktopUtilityWindowKind.settings) {
+      return Future.value(_openSettingsPanel(arguments));
+    }
+    return implementation.openDesktopUtilityWindow(arguments);
+  }
+
+  bool _openSettingsPanel(DesktopUtilityWindowArguments arguments) {
+    final navigator = appNavigatorKey.currentState;
+    if (navigator == null) return false;
+    final accounts = navigator.context.read<AccountStore>();
+    bool ownsPanel() =>
+        accounts.activeSlot == arguments.accountSlot &&
+        desktopUtilityAccountIdentityIsCurrent(
+          kind: arguments.kind,
+          registeredAccountUserId: arguments.accountUserId,
+          currentAccountUserId: accounts.activeUserId,
+        );
+
+    if (!ownsPanel()) return false;
+    if (_settingsPanel?.isActive ?? false) return true;
+    final panel = desktopPanelRoute<void>(
+      navigator.context,
+      size: const Size(1080, 760),
+      builder: (_) => SettingsView(
+        showBackButton: false,
+        allowSessionLifecycleActions: false,
+        initialCategoryId: arguments.initialSettingsCategoryId,
+      ),
+    );
+    void checkOwner() {
+      if (!ownsPanel() && panel.isActive) navigator.removeRoute(panel);
+    }
+
+    _settingsPanel = panel;
+    accounts.addListener(checkOwner);
+    unawaited(
+      navigator.push(panel).whenComplete(() {
+        accounts.removeListener(checkOwner);
+        if (_settingsPanel == panel) _settingsPanel = null;
+      }),
+    );
+    return true;
+  }
 
   /// Hands a conversation selected in a registered utility child back to the
   /// primary window. Returns false in the primary engine and on mobile so the
@@ -848,9 +898,10 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
       displayTitle: AppStringKeys.searchTabFiles,
       showBackButton: false,
     ),
-    DesktopUtilityWindowKind.stickerFinder => const ChatStickerPacksView(
-      showBackButton: false,
-    ),
+    DesktopUtilityWindowKind.stickerFinder =>
+      const SettingsCloudSyncScope.outsideMenu(
+        child: ChatStickerPacksView(showBackButton: false),
+      ),
     DesktopUtilityWindowKind.videos => SharedMediaView(
       chatId: 0,
       title: widget.arguments.title,
@@ -865,14 +916,19 @@ class _DesktopUtilityWindowAppState extends State<DesktopUtilityWindowApp>
           .asNameMap()[widget.arguments.initialSearchTab],
       showBackButton: false,
     ),
-    DesktopUtilityWindowKind.editProfile => const EditProfileView(
-      showBackButton: false,
-    ),
-    DesktopUtilityWindowKind.businessProfile => const BusinessSettingsView(),
-    DesktopUtilityWindowKind.settings => SettingsView(
-      showBackButton: false,
-      allowSessionLifecycleActions: false,
-      initialCategoryId: widget.arguments.initialSettingsCategoryId,
+    DesktopUtilityWindowKind.editProfile =>
+      const SettingsCloudSyncScope.outsideMenu(
+        child: EditProfileView(showBackButton: false),
+      ),
+    DesktopUtilityWindowKind.businessProfile =>
+      const SettingsCloudSyncScope.outsideMenu(child: BusinessSettingsView()),
+    DesktopUtilityWindowKind.settings => SettingsCloudSyncScope(
+      allow: true,
+      child: SettingsView(
+        showBackButton: false,
+        allowSessionLifecycleActions: false,
+        initialCategoryId: widget.arguments.initialSettingsCategoryId,
+      ),
     ),
     DesktopUtilityWindowKind.chatInfo => ChatInfoView(
       chatId: widget.arguments.chatId!,

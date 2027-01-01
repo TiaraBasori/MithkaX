@@ -183,7 +183,16 @@ void main() {
     expect(store.packs, isEmpty);
 
     await tester.tap(find.text('Download'));
-    await settleIo(tester);
+    // Poll for the batch to land instead of a fixed settle budget: on a slow
+    // shared CI runner the 60-round budget expires before the three downloads
+    // finish parsing into the rule cache.
+    for (var i = 0; i < 300 && !store.allPacksDownloaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    await settleIo(tester, rounds: 8);
     expect(source.fetchCalls, 1);
     expect(source.downloads, [64, 68, 72]);
     expect(store.allPacksDownloaded, isTrue);

@@ -19,6 +19,7 @@ import '../../chats/search_view.dart';
 import '../../components/app_confirm_dialog.dart';
 import '../../components/app_icons.dart';
 import '../../components/toast.dart';
+import '../../components/ui_components.dart';
 import '../../contacts/add_people_view.dart';
 import '../../contacts/contacts_view.dart';
 import '../../contacts/create_group_view.dart';
@@ -847,9 +848,13 @@ Future<bool> _openSettingsLink(
     _ => null,
   };
   if (destination == null) return false;
-  await Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => destination));
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => type == 'settingsSectionSearch'
+          ? destination
+          : SettingsCloudSyncScope.outsideMenu(child: destination),
+    ),
+  );
   return true;
 }
 

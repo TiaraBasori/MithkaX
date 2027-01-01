@@ -103,6 +103,8 @@ import 'settings/desktop_hotkey_controller.dart';
 import 'settings/developer_mode_controller.dart';
 import 'settings/downloads_storage/auto_download_media_controller.dart';
 import 'settings/local_premium.dart';
+import 'settings/network_proxy/proxy_auto_controller.dart';
+import 'settings/network_proxy/proxy_network_bridge.dart';
 import 'settings/privacy_security/blocked_user_service.dart';
 import 'settings/privacy_security/country_message_filter.dart';
 import 'settings/privacy_security/filter_rule_pack_store.dart';
@@ -153,7 +155,7 @@ Future<SharedPreferences?> _optionalPreferences() async {
 Future<void> main(List<String> arguments) async {
   installVideoCodecs();
   if (supportsDesktopVideoWindows) {
-    final videoArguments = await FVideoDesktopWindows.initialize(arguments);
+    final videoArguments = await CineplayDesktopWindows.initialize(arguments);
     if (videoArguments != null) {
       // The player's chrome follows the app language like every other window.
       final appLocale = _savedAppLocale(await _optionalPreferences());
@@ -400,7 +402,16 @@ Future<void> _bootstrapAndRunApp() async {
   // A dropped Wi-Fi or VPN leaves TDLib holding a dead socket; the monitor
   // re-asserts its network type on every interface change so the client dials
   // again instead of sitting "connecting" until the next launch.
+  await NetworkChangeMonitor.shared.loadPreferences();
   NetworkChangeMonitor.shared.start();
+  // "依照网络情况自动开关代理": disable/restore the enabled custom proxy
+  // when the active bearer matches a user-selected condition (VPN / mobile /
+  // Wi-Fi). Desktop and web never show the card; the controller no-ops there.
+  await ProxyAutoController.shared.initialize(
+    network: ChannelProxyNetworkTransport(),
+    actions: const TdAutoActions(),
+    prefs: prefs,
+  );
   // Firebase + analytics + Sentry tags are several platform-channel round
   // trips that nothing in the widget tree depends on. Firebase's own init runs
   // on the calling platform thread, so hold it until the scheduler is idle
@@ -413,12 +424,13 @@ Future<void> _bootstrapAndRunApp() async {
 }
 
 Future<void> _initTelemetry() async {
+  final version = AppVersion.load();
   try {
     // Two unrelated platform channels — awaiting them in turn costs an extra
     // round trip on a platform thread that launch is already contending for.
     final (hasFirebaseConfiguration, appVersion) = await (
       FirebaseConfiguration.isAvailable,
-      AppVersion.load(),
+      version,
     ).wait;
     if (hasFirebaseConfiguration) {
       // Do not pass DefaultFirebaseOptions here. On Android the build's
@@ -430,26 +442,29 @@ Future<void> _initTelemetry() async {
       // keeps push registration on the same project as the FCM receiver.
       await Firebase.initializeApp();
       await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
-      await FirebaseAnalytics.instance.setDefaultEventParameters(
-        appVersion.analyticsParameters,
-      );
-      await FirebaseAnalytics.instance.logAppOpen(
-        parameters: appVersion.analyticsParameters,
-      );
+      final parameters = {
+        ...appVersion.analyticsParameters,
+        'app_platform': defaultTargetPlatform.name,
+      };
+      await FirebaseAnalytics.instance.setDefaultEventParameters(parameters);
+      await FirebaseAnalytics.instance.logAppOpen(parameters: parameters);
     } else {
       debugPrint('Firebase configuration not found; analytics disabled');
     }
-    if (sentryEnabled) {
-      await Sentry.configureScope((scope) async {
-        await scope.setTag('app.version', appVersion.version);
-        await scope.setTag('app.build_number', appVersion.buildNumber);
-        await scope.setTag('git.commit', appVersion.commit);
-      });
-    }
-  } catch (error) {
-    // Telemetry must never take the app down (e.g. missing Firebase config
-    // on a dev build); the app runs fine without it.
-    debugPrint('telemetry init failed: $error');
+  } catch (_) {
+    // A missing Analytics plugin must not also lose the Sentry release tags.
+    debugPrint('Firebase analytics initialization failed');
+  }
+  if (!sentryEnabled) return;
+  try {
+    final appVersion = await version;
+    await Sentry.configureScope((scope) async {
+      await scope.setTag('app.version', appVersion.version);
+      await scope.setTag('app.build_number', appVersion.buildNumber);
+      await scope.setTag('git.commit', appVersion.commit);
+    });
+  } catch (_) {
+    debugPrint('Sentry release tagging failed');
   }
 }
 

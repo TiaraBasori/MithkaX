@@ -54,6 +54,49 @@ class SettingsSplitPaneScope extends InheritedWidget {
   bool updateShouldNotify(SettingsSplitPaneScope oldWidget) => false;
 }
 
+/// Whether the cloud-sync header icon belongs to the surrounding navigation.
+///
+/// The cloud-sync entry belongs to settings-menu navigation. Routes opened
+/// from non-menu entry points (sidebar icons, shortcuts, deep links) wrap
+/// their root in [SettingsCloudSyncScope.outsideMenu] so [SettingsPageScaffold]
+/// omits the icon; an explicit [SettingsPageScaffold.showCloudSyncEntry] still
+/// overrides the scope on that page.
+class SettingsCloudSyncScope extends InheritedWidget {
+  const SettingsCloudSyncScope({
+    super.key,
+    required this.allow,
+    required super.child,
+  });
+
+  const SettingsCloudSyncScope.outsideMenu({super.key, required super.child})
+    : allow = false;
+
+  final bool allow;
+
+  static bool isAllowed(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<SettingsCloudSyncScope>()
+          ?.allow ??
+      true;
+
+  @override
+  bool updateShouldNotify(SettingsCloudSyncScope oldWidget) =>
+      oldWidget.allow != allow;
+}
+
+/// Passes the current cloud-sync entry rule into a pushed subpage route.
+///
+/// `Navigator.push` inserts routes in an Overlay above the current
+/// InheritedWidget, so subpage routes that should keep their parent's
+/// menu/non-menu cloud-entry rule wrap their page with this (passing a
+/// `context` BELOW the parent scope — i.e. a State's `context` or the
+/// `Builder` context, not a context ABOVE the scope).
+Widget inheritSettingsCloudSync(BuildContext context, Widget child) =>
+    SettingsCloudSyncScope(
+      allow: SettingsCloudSyncScope.isAllowed(context),
+      child: child,
+    );
+
 /// Shared shell for every settings destination.
 ///
 /// The header, grouped background and readable content lane are deliberately
@@ -71,7 +114,7 @@ class SettingsPageScaffold extends StatelessWidget {
     this.trailing,
     this.constrainContent = true,
     this.showBackButton = true,
-    this.showCloudSyncEntry = true,
+    this.showCloudSyncEntry,
     this.resizeToAvoidBottomInset = true,
     this.bottomNavigationBar,
   });
@@ -86,11 +129,11 @@ class SettingsPageScaffold extends StatelessWidget {
   /// Full-canvas utilities such as a camera scanner can opt out explicitly.
   final bool constrainContent;
 
-  /// Every settings page carries the cloud-sync entry in its header's trailing
-  /// corner; hosts that are not settings pages (profile flows, chat
-  /// appearance, theme previews) opt out. A page's own trailing control
-  /// always wins, so the icon never stacks beside it.
-  final bool showCloudSyncEntry;
+  /// Every settings-menu page carries the cloud-sync entry in its header's
+  /// trailing corner. Explicit `true`/`false` wins; when null, inherits
+  /// [SettingsCloudSyncScope.isAllowed] (default true). A page's own trailing
+  /// control always wins, so the icon never stacks beside it.
+  final bool? showCloudSyncEntry;
 
   /// The shell still verifies navigator history before it renders the control.
   /// A settings destination embedded in the desktop split pane therefore has
@@ -111,8 +154,10 @@ class SettingsPageScaffold extends StatelessWidget {
         : null;
     // A page's own trailing control replaces the shared cloud icon; the
     // shared entry only fills an otherwise empty trailing corner.
+    final allowCloudSync =
+        showCloudSyncEntry ?? SettingsCloudSyncScope.isAllowed(context);
     final cloudEntry =
-        showCloudSyncEntry && trailing == null && trailingIcon == null;
+        allowCloudSync && trailing == null && trailingIcon == null;
     // A scroll view has to span the pane so its scrollbar rides the pane's
     // edge rather than floating beside the content lane; [SettingsListView]
     // lanes its own content instead. Everything else is constrained here.
@@ -141,7 +186,13 @@ class SettingsPageScaffold extends StatelessWidget {
             // The header above already keeps the settings window's caption
             // corner clear, so a header this page embeds in its body must not
             // reserve that corner a second time.
-            child: SettingsWindowChrome(inset: 0, child: content),
+            child: SettingsWindowChrome(
+              inset: 0,
+              child: SettingsCloudSyncScope(
+                allow: allowCloudSync,
+                child: content,
+              ),
+            ),
           ),
         ],
       ),

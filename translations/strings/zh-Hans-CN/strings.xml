@@ -3391,6 +3391,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">删除所有最近检测失败的代理？此操作无法撤销。</string>
     <string name="proxyDescription">代理仅用于连接 Telegram，可能会降低连接速度。</string>
     <string name="proxyDisabled">不使用代理</string>
+    <string name="proxyEnabled">启用代理</string>
     <string name="proxyHostOrIp">主机或 IP</string>
     <string name="proxyOptional">可选</string>
     <string name="proxyPassword">密码</string>
@@ -3401,8 +3402,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">服务器</string>
     <string name="proxyStatusConnected">已连接</string>
     <string name="proxyStatusConnecting">连接中</string>
+    <string name="proxyStatusNotConnected">未连接</string>
     <string name="proxyStatusOff">未启用</string>
     <string name="proxyStatusUnreachable">无网络</string>
+    <string name="proxyStatusViaProxy">通过代理连接</string>
     <string name="proxySystem">使用系统代理设置</string>
     <string name="proxySystemUnavailable">无法应用系统设置，请尝试自定义 HTTP 或 SOCKS5 代理。</string>
     <string name="proxyTestAll">测试全部</string>
@@ -4701,4 +4704,18 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">原生应用崩溃</string>
     <string name="errorLogsSourcePlatform">未捕获异常</string>
     <string name="errorLogsTitle">错误日志</string>
+    <string name="proxyModeSection">代理模式</string>
+    <string name="proxySavedSection">已保存的代理</string>
+    <string name="proxyAutoSection">按网络自动开关代理</string>
+    <string name="proxyAutoSubtitle">在选定网络下停用代理，离开后自动恢复</string>
+    <string name="proxyAutoConditionHint">开启后，在选中的网络下自动关闭代理，离开该网络后自动恢复。</string>
+    <string name="proxyAutoConditionMobile">移动数据</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">当前网络下已自动暂停</string>
+    <string name="proxyReconnectSection">自动重连</string>
+    <string name="proxyReconnectInterval">重连间隔</string>
+    <string name="proxyReconnectIntervalValue">{value1} 秒</string>
+    <string name="proxyReconnectNow">立即重连</string>
+    <string name="proxyReconnectCountdown">{value1} 秒后自动重连</string>
 </resources>

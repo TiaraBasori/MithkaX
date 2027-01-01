@@ -3391,6 +3391,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">最後のテストに失敗したプロキシをすべて削除しますか？この操作は元に戻せません。</string>
     <string name="proxyDescription">プロキシは Telegram への接続にのみ使用され、接続速度が低下する場合があります。</string>
     <string name="proxyDisabled">プロキシを使用しない</string>
+    <string name="proxyEnabled">プロキシを有効にする</string>
     <string name="proxyHostOrIp">ホストまたは IP</string>
     <string name="proxyOptional">任意</string>
     <string name="proxyPassword">パスワード</string>
@@ -3401,8 +3402,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">サーバー</string>
     <string name="proxyStatusConnected">接続済み</string>
     <string name="proxyStatusConnecting">接続中</string>
+    <string name="proxyStatusNotConnected">未接続</string>
     <string name="proxyStatusOff">オフ</string>
     <string name="proxyStatusUnreachable">ネットワークなし</string>
+    <string name="proxyStatusViaProxy">プロキシ経由で接続済み</string>
     <string name="proxySystem">システムのプロキシ設定を使う</string>
     <string name="proxySystemUnavailable">システム設定を適用できませんでした。カスタムの HTTP または SOCKS5 プロキシをお試しください。</string>
     <string name="proxyTestAll">すべてテスト</string>
@@ -4701,4 +4704,18 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">ネイティブアプリのクラッシュ</string>
     <string name="errorLogsSourcePlatform">未捕捉の例外</string>
     <string name="errorLogsTitle">エラーログ</string>
+    <string name="proxyModeSection">プロキシモード</string>
+    <string name="proxySavedSection">保存済みプロキシ</string>
+    <string name="proxyAutoSection">ネットワークに応じて自動切替</string>
+    <string name="proxyAutoSubtitle">選択したネットワークではプロキシをオフにし、離れると戻します。</string>
+    <string name="proxyAutoConditionHint">オンにしたネットワークではプロキシが自動でオフになり、離れると元に戻ります。</string>
+    <string name="proxyAutoConditionMobile">モバイルデータ</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">このネットワークではプロキシを一時停止中</string>
+    <string name="proxyReconnectSection">自動再接続</string>
+    <string name="proxyReconnectInterval">再接続の間隔</string>
+    <string name="proxyReconnectIntervalValue">{value1} 秒</string>
+    <string name="proxyReconnectNow">今すぐ再接続</string>
+    <string name="proxyReconnectCountdown">あと {value1} 秒で自動再接続</string>
 </resources>

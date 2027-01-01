@@ -5,9 +5,11 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
 import textwrap
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text()
@@ -64,31 +66,29 @@ test -f "$3.zsync"
     def test_appimage_update_repository(self):
         script = (ROOT / "scripts/build-linux-appimage.sh").read_text()
         metadata = script[
-            script.index("update_repository=") : script.index("export ARCH=")
+            script.index('cat >> "$desktop" <<EOF') : script.index("export ARCH=")
         ]
-        for override in ("", "another-owner/other-app"):
-            repo = override or "iebb/mithka"
-            result = subprocess.run(
-                ["bash", "-euc", metadata + 'echo "$LDAI_UPDATE_INFORMATION"'],
-                env=dict(
-                    os.environ,
-                    MITHKA_UPDATE_REPOSITORY=override,
-                    desktop="/dev/stdout",
-                    version="1.2.3",
-                    architecture="x64",
-                    appimage_arch="x86_64",
-                ),
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            self.assertIn(
-                f"X-AppImage-UpdateURL=https://github.com/{repo}\n", result.stdout
-            )
-            self.assertIn(
-                f"gh-releases-zsync|{repo.replace('/', '|')}|latest|mithka-*-linux-x64.AppImage.zsync",
-                result.stdout,
-            )
+        result = subprocess.run(
+            ["bash", "-euc", metadata + 'echo "$LDAI_UPDATE_INFORMATION"'],
+            env=dict(
+                os.environ,
+                desktop="/dev/stdout",
+                version="1.2.3",
+                architecture="x64",
+                appimage_arch="x86_64",
+            ),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn(
+            "X-AppImage-UpdateURL=https://github.com/TiaraBasori/MithkaX",
+            result.stdout,
+        )
+        self.assertIn(
+            "gh-releases-zsync|TiaraBasori|MithkaX|latest|MithkaX-*-linux-x64.AppImage.zsync",
+            result.stdout,
+        )
 
     def test_linux_builder_keeps_and_validates_relative_zsync_output(self):
         script = (ROOT / "scripts/build-linux-appimage.sh").read_text()
@@ -97,49 +97,83 @@ test -f "$3.zsync"
                 'if find "$appdir"'
             )
         ]
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "output directory").mkdir()
-            tool = root / "linuxdeploy"
-            tool.write_text(
-                r"""#!/usr/bin/env bash
-set -eu
-image="${LDAI_OUTPUT:-$OUTPUT}"
-printf '#!/bin/sh\necho "%s"\n' "$LDAI_UPDATE_INFORMATION" > "$image"
-name="$(basename "$image")"
-echo "Filename: $prefix$name" > "$name.zsync"
-"""
-            )
-            tool.chmod(0o700)
-            for arch, machine in (("x64", "x86_64"), ("arm64", "aarch64")):
-                output = root / f"output directory/test-{arch}.AppImage"
-                for prefix in ("", "wrong-"):
+        fake_zsyncmake = (
+            '#!/usr/bin/env bash\n'
+            'set -eu\n'
+            'out=""\n'
+            'while [ $# -gt 0 ]; do '
+            'if [ "$1" = "-o" ]; then out="$2"; shift 2; else shift; fi; done\n'
+            'printf \'zsync\\n\' > "$out"\n'
+        )
+        for arch, appimage_arch in (("x64", "x86_64"), ("arm64", "aarch64")):
+            for relocate in (True, False):
+                with self.subTest(arch=arch, relocate=relocate), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    run_dir = root / "run"
+                    run_dir.mkdir()
+                    out_dir = root / "output directory"
+                    out_dir.mkdir()
+                    output = out_dir / f"test-{arch}.AppImage"
+                    appdir = root / "appdir"
+                    appdir.mkdir()
+                    work = root / "work"
+                    work.mkdir()
+                    desktop = root / "test.desktop"
+                    desktop.write_text("[Desktop Entry]\n")
+                    bin_dir = root / "bin"
+                    bin_dir.mkdir()
+                    zsyncmake = bin_dir / "zsyncmake"
+                    zsyncmake.write_text(fake_zsyncmake)
+                    zsyncmake.chmod(0o700)
+
+                    side_zsync = work / f"Mithka_X-{appimage_arch}.AppImage.zsync"
+                    if relocate:
+                        tool_body = (
+                            '#!/usr/bin/env bash\n'
+                            'set -eu\n'
+                            'printf \'#!/bin/sh\\n\' > "$OUTPUT"\n'
+                            'chmod +x "$OUTPUT"\n'
+                            f'printf \'Filename: %s\\n\' "$(basename "$OUTPUT")" > "{side_zsync}"\n'
+                        )
+                    else:
+                        tool_body = (
+                            '#!/usr/bin/env bash\n'
+                            'set -eu\n'
+                            'printf \'#!/bin/sh\\n\' > "$OUTPUT"\n'
+                            'chmod +x "$OUTPUT"\n'
+                        )
+                    tool = root / "linuxdeploy"
+                    tool.write_text(tool_body)
+                    tool.chmod(0o700)
+
                     env = dict(
                         os.environ,
-                        update_repository="iebb/mithka",
+                        PATH=f"{bin_dir}:{os.environ['PATH']}",
+                        LDAI_UPDATE_INFORMATION="gh-releases-zsync|TiaraBasori|MithkaX|latest|MithkaX-*-linux-x64.AppImage.zsync",
                         tool=str(tool),
                         output=str(output),
-                        prefix=prefix,
-                        appdir=directory,
-                        work=directory,
-                        desktop="test.desktop",
+                        appdir=str(appdir),
+                        work=str(work),
+                        desktop=str(desktop),
                         repository_root=str(ROOT),
                         architecture=arch,
-                        appimage_arch=machine,
+                        appimage_arch=appimage_arch,
                     )
                     result = subprocess.run(
                         ["bash", "-ec", "libraries=()\n" + deploy],
-                        cwd=root,
+                        cwd=run_dir,
                         env=env,
                         capture_output=True,
                         text=True,
                     )
-                    if prefix:
-                        self.assertNotEqual(result.returncode, 0)
-                        self.assertIn("different AppImage", result.stderr)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    zsync = Path(str(output) + ".zsync")
+                    self.assertTrue(zsync.is_file())
+                    self.assertGreater(zsync.stat().st_size, 0)
+                    if relocate:
+                        self.assertIn(f"Filename: test-{arch}.AppImage", zsync.read_text())
                     else:
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                        self.assertTrue(Path(str(output) + ".zsync").is_file())
+                        self.assertEqual(zsync.read_text(), "zsync\n")
 
     def test_hap_uses_the_pinned_source_and_finishes_before_publication(self):
         hap = WORKFLOW.split("\n  build-ohos:")[1].split("\n  release:")[0]
@@ -196,6 +230,117 @@ echo "Filename: $prefix$name" > "$name.zsync"
         store = (ROOT / ".github/workflows/weekly-store-release.yml").read_text()
         self.assertIn("PRERELEASE: 'false'", store)
 
+    def test_missing_call_engine_is_reported_after_publishing(self):
+        name = "Check that the desktop packages can make calls"
+        final = WORKFLOW.split("\n  release:\n")[1]
+        self.assertLess(
+            final.index("- name: Notify Telegram channel"), final.index(name)
+        )
+        engines = {
+            "linux-x64.tar.gz": "Mithka/lib/libntgcalls.so",
+            "linux-arm64.tar.gz": "Mithka/lib/libntgcalls.so",
+            "macos-arm64.zip": "Mithka.app/Contents/Frameworks/ntgcalls.framework/ntgcalls",
+            "windows-x64.zip": "Mithka/ntgcalls.dll",
+        }
+
+        def check(present, without=(), source=""):
+            with tempfile.TemporaryDirectory() as directory:
+                assets = Path(directory) / "release-assets"
+                assets.mkdir()
+                for package in present:
+                    path = assets / f"mithka-test-{package}"
+                    member = "Mithka/other" if package in without else engines[package]
+                    if package.endswith(".zip"):
+                        with zipfile.ZipFile(path, "w") as archive:
+                            archive.writestr(member, "")
+                    else:
+                        with tarfile.open(path, "w:gz") as archive:
+                            archive.addfile(tarfile.TarInfo(member))
+                result = subprocess.run(
+                    ["bash", "-c", program(name)],
+                    cwd=directory,
+                    env=dict(
+                        os.environ, ARTIFACT_LABEL="test", STORE_SOURCE_COMMIT=source
+                    ),
+                    capture_output=True,
+                    text=True,
+                )
+                return result.returncode, result.stdout
+
+        self.assertEqual(check(engines)[0], 0)
+        self.assertEqual(check(["macos-arm64.zip"])[0], 0)
+        for package in engines:
+            with self.subTest(package):
+                platform = package.split(".")[0]
+                code, output = check(engines, {package})
+                self.assertEqual(code, 1)
+                self.assertIn(f"No call engine in: {platform}.", output)
+                # The store coordinator needs this run to succeed.
+                code, output = check(engines, {package}, SOURCE)
+                self.assertEqual(code, 0)
+                self.assertIn("::error title=Released without calls::", output)
+
+    def test_windows_symbols_are_kept_but_never_published(self):
+        desktop, rest = WORKFLOW.split("\n  build-desktop:\n")[1].split(
+            "\n  build-ohos:\n"
+        )
+        self.assertLess(
+            desktop.index("- name: Collect Windows debug symbols"),
+            desktop.index("- name: Prune Windows release bundle"),
+        )
+        self.assertIn("name: symbols-windows-${{ matrix.architecture }}-", desktop)
+        self.assertIn("'desktop-macos-*' || '!symbols-*' }}", rest)
+        script = program("Collect Windows debug symbols").replace(
+            "${{ matrix.architecture }}", "x64"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build = root / "build/windows/x64"
+            for name, text in {
+                "runner/Release/mithka.exe": "",
+                "runner/Release/mithka.pdb": "linker",
+                "runner/mithka.dir/Release/mithka.pdb": "compiler",
+                "runner/Release/record_windows_plugin.dll": "",
+                "plugins/record_windows/Release/record_windows_plugin.pdb": "linker",
+                "plugins/record_windows/record_windows_plugin.dir/Release/"
+                "record_windows_plugin.pdb": "compiler",
+                "runner/Release/tdjson.dll": "",
+                "plugins/other/Release/unused.pdb": "linker",
+            }.items():
+                path = build / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+
+            def collect():
+                return subprocess.run(
+                    ["bash", "-eo", "pipefail", "-c", script],
+                    cwd=root,
+                    env=dict(os.environ, RUNNER_TEMP=str(root)),
+                    capture_output=True,
+                    text=True,
+                ).returncode
+
+            self.assertEqual(collect(), 0)
+            self.assertEqual(
+                {path.name: path.read_text() for path in (root / "symbols").iterdir()},
+                {"mithka.pdb": "linker", "record_windows_plugin.pdb": "linker"},
+            )
+            for path in (root / "symbols").iterdir():
+                path.unlink()
+            (build / "runner/Release/mithka.pdb").unlink()
+            self.assertNotEqual(collect(), 0)
+
+    def test_store_checks_leave_no_skipped_job_on_a_pull_request(self):
+        checks = (ROOT / ".github/workflows/store-checks.yml").read_text()
+        jobs = checks.split("\njobs:\n")[1]
+        self.assertEqual(re.findall(r"^  ([\w-]+):$", jobs, re.M), ["tests"])
+        self.assertNotRegex(jobs, r"(?m)^    if:")
+        steps = re.split(r"\n      - ", jobs)
+        credentials = [step for step in steps if "secrets." in step]
+        self.assertEqual(len(credentials), 2)
+        for step in credentials:
+            self.assertIn("if: env.CHECK_CREDENTIALS == 'true'", step)
+
     def test_sync_pins_plain_tag_with_nightly_and_skips_reserved_patches(self):
         sync = (ROOT / ".github/workflows/sync-nightly.yml").read_text()
         script = textwrap.dedent(sync.split("id: sync\n        run: |\n")[1].split(
@@ -212,15 +357,29 @@ echo "Filename: $prefix$name" > "$name.zsync"
                     ["git", *args], cwd=repo, text=True, stderr=subprocess.PIPE
                 ).strip()
 
-            def run_sync():
+            def run_sync(tested=None, status=0):
                 output.write_text("")
                 result = subprocess.run(
                     ["bash", "-eo", "pipefail", "-c", script], cwd=repo,
-                    env=dict(os.environ, GITHUB_OUTPUT=str(output)),
+                    env=dict(
+                        os.environ,
+                        GITHUB_OUTPUT=str(output),
+                        GITHUB_SHA=tested or git("rev-parse", "master"),
+                    ),
                     text=True, capture_output=True,
                 )
-                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.returncode, status, result.stderr)
                 return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+            def push_master(name, raw_version=None):
+                git("checkout", "master")
+                (repo / name).write_text(name)
+                if raw_version:
+                    version.write_text(f"version: {raw_version}\n")
+                git("add", name, "pubspec.yaml")
+                git("commit", "-m", name)
+                git("push", "origin", "master")
+                return git("rev-parse", "master")
 
             git("init", "-b", "master")
             git("init", "--bare", str(root / "origin"))
@@ -249,6 +408,33 @@ echo "Filename: $prefix$name" > "$name.zsync"
                 remote = git("ls-remote", "origin", f"refs/tags/v{expected}^{{}}")
                 self.assertEqual(remote.split()[0], result["nightly_commit"])
                 self.assertEqual(run_sync()["changed"], "false")
+
+            # A commit pushed while the gate ran was not tested by it.
+            tested = push_master("tested")
+            later = push_master("later")
+            result = run_sync(tested)
+            self.assertEqual(result["nightly_version"], "1.9.1")
+            self.assertEqual(git("rev-parse", "origin/nightly^2"), tested)
+            self.assertNotIn("later", git("ls-tree", "--name-only", "origin/nightly"))
+            self.assertEqual(run_sync(tested)["changed"], "false")
+            result = run_sync(later)
+            self.assertEqual(result["nightly_version"], "1.9.2")
+            self.assertEqual(git("rev-parse", "origin/nightly^2"), later)
+
+            # A run queued behind a store release must not ship the old minor.
+            queued = push_master("queued")
+            released = push_master("released", "1.10.0+123")
+            result = run_sync(queued)
+            self.assertEqual(result["nightly_version"], "1.10.0")
+            self.assertEqual(git("rev-parse", "origin/nightly^2"), released)
+
+            # A manual run from another branch gated a commit master lacks.
+            git("checkout", "-b", "topic", "master")
+            git("commit", "--allow-empty", "-m", "topic")
+            before = git("rev-parse", "origin/nightly")
+            self.assertEqual(run_sync(git("rev-parse", "topic"), status=1), {})
+            git("fetch", "origin", "nightly")
+            self.assertEqual(git("rev-parse", "origin/nightly"), before)
 
     def run_program(self, name, overrides=None):
         with tempfile.TemporaryDirectory() as directory:

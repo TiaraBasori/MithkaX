@@ -11,6 +11,56 @@ typedef ProxySecureWrite = Future<void> Function(String key, String? value);
 
 enum ProxyMode { disabled, system, custom }
 
+/// Whether the native `mithka/system_proxy` `resolve` channel exists on this
+/// host. Android, Linux, Windows and OHOS implement it; iOS and macOS do not
+/// (calling it there throws `MissingPluginException`).
+bool systemProxySupportedOnPlatform(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) =>
+    !isWeb &&
+    (ohos ||
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.linux ||
+        platform == TargetPlatform.windows);
+
+/// Proxy mode radios rendered for [platform].
+///
+/// Mobile (Android, iOS, OHOS) shows a single "启用代理" switch plus saved
+/// proxies instead of mutually-exclusive mode radios. Desktop keeps radios:
+/// macOS has no native system-proxy resolve channel, so it offers only
+/// `disabled` and `custom`; Linux and Windows offer all three.
+List<ProxyMode> proxyModeOptionsForPlatform(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) {
+  if (isWeb) return const [ProxyMode.disabled, ProxyMode.custom];
+  if (ohos ||
+      platform == TargetPlatform.android ||
+      platform == TargetPlatform.iOS) {
+    return const [];
+  }
+  return [
+    ProxyMode.disabled,
+    if (systemProxySupportedOnPlatform(platform, ohos: ohos, isWeb: isWeb))
+      ProxyMode.system,
+    ProxyMode.custom,
+  ];
+}
+
+/// Whether the mobile-style "启用代理" switch replaces the mode radios.
+bool proxyEnableSwitchForPlatform(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) =>
+    !isWeb &&
+    (ohos ||
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.iOS);
+
 class ProxyConfig {
   const ProxyConfig({
     required this.configured,
@@ -59,6 +109,42 @@ class ProxyConfig {
       port > 0 &&
       port <= 65535 &&
       (type != 'web' || isValidWebProxy(server, port, path, secret));
+
+  /// Returns a copy with the given fields replaced.
+  ProxyConfig copyWith({
+    bool? configured,
+    bool? enabled,
+    String? type,
+    String? server,
+    int? port,
+    String? username,
+    String? password,
+    String? secret,
+    String? path,
+  }) {
+    return ProxyConfig(
+      configured: configured ?? this.configured,
+      enabled: enabled ?? this.enabled,
+      type: type ?? this.type,
+      server: server ?? this.server,
+      port: port ?? this.port,
+      username: username ?? this.username,
+      password: password ?? this.password,
+      secret: secret ?? this.secret,
+      path: path ?? this.path,
+    );
+  }
+
+  /// Persists only the enabled flag without touching the rest of the config.
+  /// Used by auto-proxy so a network-driven toggle never clobbers saved
+  /// credentials.
+  static Future<void> setEnabledFlag(
+    bool enabled, {
+    SharedPreferences? preferences,
+  }) async {
+    final prefs = preferences ?? await SharedPreferences.getInstance();
+    await prefs.setBool(_enabledKey, enabled);
+  }
 
   static bool isValidWebProxy(
     String server,

@@ -3412,6 +3412,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">Supprimer tous les proxys dont le dernier test a échoué ? Cette action est irréversible.</string>
     <string name="proxyDescription">Le proxy sert uniquement à se connecter à Telegram et peut ralentir la connexion.</string>
     <string name="proxyDisabled">Aucun proxy</string>
+    <string name="proxyEnabled">Activer le proxy</string>
     <string name="proxyHostOrIp">Hôte ou IP</string>
     <string name="proxyOptional">Facultatif</string>
     <string name="proxyPassword">Mot de passe</string>
@@ -3422,8 +3423,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">Serveur</string>
     <string name="proxyStatusConnected">Connecté</string>
     <string name="proxyStatusConnecting">Connexion</string>
+    <string name="proxyStatusNotConnected">Non connecté</string>
     <string name="proxyStatusOff">Désactivé</string>
     <string name="proxyStatusUnreachable">Aucun réseau</string>
+    <string name="proxyStatusViaProxy">Connecté via proxy</string>
     <string name="proxySystem">Utiliser le proxy du système</string>
     <string name="proxySystemUnavailable">Impossible d’appliquer les paramètres du système. Essayez un proxy HTTP ou SOCKS5 personnalisé.</string>
     <string name="proxyTestAll">Tout tester</string>
@@ -4725,4 +4728,18 @@ Shall we meet in the garden tomorrow?
     <string name="errorLogsSourceNative">Plantage natif de l’application</string>
     <string name="errorLogsSourcePlatform">Erreur non interceptée</string>
     <string name="errorLogsTitle">Journaux d’erreurs</string>
+    <string name="proxyModeSection">Mode de proxy</string>
+    <string name="proxySavedSection">Proxys enregistrés</string>
+    <string name="proxyAutoSection">Proxy automatique selon le réseau</string>
+    <string name="proxyAutoSubtitle">Désactiver le proxy sur les réseaux choisis et le réactiver en quittant.</string>
+    <string name="proxyAutoConditionHint">Sur les réseaux activés, le proxy se coupe automatiquement et revient en quittant le réseau.</string>
+    <string name="proxyAutoConditionMobile">Données mobiles</string>
+    <string name="proxyAutoConditionWifi">Wi-Fi</string>
+    <string name="proxyAutoConditionVpn">VPN</string>
+    <string name="proxyAutoPausedNow">Proxy mis en pause sur ce réseau</string>
+    <string name="proxyReconnectSection">Reconnexion automatique</string>
+    <string name="proxyReconnectInterval">Intervalle de reconnexion</string>
+    <string name="proxyReconnectIntervalValue">{value1} s</string>
+    <string name="proxyReconnectNow">Reconnecter</string>
+    <string name="proxyReconnectCountdown">Reconnexion automatique dans {value1} s</string>
 </resources>

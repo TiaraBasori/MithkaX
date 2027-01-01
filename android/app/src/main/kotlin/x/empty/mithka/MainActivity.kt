@@ -52,7 +52,12 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
 class MainActivity : FlutterFragmentActivity() {
+    // Launcher aliases can lack the activity metadata that disables Flutter's
+    // named routes. app_links handles both cold starts and onNewIntent.
+    override fun shouldHandleDeeplinking(): Boolean = false
+
     private var webProxyBridge: WebProxyBridge? = null
+    private var proxyNetworkPlugin: ProxyNetworkPlugin? = null
     private var callMedia: CallMediaPlugin? = null
     private var telegramPasskeys: TelegramPasskeyPlugin? = null
     private var accountBackup: AccountBackupPlugin? = null
@@ -304,6 +309,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
         CachedEngine.noteAttach()
         webProxyBridge = WebProxyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        proxyNetworkPlugin = ProxyNetworkPlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         pushBridge = PushServiceBridge(
             this,
             flutterEngine.dartExecutor.binaryMessenger,
@@ -1329,16 +1335,17 @@ class MainActivity : FlutterFragmentActivity() {
         // The primordial alias lives outside launcherAliases() but is still an
         // activity-alias this switch disables, so a task based on it closes
         // exactly like one based on any other alias.
-        val baseAliases = aliases.values + primordialDefaultAlias.className
         val base = currentTaskBaseComponent()
         val baseIsOtherAlias = base == null ||
             (base.packageName == packageName &&
                 base.className in aliases.values &&
                 base.className != target)
+        // Always switch immediately so the launcher icon changes right away.
+        // A live task based on another alias keeps running until the user
+        // leaves; the pending write makes the choice stick across restarts.
+        applyLauncherIcon(name)
         if (baseIsOtherAlias) {
             launcherIconPrefs().edit().putString(PENDING_LAUNCHER_ICON, name).apply()
-        } else {
-            applyLauncherIcon(name)
         }
     }
 
@@ -1421,6 +1428,17 @@ class MainActivity : FlutterFragmentActivity() {
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
             }
         }
+
+        // The manifest-enabled primordial alias (MainActivityLetterMNeutral)
+        // lives outside launcherAliases() but still carries a LAUNCHER
+        // intent-filter. Leave it enabled and a second home-screen icon
+        // appears beside the chosen one — disable it unless it is the target
+        // (it never is, since it is not in aliases).
+        if (selected != primordialDefaultAlias) {
+            changes[primordialDefaultAlias] =
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.setComponentEnabledSettings(changes.map { (component, state) ->
                 PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
@@ -1730,6 +1748,8 @@ class MainActivity : FlutterFragmentActivity() {
         downloadStorage = null
         webProxyBridge?.dispose()
         webProxyBridge = null
+        proxyNetworkPlugin?.dispose()
+        proxyNetworkPlugin = null
         translators.values.forEach { it.close() }
         translators.clear()
         if (languageIdentifierDelegate.isInitialized()) {

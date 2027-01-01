@@ -539,6 +539,18 @@ class TdClient {
   /// Every client currently registered, for callers that need to ask each
   /// account something rather than only the active one.
   Iterable<int> get registeredClientIds => _slotForClient.keys;
+
+  /// Concrete TDLib client ids that own parameters and are not Bot API
+  /// backends — auto-proxy decisions apply to these clients.
+  Iterable<int> get proxyManagedClientIds sync* {
+    for (final entry in _slotForClient.entries) {
+      if (!_botApiAccountForSlot.containsKey(entry.key) &&
+          _parametersSent.contains(entry.value)) {
+        yield entry.value;
+      }
+    }
+  }
+
   Map<String, dynamic>? get latestChatFoldersUpdate =>
       _latestChatFoldersByClient[_activeClientId];
   Map<String, dynamic>? latestChatFoldersUpdateForClient(int clientId) =>

@@ -26,7 +26,7 @@ jobs:
       - name: Check the official stable channel across build hosts
         id: stable
         run: python3 scripts/flutter_stable.py >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         if: steps.stable.outputs.version != ''
         with:
           channel: stable
@@ -50,6 +50,9 @@ jobs:
   quality:
     needs: prepare
     if: needs.prepare.outputs.version != ''
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/quality.yml
     with:
       flutter_upgrade: true
@@ -60,6 +63,9 @@ jobs:
     uses: ./.github/workflows/platform-builds.yml
     with:
       flutter_upgrade: true
+    secrets:
+      FIREBASE_IOS_GOOGLESERVICE_INFO_PLIST_B64: ${{ secrets.FIREBASE_IOS_GOOGLESERVICE_INFO_PLIST_B64 }}
+      FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64: ${{ secrets.FIREBASE_ANDROID_GOOGLE_SERVICES_JSON_B64 }}
 
   publish:
     needs: [prepare, quality, builds]

@@ -156,37 +156,40 @@ class _SettingsViewState extends State<SettingsView> {
       if (!matches.contains(hit.destination)) matches.add(hit.destination);
     }
 
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        if (defaultTargetPlatform == TargetPlatform.macOS ||
-            defaultTargetPlatform == TargetPlatform.iOS)
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-              _searchFocusNode.requestFocus
-        else
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-              _searchFocusNode.requestFocus,
-      },
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.biggest;
-          final useSplit = size.isFinite && usesAdaptiveSplitLayout(size);
-          if (useSplit) {
-            return _splitSettings(
+    return SettingsCloudSyncScope(
+      allow: true,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          if (defaultTargetPlatform == TargetPlatform.macOS ||
+              defaultTargetPlatform == TargetPlatform.iOS)
+            const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+                _searchFocusNode.requestFocus
+          else
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                _searchFocusNode.requestFocus,
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            final useSplit = size.isFinite && usesAdaptiveSplitLayout(size);
+            if (useSplit) {
+              return _splitSettings(
+                context,
+                destinations: destinations,
+                query: query,
+                matches: matches,
+                hits: hits,
+              );
+            }
+            return _compactSettings(
               context,
               destinations: destinations,
               query: query,
               matches: matches,
               hits: hits,
             );
-          }
-          return _compactSettings(
-            context,
-            destinations: destinations,
-            query: query,
-            matches: matches,
-            hits: hits,
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -811,8 +814,11 @@ class _SettingsViewState extends State<SettingsView> {
         container: true,
         child: Navigator(
           onGenerateRoute: (_) => MaterialPageRoute<void>(
-            builder: (_) => SettingsSplitPaneScope(
-              child: (chosen.splitDestination ?? chosen.destination)(),
+            builder: (_) => SettingsCloudSyncScope(
+              allow: true,
+              child: SettingsSplitPaneScope(
+                child: (chosen.splitDestination ?? chosen.destination)(),
+              ),
             ),
           ),
         ),
@@ -1347,7 +1353,7 @@ class _SettingsViewState extends State<SettingsView> {
       AppPageRoute<void>(
         pageBuilder: (_, _, _) => SettingsRevealTarget(
           title: entry.titleKey.l10n(context),
-          child: page,
+          child: SettingsCloudSyncScope(allow: true, child: page),
         ),
       ),
     );
@@ -1472,7 +1478,12 @@ class _SettingsViewState extends State<SettingsView> {
     BuildContext? context,
   }) {
     Navigator.of(context ?? this.context).push(
-      AppPageRoute<void>(pageBuilder: (_, _, _) => destination.destination()),
+      AppPageRoute<void>(
+        pageBuilder: (_, _, _) => SettingsCloudSyncScope(
+          allow: true,
+          child: destination.destination(),
+        ),
+      ),
     );
   }
 
