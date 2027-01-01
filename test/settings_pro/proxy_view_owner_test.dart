@@ -246,7 +246,12 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           theme: ThemeData(extensions: [AppColors.light]),
-          home: ProxyView(accounts: TdProxyViewAccounts(client)),
+          // Ownership mode-tap assertions exercise desktop mode radios; the
+          // mobile enable switch is covered by the redesign widget suite.
+          home: ProxyView(
+            accounts: TdProxyViewAccounts(client),
+            targetPlatform: TargetPlatform.linux,
+          ),
         ),
       ),
     );
@@ -271,13 +276,21 @@ void main() {
     int failedCount = 1,
   }) async {
     harness.failingPorts.add(1141);
+    // Rows live below the mode controls in the taller grouped layout.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('proxy-configured-card')),
+      200,
+    );
     await tester.tap(find.byKey(const ValueKey('proxy-test-all')));
     await settle(tester);
     expect(
       find.byKey(const ValueKey('proxy-check-unavailable')),
       findsNWidgets(failedCount),
     );
-    await tester.tap(find.byKey(const ValueKey('proxy-delete-unavailable')));
+    final deleteRow = find.byKey(const ValueKey('proxy-delete-unavailable'));
+    await tester.ensureVisible(deleteRow);
+    await tester.pump();
+    await tester.tap(deleteRow);
     await settle(tester);
     expect(find.byKey(const ValueKey('app-confirm-dialog')), findsOneWidget);
     expect(find.byType(CupertinoAlertDialog), findsNothing);
@@ -342,6 +355,10 @@ void main() {
       await pumpView(tester, h.client);
       expect(find.byKey(const ValueKey('proxy-configured-card')), findsNothing);
       expect((await ProxyPool.load()).entries, isEmpty);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('proxy-ipv6')),
+        200,
+      );
       await tester.tap(find.byKey(const ValueKey('proxy-ipv6')));
       await settle(tester);
       expect(h.requestsTo(1, 'setOption').single, {
@@ -393,7 +410,9 @@ void main() {
       mockRoute(() async => 'http://localhost:1234');
       await pumpView(tester, h.client);
       Future<void> select(String mode) async {
-        await tester.tap(find.byKey(ValueKey('proxy-mode-$mode')));
+        final row = find.byKey(ValueKey('proxy-mode-$mode'));
+        await tester.scrollUntilVisible(row, 200);
+        await tester.tap(row);
         await settle(tester);
       }
 

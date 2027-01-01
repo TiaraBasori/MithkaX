@@ -3391,6 +3391,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">마지막 테스트에 실패한 프록시를 모두 삭제할까요? 이 작업은 되돌릴 수 없습니다.</string>
     <string name="proxyDescription">프록시는 Telegram 연결에만 사용되며 연결 속도가 느려질 수 있습니다.</string>
     <string name="proxyDisabled">프록시 사용 안 함</string>
+    <string name="proxyEnabled">프록시 사용</string>
     <string name="proxyHostOrIp">호스트 또는 IP</string>
     <string name="proxyOptional">선택 사항</string>
     <string name="proxyPassword">비밀번호</string>
@@ -4705,7 +4706,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">저장된 프록시</string>
     <string name="proxyAutoSection">네트워크별 프록시 자동 전환</string>
     <string name="proxyAutoSubtitle">선택한 네트워크에서 프록시를 끄고 벗어나면 다시 켭니다.</string>
-    <string name="proxyAutoConditionHint">선택한 네트워크에서는 프록시를 끄고, 벗어나면 다시 켭니다.</string>
+    <string name="proxyAutoConditionHint">켜둔 네트워크에서는 프록시가 자동으로 꺼지고, 벗어나면 다시 켜집니다.</string>
     <string name="proxyAutoConditionMobile">모바일 데이터</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

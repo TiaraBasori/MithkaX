@@ -3391,6 +3391,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">最後のテストに失敗したプロキシをすべて削除しますか？この操作は元に戻せません。</string>
     <string name="proxyDescription">プロキシは Telegram への接続にのみ使用され、接続速度が低下する場合があります。</string>
     <string name="proxyDisabled">プロキシを使用しない</string>
+    <string name="proxyEnabled">プロキシを有効にする</string>
     <string name="proxyHostOrIp">ホストまたは IP</string>
     <string name="proxyOptional">任意</string>
     <string name="proxyPassword">パスワード</string>
@@ -4705,7 +4706,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">保存済みプロキシ</string>
     <string name="proxyAutoSection">ネットワークに応じて自動切替</string>
     <string name="proxyAutoSubtitle">選択したネットワークではプロキシをオフにし、離れると戻します。</string>
-    <string name="proxyAutoConditionHint">選択したネットワークではプロキシをオフにし、離れると戻します。</string>
+    <string name="proxyAutoConditionHint">オンにしたネットワークではプロキシが自動でオフになり、離れると元に戻ります。</string>
     <string name="proxyAutoConditionMobile">モバイルデータ</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

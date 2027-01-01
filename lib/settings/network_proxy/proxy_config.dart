@@ -11,6 +11,56 @@ typedef ProxySecureWrite = Future<void> Function(String key, String? value);
 
 enum ProxyMode { disabled, system, custom }
 
+/// Whether the native `mithka/system_proxy` `resolve` channel exists on this
+/// host. Android, Linux, Windows and OHOS implement it; iOS and macOS do not
+/// (calling it there throws `MissingPluginException`).
+bool systemProxySupportedOnPlatform(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) =>
+    !isWeb &&
+    (ohos ||
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.linux ||
+        platform == TargetPlatform.windows);
+
+/// Proxy mode radios rendered for [platform].
+///
+/// Mobile (Android, iOS, OHOS) shows a single "启用代理" switch plus saved
+/// proxies instead of mutually-exclusive mode radios. Desktop keeps radios:
+/// macOS has no native system-proxy resolve channel, so it offers only
+/// `disabled` and `custom`; Linux and Windows offer all three.
+List<ProxyMode> proxyModeOptionsForPlatform(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) {
+  if (isWeb) return const [ProxyMode.disabled, ProxyMode.custom];
+  if (ohos ||
+      platform == TargetPlatform.android ||
+      platform == TargetPlatform.iOS) {
+    return const [];
+  }
+  return [
+    ProxyMode.disabled,
+    if (systemProxySupportedOnPlatform(platform, ohos: ohos, isWeb: isWeb))
+      ProxyMode.system,
+    ProxyMode.custom,
+  ];
+}
+
+/// Whether the mobile-style "启用代理" switch replaces the mode radios.
+bool proxyEnableSwitchForPlatform(
+  TargetPlatform platform, {
+  bool ohos = false,
+  bool isWeb = kIsWeb,
+}) =>
+    !isWeb &&
+    (ohos ||
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.iOS);
+
 class ProxyConfig {
   const ProxyConfig({
     required this.configured,

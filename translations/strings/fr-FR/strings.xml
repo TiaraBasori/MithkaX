@@ -3412,6 +3412,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">Supprimer tous les proxys dont le dernier test a échoué ? Cette action est irréversible.</string>
     <string name="proxyDescription">Le proxy sert uniquement à se connecter à Telegram et peut ralentir la connexion.</string>
     <string name="proxyDisabled">Aucun proxy</string>
+    <string name="proxyEnabled">Activer le proxy</string>
     <string name="proxyHostOrIp">Hôte ou IP</string>
     <string name="proxyOptional">Facultatif</string>
     <string name="proxyPassword">Mot de passe</string>
@@ -4729,7 +4730,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">Proxys enregistrés</string>
     <string name="proxyAutoSection">Proxy automatique selon le réseau</string>
     <string name="proxyAutoSubtitle">Désactiver le proxy sur les réseaux choisis et le réactiver en quittant.</string>
-    <string name="proxyAutoConditionHint">Désactive le proxy sur les réseaux sélectionnés ; se réactive à la sortie.</string>
+    <string name="proxyAutoConditionHint">Sur les réseaux activés, le proxy se coupe automatiquement et revient en quittant le réseau.</string>
     <string name="proxyAutoConditionMobile">Données mobiles</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

@@ -3412,6 +3412,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">Remove every proxy whose last test failed? This cannot be undone.</string>
     <string name="proxyDescription">The proxy is only used to connect to Telegram and may slow down your connection.</string>
     <string name="proxyDisabled">No proxy</string>
+    <string name="proxyEnabled">Enable proxy</string>
     <string name="proxyHostOrIp">Host or IP</string>
     <string name="proxyOptional">Optional</string>
     <string name="proxyPassword">Password</string>
@@ -4729,7 +4730,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">Saved proxies</string>
     <string name="proxyAutoSection">Auto proxy by network</string>
     <string name="proxyAutoSubtitle">Turn proxy off on selected networks and back on when you leave them.</string>
-    <string name="proxyAutoConditionHint">Turn proxy off on selected networks; it turns back on when you leave.</string>
+    <string name="proxyAutoConditionHint">When on for a network, proxy turns off there and turns back on when you leave.</string>
     <string name="proxyAutoConditionMobile">Mobile data</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>

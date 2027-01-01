@@ -25,6 +25,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mithka/l10n/app_localizations.dart';
@@ -38,6 +39,7 @@ import '../../components/settings_selection_row.dart';
 import '../../components/toast.dart';
 import '../../components/ui_components.dart';
 import '../../platform/network_change_monitor.dart';
+import '../../platform/ohos_support.dart';
 import '../../tdlib/json_helpers.dart';
 import '../../tdlib/td_client.dart';
 import '../../theme/app_theme.dart';
@@ -151,6 +153,7 @@ class ProxyView extends StatefulWidget {
     this.showCloudSyncEntry,
     this.networkMonitor,
     this.proxyAutoController,
+    this.targetPlatform,
   });
 
   final ProxyViewAccounts accounts;
@@ -162,6 +165,9 @@ class ProxyView extends StatefulWidget {
 
   /// Test seam for auto-proxy-by-network; defaults to the shared controller.
   final ProxyAutoController? proxyAutoController;
+
+  /// Test seam for platform-dependent mode controls; defaults to the host.
+  final TargetPlatform? targetPlatform;
 
   @override
   State<ProxyView> createState() => _ProxyViewState();
@@ -221,6 +227,13 @@ class _ProxyViewState extends State<ProxyView> {
   /// that before it gives up on a client that stopped answering.
   static const Duration _probeTimeout = Duration(seconds: 5);
   static const Duration _probeAnswerGrace = Duration(seconds: 2);
+
+  TargetPlatform get _platform =>
+      widget.targetPlatform ?? defaultTargetPlatform;
+
+  bool get _supportsAutoProxyByNetwork =>
+      widget.proxyAutoController?.supportsAutoProxyByNetwork ??
+      autoProxyByNetworkSupportedFor(_platform, ohos: isOhosTarget);
 
   NetworkChangeMonitor get _monitor =>
       widget.networkMonitor ?? NetworkChangeMonitor.shared;
@@ -421,8 +434,9 @@ class _ProxyViewState extends State<ProxyView> {
       });
       // The client answers: nothing can still be pending behind the wake
       // listener, so it stops loading the page on every pushed state.
-      await _clientWakeSub?.cancel();
+      final wakeSub = _clientWakeSub;
       _clientWakeSub = null;
+      if (wakeSub != null) unawaited(wakeSub.cancel());
     } catch (_) {
       // A client that has not answered yet must keep its waiting state: the
       // wake listener re-reads the moment the client reports in, and showing
@@ -522,7 +536,7 @@ class _ProxyViewState extends State<ProxyView> {
       .where((check) => check.status == ProxyCheckStatus.testing)
       .length;
 
-  Future<void> _enable(Map<String, dynamic> proxy) async {
+  Future<void> _enable(Map<String, dynamic> proxy, {bool reload = true}) async {
     final owner = _owner;
     if (owner == null || !owner.isCurrent) return;
     if (!ProxyConfig.isSupportedTdProxy(proxy)) return;
@@ -536,15 +550,26 @@ class _ProxyViewState extends State<ProxyView> {
         await owner.applySavedProxy();
       }
     } catch (_) {}
-    unawaited(_load());
+    if (reload) unawaited(_load());
   }
 
   Future<void> _change({ProxyMode? mode, bool? ipv6}) async {
     final owner = _owner;
     if (_changing || owner == null || !owner.isCurrent) return;
+    if (mode != null && mode == _mode) return;
+    if (ipv6 != null && ipv6 == _preferIpv6) return;
+    // Custom mode with nothing saved opens the editor instead of running a
+    // half-applied mode change; do not hold _changing across navigation.
+    if (mode == ProxyMode.custom && _proxies.isEmpty) {
+      await _add();
+      return;
+    }
     final generation = _ownerGeneration;
     unawaited(_autoProxy.onManualProxyChange());
-    setState(() => _changing = true);
+    setState(() {
+      _changing = true;
+      if (mode != null) _mode = mode;
+    });
     try {
       if (ipv6 != null) {
         await owner.query(ProxyConfig.ipv6Request(ipv6));
@@ -558,9 +583,7 @@ class _ProxyViewState extends State<ProxyView> {
         if (!_isOwnerCurrent(owner, generation)) return;
         await ProxyConfig.disable();
         await owner.applySavedProxy();
-      } else if (_proxies.isEmpty) {
-        await _add();
-      } else {
+      } else if (mode == ProxyMode.custom) {
         final saved = await ProxyConfig.load();
         if (!mounted || !_isOwnerCurrent(owner, generation)) return;
         final match =
@@ -569,7 +592,7 @@ class _ProxyViewState extends State<ProxyView> {
         if (match == null) {
           showToast(context, AppStrings.t(AppStringKeys.proxyChooseSaved));
         } else {
-          await _enable(match);
+          await _enable(match, reload: false);
         }
       }
     } catch (_) {
@@ -577,8 +600,23 @@ class _ProxyViewState extends State<ProxyView> {
         showToast(context, AppStrings.t(AppStringKeys.proxyChangeFailed));
       }
     } finally {
+      // Await the reload AFTER the TDLib write has committed so the mode read
+      // back from prefs matches what the user just chose (never a bounce).
+      if (_isOwnerCurrent(owner, generation)) await _load();
       if (mounted) setState(() => _changing = false);
-      if (_isOwnerCurrent(owner, generation)) unawaited(_load());
+    }
+  }
+
+  Future<void> _setProxyEnabled(bool on) async {
+    if (_changing) return;
+    if (!on) {
+      await _change(mode: ProxyMode.disabled);
+      return;
+    }
+    if (_proxies.isEmpty) {
+      await _add();
+    } else {
+      await _change(mode: ProxyMode.custom);
     }
   }
 
@@ -960,16 +998,19 @@ class _ProxyViewState extends State<ProxyView> {
     );
   }
 
-  void _toggleAutoCondition(int flag) {
-    final enabled = _autoProxy.disableMask & flag != 0;
-    unawaited(_autoProxy.setCondition(flag, !enabled));
-  }
-
   @override
   Widget build(BuildContext context) {
     return SettingsPageScaffold(
       title: AppStrings.t(AppStringKeys.proxyTitle),
       showCloudSyncEntry: widget.showCloudSyncEntry,
+      trailing: _proxies.isNotEmpty
+          ? SettingsHeaderAction(
+              key: const ValueKey('proxy-test-all'),
+              label: AppStringKeys.proxyTestAll,
+              working: _probingCount > 0,
+              onTap: _testAll,
+            )
+          : null,
       onBack: () => Navigator.of(context).pop(),
       child: _loading
           ? const Center(child: AppActivityIndicator(size: 24))
@@ -977,25 +1018,23 @@ class _ProxyViewState extends State<ProxyView> {
               children: [
                 _statusCard(),
                 const SizedBox(height: AppSpacing.lg),
-                _modeSection(),
-                if (_proxies.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  _savedProxiesSection(),
-                ],
-                const SizedBox(height: AppSpacing.lg),
-                // 用户最常动的两个开关放在页面上方：自动重连与按网络自动开关。
+                // 自动重连与按网络自动开关放在页面较上方。
                 _reconnectSection(),
                 const SizedBox(height: AppSpacing.lg),
-                if (_autoProxy.supportsAutoProxyByNetwork) ...[
+                if (_supportsAutoProxyByNetwork) ...[
                   _autoProxySection(),
+                  const SizedBox(height: AppSpacing.xs),
+                  SettingsNote(
+                    text: AppStrings.t(AppStringKeys.proxyAutoConditionHint),
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                 ],
+                _modeSection(),
                 const SizedBox(height: AppSpacing.lg),
-                // 添加入口与已保存代理列表放在一起，便于一口气完成“保存→启用”。
-                _card([
-                  _addRow(),
-                  _addFromLinkRow(),
-                ], key: const ValueKey('proxy-actions-card')),
+                _ipv6Section(),
+                const SizedBox(height: AppSpacing.lg),
+                // 已保存代理与添加/清理入口合在同一分组。
+                _savedProxiesSection(),
                 const SizedBox(height: AppSpacing.lg),
                 SettingsNote(
                   text: AppStrings.t(AppStringKeys.proxyDescription),
@@ -1022,10 +1061,19 @@ class _ProxyViewState extends State<ProxyView> {
     final isOffline = _deviceOffline || indicator == ProxyIndicator.unreachable;
     final isConnected = !isOffline && indicator == ProxyIndicator.connected;
     final isConnecting = !isOffline && indicator == ProxyIndicator.connecting;
+    final isOff = !isOffline && !isConnected && !isConnecting;
 
-    final stateColor = isConnected || isConnecting
-        ? AppTheme.brand
-        : c.textTertiary;
+    final statusColor = isConnected
+        ? AppTheme.onlineDot
+        : (isConnecting
+              ? const Color(0xFFE8A100)
+              : (isOffline ? AppTheme.tagRed : c.textTertiary));
+    final statusIcon = isOffline
+        ? HeroAppIcons.signal
+        : isOff
+        ? HeroAppIcons.clock
+        : HeroAppIcons.networkWired;
+
     final typeLabel = enabledProxy != null
         ? _typeLabel(enabledProxy)
         : AppStrings.t(AppStringKeys.proxyTitle);
@@ -1039,21 +1087,14 @@ class _ProxyViewState extends State<ProxyView> {
     } else if (isConnecting) {
       title = AppStrings.t(AppStringKeys.proxyStatusConnecting);
     } else if (isConnected) {
-      if (address.isEmpty || _mode == ProxyMode.system) {
-        title = AppStrings.t(AppStringKeys.proxySystem);
-      } else {
-        title = '$address · $typeLabel';
-      }
+      title = _mode == ProxyMode.system
+          ? AppStrings.t(AppStringKeys.proxySystem)
+          : (address.isNotEmpty
+                ? address
+                : AppStrings.t(AppStringKeys.proxyStatusConnected));
     } else {
       title = AppStrings.t(AppStringKeys.proxyStatusOff);
     }
-
-    // 副标题只在连接并有地址时显示类型+地址，否则显示简短说明，
-    // 避免与标题重复或显示无用信息。
-    final subtitle =
-        isConnected && address.isNotEmpty && _mode != ProxyMode.system
-        ? '$typeLabel · $address'
-        : AppStrings.t(AppStringKeys.proxyDescription);
 
     final countdown = _monitor.reconnectCountdownSeconds;
     final dialling = NetworkChangeMonitor.isDiallingConnectionState(
@@ -1065,73 +1106,83 @@ class _ProxyViewState extends State<ProxyView> {
         !_redialing &&
         _monitor.connectionState != 'connectionStateReady';
 
+    // Line 2 is a fixed 18dp slot: it shows the protocol type when connected
+    // (never a duplicate of the title's address, never proxyDescription
+    // filler) or the reconnect countdown while dialling, and stays reserved
+    // so the card's height never jumps as a countdown ticks or appears.
+    final String lineTwo = showCountdown
+        ? AppStrings.t(AppStringKeys.proxyReconnectCountdown, {
+            'value1': countdown,
+          })
+        : (isConnected && _mode != ProxyMode.system ? typeLabel : '');
+
     return SettingsPanel(
       key: const ValueKey('proxy-status-card'),
       padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppTheme.brand.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: AppIcon(
-                    isOffline ? HeroAppIcons.signal : HeroAppIcons.networkWired,
-                    size: AppIconSize.xl,
-                    color: stateColor,
-                  ),
-                ),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+            ),
+            child: Center(
+              child: AppIcon(
+                statusIcon,
+                size: AppIconSize.xl,
+                color: statusColor,
               ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SettingsMetrics.title(c.textPrimary),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.footnote(c.textSecondary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              // 重连按钮与倒计时同列右对齐，位置更合适、更紧凑。
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _reconnectButton(canRedial),
-                  if (showCountdown)
-                    Text(
-                      AppStrings.t(AppStringKeys.proxyReconnectCountdown, {
-                        'value1': countdown,
-                      }),
-                      key: const ValueKey('proxy-reconnect-countdown'),
-                      style: AppTextStyle.caption(c.textTertiary),
-                    ),
-                ],
-              ),
-            ],
+            ),
           ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: SettingsMetrics.title(c.textPrimary),
+                ),
+                SizedBox(
+                  height: 18,
+                  child: showCountdown
+                      ? Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            lineTwo,
+                            key: const ValueKey('proxy-reconnect-countdown'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.footnote(c.textSecondary)
+                                .copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        )
+                      : (lineTwo.isEmpty
+                            ? const SizedBox.shrink()
+                            : Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  lineTwo,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyle.footnote(c.textSecondary),
+                                ),
+                              )),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          _reconnectButton(canRedial),
         ],
       ),
     );
@@ -1183,35 +1234,74 @@ class _ProxyViewState extends State<ProxyView> {
 
   // ── Mode card ───────────────────────────────────────────────────────────
 
+  bool get _isMobileSwitchMode =>
+      proxyEnableSwitchForPlatform(_platform, ohos: isOhosTarget);
+
   Widget _modeSection() {
-    final rows = <Widget>[
-      _modeRow(ProxyMode.disabled, AppStringKeys.proxyDisabled),
-      _modeRow(ProxyMode.system, AppStringKeys.proxySystem),
-      _modeRow(ProxyMode.custom, AppStringKeys.proxyCustom),
-      SettingsSwitchRow(
-        key: const ValueKey('proxy-ipv6'),
-        title: AppStrings.t(AppStringKeys.proxyPreferIpv6),
-        value: _preferIpv6,
-        enabled: !_changing,
-        leading: const SettingsLeadingIcon(icon: HeroAppIcons.networkWired),
-        onChanged: (value) => _change(ipv6: value),
-      ),
-    ];
+    if (_isMobileSwitchMode) {
+      final enabledProxy = _proxies
+          .where((row) => row.boolean('is_enabled') ?? false)
+          .firstOrNull;
+      // Mobile has no separate mode radios: ON means a custom proxy is active
+      // (or system proxy mode is active on Android), OFF means disabled.
+      final isOn =
+          _mode == ProxyMode.custom ||
+          (_mode == ProxyMode.system && enabledProxy != null);
+      return SettingsSection(
+        key: const ValueKey('proxy-disabled-card'),
+        rows: [
+          SettingsSwitchRow(
+            key: const ValueKey('proxy-enable-switch'),
+            title: AppStrings.t(AppStringKeys.proxyEnabled),
+            value: isOn,
+            leading: const SettingsLeadingIcon(icon: HeroAppIcons.networkWired),
+            onChanged: (value) {
+              if (_changing || value == isOn) return;
+              unawaited(_setProxyEnabled(value));
+            },
+          ),
+        ],
+      );
+    }
+
+    final options = proxyModeOptionsForPlatform(_platform, ohos: isOhosTarget);
+    final selectedMode = options.contains(_mode) ? _mode : options.first;
     return SettingsSection(
       key: const ValueKey('proxy-disabled-card'),
       titleKey: AppStringKeys.proxyModeSection,
-      rows: rows,
+      rows: [
+        for (final mode in options)
+          _modeRow(mode, switch (mode) {
+            ProxyMode.disabled => AppStringKeys.proxyDisabled,
+            ProxyMode.system => AppStringKeys.proxySystem,
+            ProxyMode.custom => AppStringKeys.proxyCustom,
+          }, selected: mode == selectedMode),
+      ],
     );
   }
 
-  Widget _modeRow(ProxyMode mode, String title) {
-    final selected = _mode == mode;
+  Widget _ipv6Section() {
+    return SettingsCard.rows(
+      rows: [
+        SettingsSwitchRow(
+          key: const ValueKey('proxy-ipv6'),
+          title: AppStrings.t(AppStringKeys.proxyPreferIpv6),
+          value: _preferIpv6,
+          leading: const SettingsLeadingIcon(icon: HeroAppIcons.networkWired),
+          onChanged: (value) {
+            if (_changing || value == _preferIpv6) return;
+            unawaited(_change(ipv6: value));
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _modeRow(ProxyMode mode, String title, {required bool selected}) {
     final failed =
         mode == ProxyMode.system &&
         _owner != null &&
         widget.accounts.registry.systemProxyUnavailable(_owner!.clientId);
-    // 正在切换时只禁用当前行，避免全组一起变灰造成的闪烁。
-    final rowDisabled = _changing && selected;
     return Semantics(
       checked: selected,
       inMutuallyExclusiveGroup: true,
@@ -1222,7 +1312,8 @@ class _ProxyViewState extends State<ProxyView> {
             ? AppStrings.t(AppStringKeys.proxySystemUnavailable)
             : null,
         subtitleMaxLines: null,
-        enabled: !rowDisabled,
+        // Keep `enabled` at its default true: toggling it swaps the
+        // AppInteractiveSurface subtree mid-gesture, which is the tap flicker.
         showChevron: false,
         leading: Container(
           width: 22,
@@ -1235,18 +1326,23 @@ class _ProxyViewState extends State<ProxyView> {
               color: selected ? AppTheme.brand : context.colors.textSecondary,
             ),
           ),
-          child: selected
-              ? Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppTheme.brand,
-                  ),
-                )
-              : null,
+          child: AnimatedOpacity(
+            opacity: selected ? 1 : 0,
+            duration: const Duration(milliseconds: 120),
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.brand,
+              ),
+            ),
+          ),
         ),
-        onTap: () => _change(mode: mode),
+        onTap: () {
+          if (selected || _changing) return;
+          unawaited(_change(mode: mode));
+        },
       ),
     );
   }
@@ -1256,111 +1352,45 @@ class _ProxyViewState extends State<ProxyView> {
   Widget _autoProxySection() {
     final auto = _autoProxy;
     final mask = auto.disableMask;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SettingsSectionHeader(AppStringKeys.proxyAutoSection),
-        SettingsCard(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 勾选条件表示：在该网络环境下会自动关闭代理，离开后恢复。
-                  Text(
-                    AppStrings.t(AppStringKeys.proxyAutoConditionHint),
-                    style: AppTextStyle.caption(context.colors.textSecondary),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.md,
-                    runSpacing: AppSpacing.md,
-                    children: [
-                      _autoChip(
-                        flag: kProxyAutoVpn,
-                        selected: mask & kProxyAutoVpn != 0,
-                        icon: HeroAppIcons.shieldHalved,
-                        labelKey: AppStringKeys.proxyAutoConditionVpn,
-                        keyName: 'vpn',
-                      ),
-                      _autoChip(
-                        flag: kProxyAutoMobileData,
-                        selected: mask & kProxyAutoMobileData != 0,
-                        icon: HeroAppIcons.signal,
-                        labelKey: AppStringKeys.proxyAutoConditionMobile,
-                        keyName: 'mobile',
-                      ),
-                      _autoChip(
-                        flag: kProxyAutoWifi,
-                        selected: mask & kProxyAutoWifi != 0,
-                        icon: HeroAppIcons.wifi,
-                        labelKey: AppStringKeys.proxyAutoConditionWifi,
-                        keyName: 'wifi',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (auto.autoDisabled)
-              SettingsRow(
-                key: const ValueKey('proxy-auto-paused-row'),
-                title: AppStrings.t(AppStringKeys.proxyAutoPausedNow),
-                subtitle: AppStrings.t(AppStringKeys.proxyAutoSubtitle),
-                subtitleMaxLines: null,
-                showChevron: false,
-                leading: SettingsLeadingIcon(
-                  icon: HeroAppIcons.pause,
-                  color: context.colors.textTertiary,
-                ),
-              ),
-          ],
+    return SettingsSection(
+      key: const ValueKey('proxy-auto-card'),
+      titleKey: AppStringKeys.proxyAutoSection,
+      rows: [
+        SettingsSwitchRow(
+          key: const ValueKey('proxy-auto-vpn'),
+          title: AppStrings.t(AppStringKeys.proxyAutoConditionVpn),
+          value: mask & kProxyAutoVpn != 0,
+          leading: const SettingsLeadingIcon(icon: HeroAppIcons.shieldHalved),
+          onChanged: (value) =>
+              unawaited(auto.setCondition(kProxyAutoVpn, value)),
         ),
+        SettingsSwitchRow(
+          key: const ValueKey('proxy-auto-mobile'),
+          title: AppStrings.t(AppStringKeys.proxyAutoConditionMobile),
+          value: mask & kProxyAutoMobileData != 0,
+          leading: const SettingsLeadingIcon(icon: HeroAppIcons.signal),
+          onChanged: (value) =>
+              unawaited(auto.setCondition(kProxyAutoMobileData, value)),
+        ),
+        SettingsSwitchRow(
+          key: const ValueKey('proxy-auto-wifi'),
+          title: AppStrings.t(AppStringKeys.proxyAutoConditionWifi),
+          value: mask & kProxyAutoWifi != 0,
+          leading: const SettingsLeadingIcon(icon: HeroAppIcons.wifi),
+          onChanged: (value) =>
+              unawaited(auto.setCondition(kProxyAutoWifi, value)),
+        ),
+        if (auto.autoDisabled)
+          SettingsRow(
+            key: const ValueKey('proxy-auto-paused-row'),
+            title: AppStrings.t(AppStringKeys.proxyAutoPausedNow),
+            showChevron: false,
+            leading: SettingsLeadingIcon(
+              icon: HeroAppIcons.pause,
+              color: context.colors.textTertiary,
+            ),
+          ),
       ],
-    );
-  }
-
-  Widget _autoChip({
-    required int flag,
-    required bool selected,
-    required AppIconData icon,
-    required String labelKey,
-    required String keyName,
-  }) {
-    final c = context.colors;
-    final fg = selected ? AppTheme.onBrand : c.textPrimary;
-    return AppInteractiveSurface(
-      key: ValueKey('proxy-auto-chip-$keyName'),
-      toggled: selected,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      onTap: () => _toggleAutoCondition(flag),
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppTheme.brand
-              : c.textPrimary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(icon, size: 17, color: fg),
-            const SizedBox(width: AppSpacing.xs + 1),
-            Text(
-              AppStrings.t(labelKey),
-              style: AppTextStyle.footnote(
-                fg,
-                weight: selected ? AppTextWeight.medium : null,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -1473,43 +1503,39 @@ class _ProxyViewState extends State<ProxyView> {
 
   Widget _savedProxiesSection() {
     final offlineKnown = _monitor.networkKnown && !_monitor.hasNetworkAddress;
+    final rows = <Widget>[
+      if (_unavailableCount > 0 && !offlineKnown) _removeUnavailableRow(),
+      for (final proxy in _proxies) _proxyRow(proxy),
+      _addRow(),
+      _addFromLinkRow(),
+    ];
     return Column(
+      key: const ValueKey('proxy-saved-section'),
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
             SettingsMetrics.inset,
-            AppSpacing.xxl,
-            AppSpacing.md,
+            0,
+            SettingsMetrics.inset,
             AppSpacing.sm,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  AppStrings.t(AppStringKeys.proxySavedSection),
-                  style: TextStyle(
-                    fontSize: AppTextSize.footnote,
-                    color: context.colors.textSecondary,
-                  ),
-                ),
-              ),
-              SettingsHeaderAction(
-                key: const ValueKey('proxy-test-all'),
-                label: AppStringKeys.proxyTestAll,
-                working: _probingCount > 0,
-                onTap: _testAll,
-              ),
-            ],
+          child: Text(
+            AppStrings.t(AppStringKeys.proxySavedSection),
+            style: TextStyle(
+              fontSize: AppTextSize.footnote,
+              color: context.colors.textSecondary,
+            ),
           ),
         ),
         SettingsCard.rows(
-          key: const ValueKey('proxy-configured-card'),
-          rows: [
-            if (_unavailableCount > 0 && !offlineKnown) _removeUnavailableRow(),
-            for (final proxy in _proxies) _proxyRow(proxy),
-          ],
+          // Only name the card when it actually holds configured proxies; the
+          // empty state still offers the add rows without claiming a saved row.
+          key: _proxies.isEmpty
+              ? null
+              : const ValueKey('proxy-configured-card'),
+          rows: rows,
         ),
       ],
     );
@@ -1613,10 +1639,6 @@ class _ProxyViewState extends State<ProxyView> {
       showChevron: false,
       onTap: _addFromLink,
     );
-  }
-
-  Widget _card(List<Widget> children, {Key? key}) {
-    return SettingsCard.rows(key: key, rows: children);
   }
 }
 

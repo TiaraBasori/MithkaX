@@ -3391,6 +3391,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxyDeleteUnavailableMessage">刪除所有最近檢測失敗的代理？此操作無法復原。</string>
     <string name="proxyDescription">代理僅用於連線 Telegram，可能會降低連線速度。</string>
     <string name="proxyDisabled">不使用代理</string>
+    <string name="proxyEnabled">啟用代理</string>
     <string name="proxyHostOrIp">主機或 IP</string>
     <string name="proxyOptional">選填</string>
     <string name="proxyPassword">密碼</string>
@@ -4705,7 +4706,7 @@ Shall we meet in the garden tomorrow?
     <string name="proxySavedSection">已儲存的代理</string>
     <string name="proxyAutoSection">按網絡自動開關代理</string>
     <string name="proxyAutoSubtitle">在所選網絡下停用代理，離開後自動恢復</string>
-    <string name="proxyAutoConditionHint">勾選後，在選定的網絡環境下會自動關閉代理，離開後恢復。</string>
+    <string name="proxyAutoConditionHint">開啟後，在選取的網絡下自動關閉代理，離開該網絡後自動恢復。</string>
     <string name="proxyAutoConditionMobile">流動數據</string>
     <string name="proxyAutoConditionWifi">Wi-Fi</string>
     <string name="proxyAutoConditionVpn">VPN</string>
