@@ -3423,8 +3423,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">Servidor</string>
     <string name="proxyStatusConnected">Conectado</string>
     <string name="proxyStatusConnecting">Conectando</string>
+    <string name="proxyStatusNotConnected">Desconectado</string>
     <string name="proxyStatusOff">Desactivado</string>
     <string name="proxyStatusUnreachable">Sin red</string>
+    <string name="proxyStatusViaProxy">Conectado a través de proxy</string>
     <string name="proxySystem">Usar el proxy del sistema</string>
     <string name="proxySystemUnavailable">No se pudo aplicar la configuración del sistema. Prueba con un proxy HTTP o SOCKS5 personalizado.</string>
     <string name="proxyTestAll">Probar todos</string>

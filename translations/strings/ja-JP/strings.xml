@@ -3402,8 +3402,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">サーバー</string>
     <string name="proxyStatusConnected">接続済み</string>
     <string name="proxyStatusConnecting">接続中</string>
+    <string name="proxyStatusNotConnected">未接続</string>
     <string name="proxyStatusOff">オフ</string>
     <string name="proxyStatusUnreachable">ネットワークなし</string>
+    <string name="proxyStatusViaProxy">プロキシ経由で接続済み</string>
     <string name="proxySystem">システムのプロキシ設定を使う</string>
     <string name="proxySystemUnavailable">システム設定を適用できませんでした。カスタムの HTTP または SOCKS5 プロキシをお試しください。</string>
     <string name="proxyTestAll">すべてテスト</string>

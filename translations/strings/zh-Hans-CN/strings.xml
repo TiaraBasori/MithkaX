@@ -3402,8 +3402,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">服务器</string>
     <string name="proxyStatusConnected">已连接</string>
     <string name="proxyStatusConnecting">连接中</string>
+    <string name="proxyStatusNotConnected">未连接</string>
     <string name="proxyStatusOff">未启用</string>
     <string name="proxyStatusUnreachable">无网络</string>
+    <string name="proxyStatusViaProxy">通过代理连接</string>
     <string name="proxySystem">使用系统代理设置</string>
     <string name="proxySystemUnavailable">无法应用系统设置，请尝试自定义 HTTP 或 SOCKS5 代理。</string>
     <string name="proxyTestAll">测试全部</string>

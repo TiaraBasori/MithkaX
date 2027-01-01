@@ -3402,8 +3402,10 @@ Shall we meet in the garden tomorrow?
     <string name="proxyServer">서버</string>
     <string name="proxyStatusConnected">연결됨</string>
     <string name="proxyStatusConnecting">연결 중</string>
+    <string name="proxyStatusNotConnected">연결되지 않음</string>
     <string name="proxyStatusOff">사용 안 함</string>
     <string name="proxyStatusUnreachable">네트워크 없음</string>
+    <string name="proxyStatusViaProxy">프록시를 통해 연결됨</string>
     <string name="proxySystem">시스템 프록시 설정 사용</string>
     <string name="proxySystemUnavailable">시스템 설정을 적용할 수 없습니다. 사용자 지정 HTTP 또는 SOCKS5 프록시를 사용해 보세요.</string>
     <string name="proxyTestAll">모두 테스트</string>

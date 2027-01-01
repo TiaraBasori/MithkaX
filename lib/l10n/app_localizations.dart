@@ -4610,8 +4610,10 @@ abstract final class AppStringKeys {
   static const proxyServer = 'proxyServer';
   static const proxyStatusConnected = 'proxyStatusConnected';
   static const proxyStatusConnecting = 'proxyStatusConnecting';
+  static const proxyStatusNotConnected = 'proxyStatusNotConnected';
   static const proxyStatusOff = 'proxyStatusOff';
   static const proxyStatusUnreachable = 'proxyStatusUnreachable';
+  static const proxyStatusViaProxy = 'proxyStatusViaProxy';
   static const proxySystem = 'proxySystem';
   static const proxySystemUnavailable = 'proxySystemUnavailable';
   static const proxyTestAll = 'proxyTestAll';

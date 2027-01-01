@@ -415,7 +415,7 @@ void main() {
 
       expect(ProxyConfig.mode(harness.prefs), ProxyMode.disabled);
       expect(
-        find.ancestor(
+        find.descendant(
           of: target,
           matching: find.byWidgetPredicate(
             (widget) =>
@@ -558,22 +558,50 @@ void main() {
     );
 
     final status = find.byKey(const ValueKey('proxy-status-card'));
-    final reconnect = find.byKey(const ValueKey('proxy-reconnect-card'));
-    final autoCard = find.byKey(const ValueKey('proxy-auto-card'));
     final mode = find.byKey(const ValueKey('proxy-disabled-card'));
     final saved = find.byKey(const ValueKey('proxy-saved-section'));
-    for (final finder in [status, reconnect, autoCard, mode, saved]) {
+    final reconnect = find.byKey(const ValueKey('proxy-reconnect-card'));
+    final autoCard = find.byKey(const ValueKey('proxy-auto-card'));
+    for (final finder in [status, mode, saved, reconnect, autoCard]) {
       expect(finder, findsOneWidget);
     }
     final order = [
       tester.getTopLeft(status).dy,
-      tester.getTopLeft(reconnect).dy,
-      tester.getTopLeft(autoCard).dy,
       tester.getTopLeft(mode).dy,
       tester.getTopLeft(saved).dy,
+      tester.getTopLeft(reconnect).dy,
+      tester.getTopLeft(autoCard).dy,
     ];
     expect(order, orderedEquals([...order]..sort()));
     expect(order.toSet(), hasLength(order.length));
+    expect(
+      find.descendant(
+        of: mode,
+        matching: find.byKey(const ValueKey('proxy-ipv6')),
+      ),
+      findsOneWidget,
+    );
+
+    // Net card-to-card whitespace across the titled groups shares one rhythm.
+    final modeRect = tester.getRect(mode);
+    final statusRect = tester.getRect(status);
+    Rect innerCardRect(Finder section) => tester.getRect(
+      find.descendant(of: section, matching: find.byType(SettingsCard)).first,
+    );
+    final savedCard = innerCardRect(saved);
+    final reconnectCard = innerCardRect(reconnect);
+    final autoCardRect = innerCardRect(autoCard);
+    final gaps = [
+      savedCard.top - modeRect.bottom,
+      reconnectCard.top - savedCard.bottom,
+      autoCardRect.top - reconnectCard.bottom,
+    ];
+    for (final gap in gaps) {
+      expect(gap, greaterThan(20));
+      expect(gap, lessThan(60));
+      expect((gap - gaps.first).abs(), lessThan(2));
+    }
+    expect(modeRect.top - statusRect.bottom, AppSpacing.xl);
 
     expect(find.byKey(const ValueKey('proxy-actions-card')), findsNothing);
     final addLabel = AppStrings.t(AppStringKeys.proxyAddProxy);
@@ -611,7 +639,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('auto-by-network card renders switches, hint and taps Wi-Fi', (
+  testWidgets('auto-by-network card renders capsules, hint and taps Wi-Fi', (
     tester,
   ) async {
     setSurface(tester, const Size(360, 900));
@@ -632,12 +660,17 @@ void main() {
     expect(autoCard, findsOneWidget);
     expect(
       find.descendant(of: autoCard, matching: find.byType(SettingsSwitchRow)),
-      findsNWidgets(3),
+      findsNothing,
     );
-    expect(find.byKey(const ValueKey('proxy-auto-vpn')), findsOneWidget);
-    expect(find.byKey(const ValueKey('proxy-auto-mobile')), findsOneWidget);
+    final vpn = find.byKey(const ValueKey('proxy-auto-vpn'));
+    final mobile = find.byKey(const ValueKey('proxy-auto-mobile'));
+    expect(vpn, findsOneWidget);
+    expect(mobile, findsOneWidget);
+    expect(tester.widget<AppInteractiveSurface>(vpn).toggled, isFalse);
+    expect(tester.widget<AppInteractiveSurface>(mobile).toggled, isFalse);
     final wifi = find.byKey(const ValueKey('proxy-auto-wifi'));
     expect(wifi, findsOneWidget);
+    expect(tester.widget<AppInteractiveSurface>(wifi).toggled, isFalse);
     expect(
       find.text(AppStrings.t(AppStringKeys.proxyAutoConditionHint)),
       findsOneWidget,
@@ -649,7 +682,14 @@ void main() {
     await tester.pump();
     expect(auto.conditionCalls, [(kProxyAutoWifi, true)]);
     expect(auto.disableMask & kProxyAutoWifi, isNot(0));
-    expect(tester.widget<SettingsSwitchRow>(wifi).value, isTrue);
+    expect(tester.widget<AppInteractiveSurface>(wifi).toggled, isTrue);
+    expect(
+      find.descendant(
+        of: wifi,
+        matching: find.text(AppStrings.t(AppStringKeys.proxyAutoConditionWifi)),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -680,8 +720,9 @@ void main() {
     expect(find.descendant(of: autoCard, matching: paused), findsOneWidget);
     expect(
       find.descendant(of: autoCard, matching: find.byType(SettingsSwitchRow)),
-      findsNWidgets(3),
+      findsNothing,
     );
+    expect(find.byKey(const ValueKey('proxy-auto-vpn')), findsOneWidget);
     expect(
       find.descendant(
         of: paused,
@@ -736,9 +777,30 @@ void main() {
         .toList();
     expect(texts, isNotEmpty);
     expect(texts.toSet().length, texts.length);
-    expect(texts, contains('proxy.example:1080'));
-    expect(texts, contains('SOCKS5'));
-    expect(find.text('proxy.example:1080 · SOCKS5'), findsNothing);
+    expect(texts, contains('proxy.example:1080 · SOCKS5'));
+    expect(texts, isNot(contains('proxy.example:1080')));
+    expect(
+      find.descendant(of: status, matching: find.text('proxy.example:1080')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: status,
+        matching: find.text(AppStrings.t(AppStringKeys.proxyStatusViaProxy)),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: status,
+        matching: find.byKey(const ValueKey('proxy-status-title')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      texts,
+      isNot(contains(AppStrings.t(AppStringKeys.proxyDescription))),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -781,11 +843,25 @@ void main() {
       isTrue,
     );
 
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('proxy-status-title')))
+          .data,
+      AppStrings.t(AppStringKeys.proxyStatusViaProxy),
+    );
+
     monitor.update(state: 'connectionStateReady');
     await tester.pump();
     expect(countdown, findsNothing);
     final heightWithoutCountdown = tester.getRect(status).height;
     expect((heightWithCountdown - heightWithoutCountdown).abs() < 1, isTrue);
+    expect(find.text('proxy.example:1080 · SOCKS5'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('proxy-status-title')))
+          .data,
+      AppStrings.t(AppStringKeys.proxyStatusViaProxy),
+    );
     expect(tester.takeException(), isNull);
   });
 }

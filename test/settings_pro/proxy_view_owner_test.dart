@@ -412,6 +412,7 @@ void main() {
       Future<void> select(String mode) async {
         final row = find.byKey(ValueKey('proxy-mode-$mode'));
         await tester.scrollUntilVisible(row, 200);
+        await tester.pump();
         await tester.tap(row);
         await settle(tester);
       }
