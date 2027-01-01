@@ -403,17 +403,6 @@ void main() {
     testWidgets('app lock and one merged auto-delete menu live inside', (
       tester,
     ) async {
-      final updates = StreamController<Map<String, dynamic>>.broadcast();
-      addTearDown(updates.close);
-      TdClient.shared.configureProxy(
-        TdClientProxyTransport(
-          accountSlot: 0,
-          query: (_) async => <String, dynamic>{'@type': 'error'},
-          send: (_) async {},
-          updates: updates.stream,
-        ),
-      );
-      addTearDown(TdClient.shared.closeProxy);
       final prefs = await SharedPreferences.getInstance();
       final theme = ThemeController(prefs);
       addTearDown(theme.dispose);
