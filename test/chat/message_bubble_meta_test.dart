@@ -127,7 +127,13 @@ void main() {
     expect((row.right - timeRect.right - 58).abs(), lessThan(3));
     expect((timeRect.top - bubble.bottom - 4).abs(), lessThan(3));
     // Clock only, never a date.
-    final label = tester.widget<Text>(time).data ?? '';
+    final label =
+        tester
+            .widget<Text>(
+              find.descendant(of: time, matching: find.byType(Text)),
+            )
+            .data ??
+        '';
     expect(
       RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(label),
       isTrue,
@@ -1008,21 +1014,21 @@ void main() {
       );
       await tester.pump();
 
-      final text = tester.getRect(time);
-      final background = tester.getRect(
-        find.descendant(
-          of: find.ancestor(of: time, matching: find.byType(Stack)).first,
-          matching: find.byType(DecoratedBox),
-        ),
+      final text = tester.getRect(
+        find.descendant(of: time, matching: find.byType(Text)),
       );
+      final background = tester.getRect(time);
       expect(background.left, moreOrLessEquals(text.left - 4));
       expect(background.right, moreOrLessEquals(text.right + 4));
       expect(background.top, moreOrLessEquals(text.top));
       expect(background.bottom, moreOrLessEquals(text.bottom));
 
-      // 58dp in from the row's own side, like the tapped label.
+      // The capsule sits 58dp in from the row's own side, like the tapped
+      // label, so its painted edge closes on the bubble edge.
       final row = tester.getRect(find.byType(MessageBubble));
-      final inset = outgoing ? row.right - text.right : text.left - row.left;
+      final inset = outgoing
+          ? row.right - background.right
+          : background.left - row.left;
       expect(inset, moreOrLessEquals(58, epsilon: 3));
     });
   }

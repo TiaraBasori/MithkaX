@@ -134,7 +134,9 @@ void main() {
 
       final timeFinder = find.byKey(const ValueKey('messageTappedTimestamp'));
       expect(timeFinder, findsOneWidget, reason: 'the time floats outside');
-      final time = tester.widget<Text>(timeFinder);
+      final time = tester.widget<Text>(
+        find.descendant(of: timeFinder, matching: find.byType(Text)),
+      );
       // A bubble-less sticker draws its label on the page. The theme's
       // outgoing bubble ink is white, which vanished on a light wallpaper —
       // and with theming switched off that bubble ink is the only ink there

@@ -1844,13 +1844,17 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     final content = detailTimeInFlow
         ? BubbleBandLayout(
             air: _outsideBandAir,
-            alignEnd: outgoing,
+            // A surface band closes on the bubble's trailing edge in both
+            // directions; a sticker's band stays pinned to the artwork's own
+            // edge when a wider reply marker sets the block's width.
+            alignEnd: _canvasBandWidth == null || outgoing,
             bandWidth: _canvasBandWidth,
             children: [
               contentWidget,
               // The flow keeps the label at its own 10pt size and closes it on
               // the bubble's right edge instead of stretching it to that width.
               MessageBandFlow(
+                gap: _bandChipGap,
                 marks: IgnorePointer(child: _messageDetailTimestamp()),
               ),
             ],
@@ -2795,24 +2799,16 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   /// instead of relying on the ink alone over the wallpaper or the bubble
   /// below. The backing is painted outside the label's own box, so the digits
   /// still line up with the edge of the bubble or artwork above them.
-  Widget _messageDetailTimestamp() => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Positioned(
-        left: -4,
-        right: -4,
-        top: 0,
-        bottom: 0,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _colors.card.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-      ),
-      Text(
+  Widget _messageDetailTimestamp() => DecoratedBox(
+    key: const ValueKey('messageTappedTimestamp'),
+    decoration: BoxDecoration(
+      color: _colors.card.withValues(alpha: 0.9),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
         DateText.clockLabel(message.date),
-        key: const ValueKey('messageTappedTimestamp'),
         maxLines: 1,
         textScaler: TextScaler.noScaling,
         style: TextStyle(
@@ -2821,7 +2817,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
           color: _colors.textSecondary,
         ),
       ),
-    ],
+    ),
   );
 
   /// The air between a surface bubble and its outside band, and between band
@@ -2835,7 +2831,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   /// the band's 4dp.
   static const double _artworkBandAir = 2;
 
-  static const double _bandChipGap = 4;
+  static const double _bandChipGap = 6;
 
   /// The air this message's outside band keeps from the message itself: a
   /// surface bubble gets [_bandAir], a bare artwork [_artworkBandAir].
@@ -2957,7 +2953,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // then the counters. The overlay stands down while it does.
     final bandTimestamp = _pendingBandTimestamp;
     _bandTimestampShown = bandTimestamp != null;
-    // One 4px gap between neighbours, whichever marks a bubble carries.
+    // One 6px gap between neighbours, whichever marks a bubble carries.
     final bandChips = <Widget>[
       ?bandTimestamp,
       ?viewsChip,
@@ -2999,11 +2995,11 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
       // their line, so there is no marks edge to flow around.
       band = buildReactions();
     } else if (!hasReactions) {
-      band = MessageBandFlow(marks: marksRow);
+      band = MessageBandFlow(gap: _bandChipGap, marks: marksRow);
     } else {
       band = buildReactions(
         chipsBuilder: (context, chips) =>
-            MessageBandFlow(marks: marksRow, chips: chips),
+            MessageBandFlow(gap: _bandChipGap, marks: marksRow, chips: chips),
       );
     }
     return BubbleBandLayout(
