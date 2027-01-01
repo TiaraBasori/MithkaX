@@ -8,7 +8,6 @@ import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'app_dialog.dart';
 import 'app_icons.dart';
-import 'app_interactive_surface.dart';
 import 'labeled_tap.dart';
 
 /// Project-owned calendar for picking a day — the search bar's "jump to date"
@@ -394,12 +393,9 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
           enabled && validSelected != null && validSelected.day == day;
       cells.add(
         Expanded(
-          child: AppInteractiveSurface(
-            selected: selected,
-            enabled: enabled,
-            showHover: !selected,
-            borderRadius: BorderRadius.circular(17),
-            onTap: () => setState(() => _selectedDate = date),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: enabled ? () => setState(() => _selectedDate = date) : null,
             child: SizedBox.square(
               dimension: 34,
               child: Center(

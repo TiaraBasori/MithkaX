@@ -220,8 +220,10 @@ void main() {
 
       // Clear feedback instead of silence: the jump failed; the day was never
       // proven empty, so no "no messages" claim.
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pumpAndSettle();
+      // Advance past the fade-in (220 ms) while staying well inside the
+      // toast's ~1950 ms adaptive reading hold; pumping 2 s here landed on the
+      // self-dismiss boundary and raced frame rounding.
+      await tester.pump(const Duration(milliseconds: 800));
       expect(
         find.text(AppStrings.t(AppStringKeys.chatSearchDateJumpFailed)),
         findsOneWidget,

@@ -6445,7 +6445,19 @@ abstract final class AppStrings {
     String key, [
     Map<String, Object?> placeholders = const {},
   ]) {
-    return _resolve(localeKey, key, null, placeholders);
+    return _resolve(localeKey, key, _countIn(placeholders), placeholders);
+  }
+
+  /// The number a counted text is about when the caller names none: the first
+  /// placeholder holding a whole number. "1.2K" is no such number and takes the
+  /// general form.
+  static num? _countIn(Map<String, Object?> placeholders) {
+    for (final value in placeholders.values) {
+      if (value is num) return value;
+      final number = value is String ? int.tryParse(value) : null;
+      if (number != null) return number;
+    }
+    return null;
   }
 
   static String pluralForLocale(

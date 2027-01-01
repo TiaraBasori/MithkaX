@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mithka/auth/account_store.dart';
 import 'package:mithka/auth/auth_manager.dart';
 import 'package:mithka/chat/chat_view.dart';
+import 'package:mithka/components/app_interactive_surface.dart';
 import 'package:mithka/l10n/app_locale_controller.dart';
 import 'package:mithka/l10n/app_localizations.dart';
 import 'package:mithka/settings/ai_translation/translation_controller.dart';
@@ -422,7 +423,8 @@ void main() {
                   matching: find.byWidgetPredicate(
                     (widget) =>
                         widget is FadeTransition &&
-                        widget.child is GestureDetector,
+                        (widget.child is GestureDetector ||
+                            widget.child is AppInteractiveSurface),
                   ),
                 )
                 .first,

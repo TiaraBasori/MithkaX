@@ -407,12 +407,6 @@ class _PrivacySecurityViewState extends State<PrivacySecurityView> {
               _scheduledDeletionValue,
               () => _open(const AutoDeleteView()),
             ),
-            _Row(
-              HeroAppIcons.clock,
-              AppStrings.t(AppStringKeys.scheduledDeleteTitle),
-              _scheduledDeletionValue,
-              () => _open(const AutoDeleteView()),
-            ),
           ]),
           _group(AppStrings.t(AppStringKeys.privacyDangerZone), [
             _Row(
