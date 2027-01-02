@@ -53,6 +53,7 @@ class _FakeWebViewPlatform extends WebViewPlatform {
 /// Captures the navigation delegate so the test can fire `onPageFinished`
 /// after the view has been disposed.
 class _FakeNavigationDelegate extends PlatformNavigationDelegate {
+  // ignore: use_super_parameters
   _FakeNavigationDelegate(PlatformNavigationDelegateCreationParams params)
     : super.implementation(params);
 
@@ -79,6 +80,7 @@ class _FakeNavigationDelegate extends PlatformNavigationDelegate {
 /// Delays JavaScript execution until the test completes it, reproducing the
 /// asynchronous page-ready callback outliving the view's lifecycle.
 class _FakeWebViewController extends PlatformWebViewController {
+  // ignore: use_super_parameters
   _FakeWebViewController(PlatformWebViewControllerCreationParams params)
     : super.implementation(params);
 
@@ -143,6 +145,7 @@ class _FakeWebViewController extends PlatformWebViewController {
 /// Placeholder widget tree emitted by the fake web view; no real rendering
 /// is needed for this regression test.
 class _FakeWebViewWidget extends PlatformWebViewWidget {
+  // ignore: use_super_parameters
   _FakeWebViewWidget(PlatformWebViewWidgetCreationParams params)
     : super.implementation(params);
 
