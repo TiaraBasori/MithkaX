@@ -179,6 +179,7 @@ class _RevisionBubble extends StatelessWidget {
     }
 
     return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(14),
       onLongPress: copy,
       onSecondaryTap: copy,
       child: Container(

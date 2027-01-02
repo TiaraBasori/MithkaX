@@ -1073,6 +1073,7 @@ class _StoryAuthoringViewState extends State<StoryAuthoringView> {
     VoidCallback onTap, {
     bool prominent = false,
   }) => AppInteractiveSurface(
+    borderRadius: BorderRadius.circular(AppRadius.pill),
     semanticLabel: label,
 
     onTap: onTap,

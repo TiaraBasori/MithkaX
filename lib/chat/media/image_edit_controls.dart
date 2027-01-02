@@ -423,6 +423,7 @@ extension _ImageEditControls on _ImageEditViewState {
       ])
         Expanded(
           child: AppInteractiveSurface(
+            borderRadius: BorderRadius.circular(22),
             selected: color == _ink,
             semanticLabel: AppStringKeys.appearanceColor.l10n(context),
             semanticValue:

@@ -1206,6 +1206,7 @@ class _MessageRepliesSheetState extends State<_MessageRepliesSheet> {
                         itemBuilder: (context, index) {
                           final sticker = pack.stickers[index];
                           return AppInteractiveSurface(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             onTap: () => unawaited(_sendSticker(sticker)),
                             child: StickerPreview(item: sticker),
                           );

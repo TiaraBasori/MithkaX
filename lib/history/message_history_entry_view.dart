@@ -73,6 +73,7 @@ class MessageHistoryEntryView extends StatelessWidget {
         ? ''
         : _localizedKindLabel(context, entry.kindKey);
     return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(14),
       onLongPress: () => _copyEntry(context, entry),
       onSecondaryTap: () => _copyEntry(context, entry),
       child: Container(

@@ -132,6 +132,7 @@ class _MiniAppTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,

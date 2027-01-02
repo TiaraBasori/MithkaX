@@ -316,6 +316,10 @@ class _QuickReactionSettingsViewState extends State<QuickReactionSettingsView> {
             ),
     );
     if (onTap == null) return tile;
-    return AppInteractiveSurface(onTap: onTap, child: tile);
+    return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: onTap,
+      child: tile,
+    );
   }
 }

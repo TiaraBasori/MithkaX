@@ -130,6 +130,7 @@ class _StoryActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
       onTap: onTap,
       child: SizedBox(
         width: 76,
@@ -233,6 +234,7 @@ class _StoryGroupTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
       semanticLabel:
           '${group.name}, ${context.l10n.t(group.hasUnread ? AppStringKeys.storiesCountNew : AppStringKeys.storiesCountViewed, {'value1': group.storyIds.length})}',
 

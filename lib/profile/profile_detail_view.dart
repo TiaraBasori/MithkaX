@@ -1575,6 +1575,7 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               AppInteractiveSurface(
+                borderRadius: BorderRadius.circular(40),
                 onTap: _isMe
                     ? _changeAvatar
                     : (_isBot && _botCanBeEdited

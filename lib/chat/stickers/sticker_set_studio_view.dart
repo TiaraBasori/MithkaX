@@ -1570,6 +1570,7 @@ class _StickerSetManageViewState extends State<StickerSetManageView> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final selected = _selectedFileIds.contains(_stickerFileId(index));
     return AppInteractiveSurface(
+      borderRadius: BorderRadius.circular(10),
       onTap: _working
           ? null
           : _editMode
@@ -2033,6 +2034,7 @@ class _StickerDraftEditorViewState extends State<StickerDraftEditorView> {
                 if (widget.setType == OwnedStickerSetType.mask) ...[
                   const SizedBox(height: 14),
                   AppInteractiveSurface(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
                     onTap: () async {
                       final result = await Navigator.of(context)
                           .push<StickerMaskPlacement>(
