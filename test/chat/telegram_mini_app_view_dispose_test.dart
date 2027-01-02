@@ -13,9 +13,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
-
 import 'package:mithka/chat/mini_apps/telegram_mini_app_view.dart';
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 /// Minimal headless-safe stand-in for the webview platform implementation.
 ///
@@ -159,18 +158,18 @@ void main() {
   testWidgets(
     'page-ready theme/viewport/safe-area callbacks do not throw after dispose',
     (tester) async {
-      final launch = TelegramMiniAppLaunch(
-        title: 'Test Mini App',
-        url: 'https://example.com',
-        botUserId: 1,
-        chatId: 1,
-      );
-
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Directionality(
             textDirection: TextDirection.ltr,
-            child: TelegramMiniAppView(launch: launch),
+            child: TelegramMiniAppView(
+              launch: TelegramMiniAppLaunch(
+                title: 'Test Mini App',
+                url: 'https://example.com',
+                botUserId: 1,
+                chatId: 1,
+              ),
+            ),
           ),
         ),
       );
