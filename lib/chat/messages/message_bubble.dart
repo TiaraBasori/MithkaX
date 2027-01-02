@@ -1617,9 +1617,9 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
 
   double _bubbleMaxWidth() {
     final layoutWidth = _layoutWidth ?? MediaQuery.sizeOf(context).width;
-    // The reference client / Nagram's wide channel posts: a channel's post uses the whole
-    // content width instead of the 75% band (and the desktop 720 cap). Opt-in,
-    // off by default, and only for channels.
+    // Wide channel posts: a channel's post uses the whole content width instead
+    // of the 75% band (and the desktop 720 cap). Opt-in, off by default, and
+    // only for channels.
     if (widget.bubble.isChannel &&
         !widget.bubble.channelShowsAuthors &&
         _theme.wideChannelPosts) {
@@ -2206,6 +2206,8 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     );
   }
 
+  /// The avatar only needs a recognizer when a caller actually wants the taps;
+  /// previews and tests pass neither.
   /// The author's name for screen readers, unless the bubble already shows it.
   String? _speaker(bool outgoing) {
     if (outgoing && !message.senderIsChat) {
@@ -3036,7 +3038,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
     // then the counters. The overlay stands down while it does.
     final bandTimestamp = _pendingBandTimestamp;
     _bandTimestampShown = bandTimestamp != null;
-    // One uniform gap separates the time capsule and every other mark.
+    // One 4px gap between neighbours, whichever marks a bubble carries.
     final bandChips = <Widget>[
       ?bandTimestamp,
       ?viewsChip,
@@ -6161,8 +6163,7 @@ class _MessageBubbleState extends State<_ScopedMessageBubble>
   );
 
   /// The URL branch of [_linkRegExp] on its own: a URL run in the message text
-  /// that may run across an entity boundary, the way the reference client's
-  /// Linkify pass covers the whole link.
+  /// that may run across an entity boundary, so the whole link is underlined.
   static final _detectedLinkRegExp = RegExp(
     r'(?:https?:\/\/|www\.|t\.me\/|tg:\/\/)[^\s]+',
     caseSensitive: false,

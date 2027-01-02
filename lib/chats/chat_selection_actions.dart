@@ -1,7 +1,7 @@
 //
 //  chat_selection_actions.dart
 //
-//  The commands behind the chat list's edit-mode bar. the reference client runs ONE
+//  The commands behind the chat list's edit-mode bar. The reference client runs ONE
 //  action mode for every dialog list, so the main list and the archive page
 //  share these implementations instead of each growing its own variant.
 //

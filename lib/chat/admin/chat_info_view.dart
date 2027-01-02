@@ -331,11 +331,11 @@ class _ChatInfoViewState extends State<ChatInfoView> {
 
   /// Opens the peer's own profile from this chat's settings.
   ///
-  /// The reference client's ChatInfoActivity gives a private chat's identity row the same
-  /// "open the user's profile" action its avatar carries everywhere else: the
-  /// screen describes a person, so the way to that person is on it. The row
-  /// used to be inert for a private chat (only a group's had an action, the
-  /// QR page), which left 资料页 as the only route.
+  /// A private chat's settings screen describes a person, so the identity row
+  /// carries the same "open the user's profile" action the avatar has
+  /// everywhere else: the screen describes a person, so the way to that person
+  /// is on it. The row used to be inert for a private chat (only a group's had
+  /// an action, the QR page), which left 资料页 as the only route.
   void _openPeerProfile() {
     final uid = _vm.peerUserId;
     if (uid <= 0 || _vm.isGroup) return;

@@ -215,7 +215,7 @@ class ChatUnreadProgress {
   final Set<int> _reportedVisibleMessageIds = <int>{};
 
   /// Set once the reader has caught up with the newest message and the unread
-  /// range captured at chat open is spent. the reference client zeroes its page-down
+  /// range captured at chat open is spent. The reference client zeroes its page-down
   /// counter (`newUnreadMessageCount`) as soon as the list reaches the bottom,
   /// so a count captured at open must never come back afterwards.
   bool _entryRemainderCleared = false;

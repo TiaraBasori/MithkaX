@@ -1,7 +1,8 @@
 //  chat_view_header_menu.dart
 //
 //  The header menu button and the chat command column it opens.
-//  Fork-only: upstream keeps per-action header buttons instead.
+//  One menu button carries every chat command; the header keeps no
+//  per-action buttons of its own.
 //
 
 part of 'chat_view.dart';
@@ -402,7 +403,6 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     ];
   }
 
-  /// Mute until a picked time; an already-muted chat unmutes on the tap.
   Future<void> _muteUntil() async {
     final owner = _vm;
     final now = DateTime.now();
@@ -417,7 +417,6 @@ extension _ChatViewHeaderMenu on _ChatViewState {
     if (seconds > 0) await owner.setMuteFor(seconds);
   }
 
-  /// Pick a notification tone, or upload a custom audio file as the tone.
   Future<void> _chooseTone() async {
     final owner = _vm;
     try {

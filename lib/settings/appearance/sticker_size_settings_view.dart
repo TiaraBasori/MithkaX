@@ -2,9 +2,9 @@
 //  sticker_size_settings_view.dart
 //
 //  One size preference for stickers and GIFs in the transcript, matching
-//  Telegram's sticker-size slider (2..20, default 14 → 20%..140%). The slider
-//  moves in 5% steps; both preview rows scale with it so the choice is visible
-//  before leaving the page.
+//  The reference client's sticker-size slider (2..20, default 14 → 20%..140%). The
+//  slider moves in 5% steps; both preview rows scale with it so the choice is
+//  visible before leaving the page.
 //
 
 import 'package:flutter/material.dart';

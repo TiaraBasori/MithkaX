@@ -39,7 +39,7 @@ enum ProxyIndicator {
   /// The enabled proxy is carrying traffic.
   connected,
 
-  /// A proxy is enabled but there is no network to be reached with.
+  /// A proxy is enabled but there is no network to reach it with.
   unreachable,
 }
 

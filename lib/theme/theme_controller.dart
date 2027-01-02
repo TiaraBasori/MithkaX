@@ -1206,7 +1206,7 @@ class ThemeController extends ChangeNotifier {
     // Viewer media facts are on by default, like the Swift reference setting.
     _mediaMetadataEnabled = _prefs.getBool(_mediaMetadataEnabledKey) ?? true;
     // Channel posts stretch to the full width only when the reader asks for it,
-    // the way the reference client and Nagram ship it: off by default.
+    // the way the reference client ships it: off by default.
     _wideChannelPosts = _prefs.getBool(_wideChannelPostsKey) ?? false;
     // 盘古之白 changes how text reads, never what a message says, so all three
     // directions stay opt-in.

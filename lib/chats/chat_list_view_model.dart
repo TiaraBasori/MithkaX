@@ -318,7 +318,7 @@ class ChatListViewModel extends ChangeNotifier {
 
   /// Flat, recipient-oriented view for pickers (forward/share target
   /// selection): the folder's chats with the archive appended, exactly like
-  /// the reference client's forward picker. Read-only projection — it never
+  /// The reference client's forward picker. Read-only projection — it never
   /// touches the selection, so a picker can call it per build.
   List<ChatSummary> chatsForSelection(int? folderId) => [
     ...chatsForFolder(folderId),
@@ -1316,7 +1316,7 @@ class ChatListViewModel extends ChangeNotifier {
   // MARK: - Pinned order (edit-mode drag)
 
   /// Reorders the pinned band by moving [chatId] onto [targetId]'s slot, like
-  /// the reference client's edit-mode drag that swaps two dialogs' pinnedNum and commits
+  /// The reference client's edit-mode drag that swaps two dialogs' pinnedNum and commits
   /// reorderPinnedDialogs on leave.
   ///
   /// The local order maps flip immediately so the list follows the finger;

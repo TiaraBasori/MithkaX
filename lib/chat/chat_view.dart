@@ -840,7 +840,7 @@ class _ChatJumpOrigin {
   });
 
   /// The message the reader jumped FROM — the row carrying the reply marker,
-  /// the replies pill or the link. the reference client calls it `returnToMessageId`.
+  /// the replies pill or the link. The reference client calls it `returnToMessageId`.
   final int messageId;
 
   /// The transcript entry key that holds [messageId], captured while the source
@@ -2764,12 +2764,11 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
       InternalChatLinkTarget(
         chatId: widget.chatId,
         accountSlot: _sessionKey.accountSlot,
-        // A message link that names THIS chat is a jump like any other: it has
-        // to land with the same sweep a tapped reply marker paints, or the
-        // reader cannot tell which row the link picked. the reference client
-        // routes both through `scrollToMessageId(..., select = true)`;
-        // `_openReplyMessage` is this view's equivalent with no source row to
-        // return to.
+        // A message link that names THIS chat is a jump like any other: it
+        // has to land with the same sweep a tapped reply marker paints, or the
+        // reader cannot tell which row the link picked. Both go through the
+        // same scroll-and-select path; `_openReplyMessage` is this view's
+        // equivalent with no source row to return to.
         openMessage: _openReplyMessage,
       );
 
@@ -4242,7 +4241,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
             label: AppStrings.t(AppStringKeys.notificationReactions),
             opening: _openingUnreadReaction,
             onTap: _openUnreadReaction,
-            // the reference client clears reactions on the long press itself, without
+            // The reference client clears reactions on the long press itself, without
             // the read-all menu it shows for mentions.
             onLongPress: (_) {
               unawaited(AppHaptics.tap());
@@ -5180,10 +5179,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     return AppInteractiveSurface(
       borderRadius: BorderRadius.circular(AppRadius.card),
       onTap: () => _openPinnedFromBar(pinned),
-      // The reference client opens the whole pinned list from a long press on
-      // the top bar (`pinnedMessageView` long-click →
-      // `openPinnedMessagesList`); the tap stays "scroll to the pinned
-      // message".
       onLongPress: () {
         unawaited(AppHaptics.tap());
         unawaited(_openPinnedMessages());

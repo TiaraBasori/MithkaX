@@ -205,7 +205,7 @@ class _ChatPickerViewState extends State<ChatPickerView> {
   }
 
   /// The selected folder's own chats with the archive appended, exactly like
-  /// the reference client's forward picker.
+  /// The reference client's forward picker.
   List<ChatSummary> get _selectionChats =>
       _vm.chatsForSelection(_vm.selectedFilter.folderId);
 

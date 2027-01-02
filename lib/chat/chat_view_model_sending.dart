@@ -605,7 +605,7 @@ extension ChatViewModelSending on ChatViewModel {
       final topicId = created.integer('forum_topic_id');
       return topicId == null || topicId == 0 ? null : topicId;
     } catch (_) {
-      // the reference client sends the message unscoped when the topic cannot be
+      // The reference client sends the message unscoped when the topic cannot be
       // created; the send then fails on its own terms instead of vanishing.
       return null;
     }

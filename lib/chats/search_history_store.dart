@@ -28,7 +28,7 @@ class SearchHistoryStore extends ChangeNotifier {
   /// both record into it.
   static final SearchHistoryStore shared = SearchHistoryStore();
 
-  /// How many searches the list keeps. the reference client stores every row forever;
+  /// How many searches the list keeps. The reference client stores every row forever;
   /// the visible list is what matters, and 20 keeps the preference small.
   static const int maxEntries = 20;
 

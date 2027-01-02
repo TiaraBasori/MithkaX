@@ -854,15 +854,14 @@ extension _ChatViewScrollSession on _ChatViewState {
 
   /// Whether the reader's offset is flush with the measured loaded bottom.
   ///
-  /// The reference client drives its pagedown button from the adapter
-  /// (`firstVisibleItem == 0 && forwardEndReached`), not from the reason the
-  /// window was loaded. A jump that happens to load the newest message leaves
-  /// the reader at the same edge as a plain scroll to the bottom, so
+  /// The page-down button follows the adapter state
+  /// (`firstVisibleItem == 0 && forwardEndReached`), not the reason the window
+  /// was loaded. A jump that happens to load the newest message leaves the
+  /// reader at the same edge as a plain scroll to the bottom, so
   /// `anchoredHistory` only says "a jump chose this window", never "the newest
   /// message is not here".
   bool _isAtLoadedBottom([double threshold = 24]) {
-    final r = _vm.historyReachesLatest && _isNearBottom(threshold);
-    return r;
+    return _vm.historyReachesLatest && _isNearBottom(threshold);
   }
 
   /// The reader is standing on the newest message.
@@ -1128,28 +1127,28 @@ extension _ChatViewScrollSession on _ChatViewState {
   /// `scrollToMessageId`), so the arrow is on screen while the reader is away
   /// from the newest edge — not only after their next scroll tick.
   ///
-  /// `landed`: the caller is a jump reporting its own landing. the reference client then
-  /// shows the button unconditionally; the `distanceToLatest` gate belongs to
-  /// the scroll path only, where it keeps a one-row wobble from flashing the
+  /// `landed`: the caller is a jump reporting its own landing. The button is
+  /// then shown unconditionally; the `distanceToLatest` gate belongs to the
+  /// scroll path only, where it keeps a one-row wobble from flashing the
   /// arrow. Requiring it after a jump hid the arrow for a landing next to the
   /// tail, and the `!show` branch below then dropped the return target that
   /// jump had just recorded — the reader scrolled, the arrow appeared, and the
   /// tap fell through to the newest message.
   ///
-  /// The target itself is never cleared here: the reference client ties it to
+  /// The target itself is never cleared here: it is tied to
   /// `updatePagedownButtonVisibility`, which only zeroes it when the button is
   /// hidden for good reasons (a menu, a selection), and `_clearBottomIndicators`
   /// already handles reaching the newest edge.
   void _refreshJumpDownVisibility({bool landed = false}) {
     if (!mounted || !_scroll.hasClients) return;
     _resumeLatestHistoryAtEdge();
-    // A jump ALWAYS leaves the arrow up (the reference client: `canShowPagedownButton =
-    // true` inside `scrollToMessageId`, then `updatePagedownButtonVisibility`).
-    // The edge test must not veto it: a landing one row above the tail can
-    // still report "at the newest edge" through the sliver's clamped extent,
-    // and the `!show` branch below then dropped the return target the jump had
-    // just recorded — exactly why the FIRST reply jump after opening a chat
-    // could not get back, while later ones could.
+    // A jump ALWAYS leaves the arrow up (`canShowPagedownButton = true` inside
+    // `scrollToMessageId`, then `updatePagedownButtonVisibility`). The edge
+    // test must not veto it: a landing one row above the tail can still report
+    // "at the newest edge" through the sliver's clamped extent, and the
+    // `!show` branch below then dropped the return target the jump had just
+    // recorded — exactly why the FIRST reply jump after opening a chat could
+    // not get back, while later ones could.
     final show =
         landed ||
         (!_isAtNewestEdge() &&
@@ -1159,7 +1158,7 @@ extension _ChatViewScrollSession on _ChatViewState {
     _syncBotTopicFlight();
   }
 
-  /// The reference client keeps `returnToMessageId` for as long as the arrow is up: only
+  /// The return target lives as long as the arrow is up: only
   /// `updatePagedownButtonVisibility` clears it, and a scroll never does. This
   /// used to forget the origin as soon as a drag travelled past a threshold,
   /// measured from a baseline captured on the first user-scroll notification —

@@ -2145,7 +2145,7 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
     );
   }
 
-  /// The personal channel as a Nagram-style card under the featured photos:
+  /// The personal channel as a reference-client-style card under the featured photos:
   /// the channel avatar, its title and subscriber count, opening the channel.
   Widget _personalChannelCard() {
     final c = context.colors;
@@ -2175,7 +2175,7 @@ class _ProfileDetailViewState extends State<ProfileDetailView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Nagram's profile channel cell: a "Channel" header with the
+            // The reference client's profile channel cell: a "Channel" header with the
             // subscriber count in a pill beside it, then the channel as a
             // chat-list row previewing its latest message. The header reads
             // like every other section title (primary ink, no brand accent).

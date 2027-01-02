@@ -5,7 +5,7 @@
 //  a close button, the selected-chat count, the direct icon commands and an
 //  overflow column for the less frequent ones.
 //
-//  One widget serves the main list and the archive page. the reference client runs the
+//  One widget serves the main list and the archive page. The reference client runs the
 //  same action mode for both (its archive is just a folder), so the two bars
 //  must be the same height, draw the same 24px glyphs and open the same
 //  anchored overflow popup — otherwise entering edit mode in the archive

@@ -1221,8 +1221,6 @@ class NotificationController with WidgetsBindingObserver, ChangeNotifier {
     );
   }
 
-  /// Seeds the "what the shade currently shows" bookkeeping without posting a
-  /// real notification, so the read-boundary decision can be tested alone.
   @visibleForTesting
   void markChatNotificationForTesting({
     required int chatId,
