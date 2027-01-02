@@ -1619,10 +1619,6 @@ class _ProxyViewState extends State<ProxyView> {
           ),
           child: Row(
             children: [
-              if (_proxies.isNotEmpty) ...[
-                _testAllAction(),
-                const SizedBox(width: AppSpacing.md),
-              ],
               Flexible(
                 child: Text(
                   AppStrings.t(AppStringKeys.proxySavedSection),
@@ -1631,6 +1627,10 @@ class _ProxyViewState extends State<ProxyView> {
                   style: AppTextStyle.footnote(context.colors.textSecondary),
                 ),
               ),
+              if (_proxies.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.md),
+                _testAllAction(),
+              ],
             ],
           ),
         ),
