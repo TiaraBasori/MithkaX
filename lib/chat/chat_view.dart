@@ -54,7 +54,6 @@ import '../components/app_confirm_dialog.dart';
 import '../components/app_dialog.dart';
 import '../components/app_icons.dart';
 import '../components/app_interactive_surface.dart';
-import '../components/app_press_ripple.dart';
 import '../components/confirm_dialog.dart';
 import '../components/connection_notice.dart';
 import '../components/desktop_affordances.dart';
@@ -3897,6 +3896,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   Widget _botTopicNewTopicCornerButton() {
     return AppInteractiveSurface(
       key: const ValueKey('chat-new-topic-corner-button'),
+      borderRadius: BorderRadius.circular(_cornerControlSize / 2),
       onTap: () => unawaited(_openCreateTopicDialog()),
       child: const SizedBox(
         width: _cornerControlSize,
@@ -4032,6 +4032,7 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
     return LabeledTap(
       label: AppStrings.t(AppStringKeys.chatJumpToLatest),
       key: const ValueKey('chat-jump-to-bottom'),
+      borderRadius: BorderRadius.circular(_cornerControlSize / 2),
       onTap: _onReturnToLatestTapped,
       child: Container(
         width: _cornerControlSize,
@@ -4048,17 +4049,14 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
             ),
           ],
         ),
-        child: AppPressRipple(
-          borderRadius: BorderRadius.circular(_cornerControlSize / 2),
-          child: Center(
-            child: _showReturnToLatestProgress
-                ? AppActivityIndicator(size: 18, color: c.textSecondary)
-                : AppIcon(
-                    HeroAppIcons.angleDown,
-                    size: 22,
-                    color: c.textSecondary,
-                  ),
-          ),
+        child: Center(
+          child: _showReturnToLatestProgress
+              ? AppActivityIndicator(size: 18, color: c.textSecondary)
+              : AppIcon(
+                  HeroAppIcons.angleDown,
+                  size: 22,
+                  color: c.textSecondary,
+                ),
         ),
       ),
     );
