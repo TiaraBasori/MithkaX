@@ -147,7 +147,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:taskAffinity=""
+            android:taskAffinity="x.empty.mithka"
             android:grantUriPermissions="true"
             android:theme="@style/LaunchTheme"
             android:screenOrientation="fullUser"
