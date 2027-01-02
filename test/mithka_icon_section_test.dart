@@ -426,6 +426,9 @@ void main() {
     final kt = File(
       'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
     ).readAsStringSync();
+    final icons = File(
+      'android/app/src/main/kotlin/x/empty/mithka/LauncherIcons.kt',
+    ).readAsStringSync();
     final manifest = File(
       'android/app/src/main/AndroidManifest.xml',
     ).readAsStringSync();
@@ -474,7 +477,7 @@ void main() {
         'mithkax_flame_night': 'MainActivityMithkaXFlameNight',
       }.entries) {
         expect(
-          kt.contains('"${entry.key}" to "\$packageName.${entry.value}"'),
+          icons.contains('"${entry.key}" to "\$packageName.${entry.value}"'),
           isTrue,
           reason: '${entry.key} has no launcher alias',
         );
@@ -512,7 +515,7 @@ void main() {
       );
       for (final variant in AppIconVariant.values) {
         expect(
-          kt.contains('"${variant.key}" to "\$packageName.'),
+          icons.contains('"${variant.key}" to "\$packageName.'),
           isTrue,
           reason: '${variant.key} has no launcher alias to switch to',
         );

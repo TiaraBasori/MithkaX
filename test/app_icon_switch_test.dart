@@ -228,6 +228,9 @@ void main() {
     final kt = File(
       'android/app/src/main/kotlin/x/empty/mithka/MainActivity.kt',
     ).readAsStringSync();
+    final icons = File(
+      'android/app/src/main/kotlin/x/empty/mithka/LauncherIcons.kt',
+    ).readAsStringSync();
     final manifest = File(
       'android/app/src/main/AndroidManifest.xml',
     ).readAsStringSync();
@@ -333,7 +336,7 @@ void main() {
 
     test('re-selecting the shipped default uses the Alt clone', () {
       expect(
-        kt.contains(
+        icons.contains(
           '"mithkax_default" to "\$packageName.MainActivityMithkaXDefaultAlt"',
         ),
         isTrue,
@@ -342,7 +345,7 @@ void main() {
             'clone, never the manifest-enabled primordial alias',
       );
       expect(
-        kt.contains(
+        icons.contains(
           '"letter_m_neutral" to "\$packageName.MainActivityLetterMNeutralAlt"',
         ),
         isTrue,
@@ -366,30 +369,32 @@ void main() {
       );
     });
 
-    test(
-      'switching writes each live alias once with its manifest polarity',
-      () {
-        final apply = kt.substring(
-          kt.indexOf('private fun applyLauncherIcon('),
-          kt.indexOf('private fun listSystemFonts()'),
-        );
-        expect(apply, contains('changes[selected] = if (target == "default")'));
-        expect(apply, contains('for (key in activeLauncherIcons())'));
-        expect(apply, contains('if (key == target) continue'));
-        expect(
-          apply,
-          matches(
-            RegExp(
-              r'changes\[component\] = if \(key == "default"\) \{\s*'
-              r'PackageManager.COMPONENT_ENABLED_STATE_DISABLED\s*'
-              r'\} else \{\s*PackageManager.COMPONENT_ENABLED_STATE_DEFAULT',
-            ),
+    test('switching writes each live alias once with its manifest polarity', () {
+      final apply = icons.substring(
+        icons.indexOf('fun apply('),
+        icons.indexOf('fun repair('),
+      );
+      expect(
+        apply,
+        contains(
+          'changes[selected] = PackageManager.COMPONENT_ENABLED_STATE_ENABLED',
+        ),
+      );
+      expect(apply, contains('for (key in active(context, pkg))'));
+      expect(apply, contains('if (key == target) continue'));
+      expect(
+        apply,
+        matches(
+          RegExp(
+            r'changes\[component\] = if \(key == "default"\) \{\s*'
+            r'PackageManager.COMPONENT_ENABLED_STATE_DISABLED\s*'
+            r'\} else \{\s*PackageManager.COMPONENT_ENABLED_STATE_DEFAULT',
           ),
-        );
-        expect(apply, contains('packageManager.setComponentEnabledSettings('));
-        expect(apply, contains('for ((component, state) in changes)'));
-      },
-    );
+        ),
+      );
+      expect(apply, contains('packageManager.setComponentEnabledSettings('));
+      expect(apply, contains('for ((component, state) in changes)'));
+    });
 
     test('startup repairs missing and duplicate entries off the UI thread', () {
       final repair = kt.substring(
@@ -397,10 +402,45 @@ void main() {
         kt.indexOf('/// Refreshes the recents/switcher entry'),
       );
       expect(kt, contains('Thread { ensureLauncherAliasEnabled() }.start()'));
-      expect(repair, contains('active.isEmpty() -> applyLauncherIcon('));
+      expect(
+        repair,
+        contains(
+          'active.isEmpty() -> '
+          'applyLauncherIcon(pendingLauncherIcon() ?: "mithkax_default")',
+        ),
+      );
+      expect(repair, contains('primordialDefaultAlias'));
       expect(repair, contains('active.size > 1'));
       expect(repair, contains('preferredLauncherIcon(active)'));
       expect(kt, contains('active.firstOrNull { it != "default" }'));
+    });
+
+    test('a package update repairs a dead launcher entry', () {
+      final receiver = File(
+        'android/app/src/main/kotlin/x/empty/mithka/PushBootReceiver.kt',
+      ).readAsStringSync();
+      final replaced = receiver.substring(
+        receiver.indexOf('if (action == Intent.ACTION_MY_PACKAGE_REPLACED)'),
+        receiver.indexOf('if (!PushServiceStore.keepAliveEnabled(context))'),
+      );
+      expect(replaced, contains('LauncherIcons.repair(context)'));
+      expect(replaced, contains('goAsync()'));
+      expect(
+        receiver.indexOf('LauncherIcons.repair(context)'),
+        lessThan(receiver.indexOf('keepAliveEnabled(context)')),
+        reason:
+            'the repair runs before the keep-alive gate, even with keep-alive '
+            'off',
+      );
+      final repair = icons.substring(icons.indexOf('fun repair('));
+      expect(repair, contains('apply(context, pending ?: "mithkax_default")'));
+      expect(repair, contains('primordial(pkg)'));
+      expect(
+        icons,
+        contains(
+          'changes[selected] = PackageManager.COMPONENT_ENABLED_STATE_ENABLED',
+        ),
+      );
     });
 
     test('the native side no longer exposes moveToBack', () {
