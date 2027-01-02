@@ -195,7 +195,7 @@ void main() {
     await settle(tester);
   }
 
-  void expectInLeadingListRegion(WidgetTester tester) {
+  void expectInTrailingListRegion(WidgetTester tester) {
     final buttonRect = tester.getRect(
       find.byKey(const ValueKey('proxy-test-all')),
     );
@@ -212,13 +212,16 @@ void main() {
     expect(buttonRect.bottom, lessThanOrEqualTo(listRect.bottom));
     expect(buttonRect.bottom, lessThanOrEqualTo(cardRect.top));
     expect(buttonRect.top, lessThan(cardRect.top));
-    expect(buttonRect.center.dx, lessThan(cardRect.left + cardRect.width / 2));
     expect(
-      buttonRect.left - cardRect.left,
-      lessThan(cardRect.width / 4),
-      reason: 'test-all button aligns to the card leading edge',
+      buttonRect.center.dx,
+      greaterThan(cardRect.left + cardRect.width / 2),
     );
-    expect(buttonRect.left, greaterThanOrEqualTo(cardRect.left - 0.5));
+    expect(
+      cardRect.right - buttonRect.right,
+      lessThan(cardRect.width / 3),
+      reason: 'test-all button aligns to the card trailing edge',
+    );
+    expect(buttonRect.right, lessThanOrEqualTo(cardRect.right + 0.5));
   }
 
   testWidgets(
@@ -241,7 +244,7 @@ void main() {
 
       await tester.ensureVisible(find.byKey(const ValueKey('proxy-test-all')));
       await tester.pump();
-      expectInLeadingListRegion(tester);
+      expectInTrailingListRegion(tester);
 
       expect(fixture.requestsOfType('testProxy'), isEmpty);
       await tester.tap(find.byKey(const ValueKey('proxy-test-all')));
@@ -268,7 +271,7 @@ void main() {
     expect(cloudIconFinder, findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('proxy-test-all')));
     await tester.pump();
-    expectInLeadingListRegion(tester);
+    expectInTrailingListRegion(tester);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -326,7 +329,7 @@ void main() {
     expect(find.byKey(const ValueKey('proxy-test-all')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('proxy-test-all')));
     await tester.pump();
-    expectInLeadingListRegion(tester);
+    expectInTrailingListRegion(tester);
 
     await tester.tap(find.byKey(const ValueKey('proxy-test-all')));
     await settle(tester);
