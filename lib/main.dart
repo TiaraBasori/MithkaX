@@ -1173,11 +1173,10 @@ class _MithkaAppState extends State<MithkaApp> with WidgetsBindingObserver {
             // assert in WidgetsAppState._onUnknownRoute and the null
             // check on `widget.onUnknownRoute` throws. Fall back to
             // ContentView instead of crashing.
-            onUnknownRoute: (RouteSettings settings) =>
-                MaterialPageRoute<void>(
-                  builder: (_) => const ContentView(),
-                  settings: settings,
-                ),
+            onUnknownRoute: (RouteSettings settings) => MaterialPageRoute<void>(
+              builder: (_) => const ContentView(),
+              settings: settings,
+            ),
           );
         },
       ),
